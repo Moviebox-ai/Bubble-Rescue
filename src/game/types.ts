@@ -10,7 +10,19 @@ export type PowerUpType =
 
 export type SpecialBubbleType = 'rainbow' | 'bomb' | 'lightning' | 'fire';
 
-export type AnimalId = 'panda' | 'rabbit' | 'kitten' | 'puppy' | 'fox' | 'penguin';
+export type AnimalId =
+  | 'panda'
+  | 'rabbit'
+  | 'kitten'
+  | 'puppy'
+  | 'fox'
+  | 'penguin'
+  | 'koala'
+  | 'duckling'
+  | 'bear'
+  | 'owl'
+  | 'hamster'
+  | 'unicorn';
 
 export type WorldId = 'forest' | 'ocean' | 'snow' | 'candy' | 'galaxy';
 
@@ -23,7 +35,8 @@ export type ScreenName =
   | 'playing'
   | 'collection'
   | 'rewards'
-  | 'settings';
+  | 'settings'
+  | 'brandkit';
 
 export interface GridCoord {
   row: number;
@@ -59,6 +72,7 @@ export interface AnimalDef {
   id: AnimalId;
   name: string;
   worldId: WorldId;
+  unlockLevel: number; // Player level (highestUnlockedLevel) that automatically unlocks this friend
   furPrimary: string;
   furSecondary: string;
   accent: string;
@@ -138,6 +152,7 @@ export interface SaveData {
   animalRescueCounts: Record<AnimalId, number>;
   unlockedAnimals: AnimalId[];
   powerUps: Record<PowerUpType, number>;
+  unlockedPowerUps: PowerUpType[];
   powerUpsUsed: number;
   bestCombo: number;
   unlockedSkins: BubbleSkinId[];
@@ -231,6 +246,7 @@ export interface HudSnapshot {
   activeSpecial: SpecialBubbleType | null;
   aimBoosterShots: number;
   powerUpInventory: Record<PowerUpType, number>;
+  unlockedPowerUps: PowerUpType[];
   canShoot: boolean;
   isResolving: boolean;
   extraMovesAdUsed: boolean;

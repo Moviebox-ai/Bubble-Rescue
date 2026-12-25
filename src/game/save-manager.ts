@@ -1,10 +1,12 @@
-import { ACHIEVEMENTS, ANIMAL_IDS, DAILY_LOGIN_REWARDS } from './constants';
+import { ACHIEVEMENTS, ANIMAL_IDS, ANIMALS, DAILY_LOGIN_REWARDS, POWER_UPS } from './constants';
 import {
   AnimalId,
   BubbleSkinId,
   PowerUpType,
   SaveData,
 } from './types';
+
+const POWER_UP_IDS: PowerUpType[] = POWER_UPS.map((p) => p.id);
 
 const STORAGE_KEY = 'bubble_rescue_save_v1';
 
@@ -31,6 +33,12 @@ export function createDefaultSave(todayKey: string = getTodayKey()): SaveData {
       puppy: 0,
       fox: 0,
       penguin: 0,
+      koala: 0,
+      duckling: 0,
+      bear: 0,
+      owl: 0,
+      hamster: 0,
+      unicorn: 0,
     },
     unlockedAnimals: ['panda'],
     powerUps: {
@@ -41,6 +49,7 @@ export function createDefaultSave(todayKey: string = getTodayKey()): SaveData {
       extra_moves: 1,
       aim_booster: 2,
     },
+    unlockedPowerUps: [],
     powerUpsUsed: 0,
     bestCombo: 0,
     unlockedSkins: ['classic'],
@@ -117,6 +126,9 @@ export function loadSave(): SaveData {
       unlockedAnimals: Array.isArray(parsed.unlockedAnimals)
         ? parsed.unlockedAnimals.filter((id): id is AnimalId => ANIMAL_IDS.includes(id))
         : fallback.unlockedAnimals,
+      unlockedPowerUps: Array.isArray(parsed.unlockedPowerUps)
+        ? parsed.unlockedPowerUps.filter((id): id is PowerUpType => POWER_UP_IDS.includes(id))
+        : [],
       unlockedSkins: Array.isArray(parsed.unlockedSkins)
         ? (parsed.unlockedSkins as BubbleSkinId[])
         : fallback.unlockedSkins,
@@ -126,6 +138,14 @@ export function loadSave(): SaveData {
       leaderboard: Array.isArray(parsed.leaderboard) ? parsed.leaderboard.slice(0, 10) : [],
     };
     if (!merged.unlockedSkins.includes('classic')) merged.unlockedSkins.unshift('classic');
+    // Ensure all animals unlocked by the player's current highest level are present
+    const levelUnlocked = new Set<AnimalId>(merged.unlockedAnimals);
+    for (const animal of ANIMALS) {
+      if (animal.unlockLevel <= merged.highestUnlockedLevel) {
+        levelUnlocked.add(animal.id);
+      }
+    }
+    merged.unlockedAnimals = Array.from(levelUnlocked);
     return merged;
   } catch {
     return fallback;
@@ -251,11 +271,18 @@ export function recordLevelVictory(
   const prevStars = data.levelStars[params.levelNumber] ?? 0;
   const prevBest = data.levelBestScores[params.levelNumber] ?? 0;
 
+  const nextHighestLevel = Math.max(data.highestUnlockedLevel, Math.min(100, params.levelNumber + 1));
   const newRescueCounts = { ...data.animalRescueCounts };
   const unlockedSet = new Set<AnimalId>(data.unlockedAnimals);
   for (const a of params.rescuedAnimals) {
     newRescueCounts[a] = (newRescueCounts[a] ?? 0) + 1;
     unlockedSet.add(a);
+  }
+  // Level-up unlocks: grant any adorable friend whose unlockLevel has been reached
+  for (const animal of ANIMALS) {
+    if (animal.unlockLevel <= nextHighestLevel) {
+      unlockedSet.add(animal.id);
+    }
   }
 
   const today = getTodayKey();
@@ -291,7 +318,7 @@ export function recordLevelVictory(
   const updated: SaveData = {
     ...data,
     coins: data.coins + params.rewardCoins,
-    highestUnlockedLevel: Math.max(data.highestUnlockedLevel, Math.min(100, params.levelNumber + 1)),
+    highestUnlockedLevel: nextHighestLevel,
     levelStars: {
       ...data.levelStars,
       [params.levelNumber]: Math.max(prevStars, params.stars),
@@ -323,6 +350,32 @@ export function adjustPowerUpStock(data: SaveData, type: PowerUpType, delta: num
       [type]: nextCount,
     },
     powerUpsUsed: delta < 0 ? data.powerUpsUsed + 1 : data.powerUpsUsed,
+  };
+  persistSave(updated);
+  return updated;
+}
+
+/**
+ * Unlocks a power-up (if locked) after a completed Rewarded Ad and grants bonus stock.
+ */
+export function unlockPowerUpWithRewardedAd(
+  data: SaveData,
+  type: PowerUpType,
+  bonusStock = 1
+): SaveData {
+  const unlockedSet = new Set<PowerUpType>(data.unlockedPowerUps);
+  const wasLocked = !unlockedSet.has(type);
+  unlockedSet.add(type);
+  const currentStock = data.powerUps[type] ?? 0;
+  const nextStock = wasLocked ? Math.max(currentStock, bonusStock) : currentStock + bonusStock;
+
+  const updated: SaveData = {
+    ...data,
+    unlockedPowerUps: Array.from(unlockedSet),
+    powerUps: {
+      ...data.powerUps,
+      [type]: nextStock,
+    },
   };
   persistSave(updated);
   return updated;

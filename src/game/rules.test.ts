@@ -10,7 +10,9 @@ import {
   findRainbowMatches,
 } from './bubble-engine';
 import { cellKey, clampAimAngle, computeAimTrajectory, getNeighbors, gridToPixel } from './collision';
+import { ANIMALS } from './constants';
 import { getAllLevels } from './level-manager';
+import { monetizationService } from './monetization';
 import { resolveSpecialPowerUpTargets } from './powerups';
 import { collectRescueEvents } from './rescue-system';
 import {
@@ -18,6 +20,7 @@ import {
   claimDailyLoginReward,
   createDefaultSave,
   recordLevelVictory,
+  unlockPowerUpWithRewardedAd,
 } from './save-manager';
 import { BubbleCell } from './types';
 
@@ -232,4 +235,83 @@ test('progression save helpers update daily rewards, victories, and achievements
 
   const ach = claimAchievement(afterWin, 'first_rescue');
   assert.equal(ach.rewardCoins, 60);
+});
+
+test('12 cute animals unlock progressively as player levels up', () => {
+  assert.equal(ANIMALS.length, 12);
+  let prevLvl = 0;
+  for (const a of ANIMALS) {
+    assert.ok(a.unlockLevel >= prevLvl, `Expected ascending unlockLevel for ${a.id}`);
+    assert.ok(a.unlockLevel >= 1 && a.unlockLevel <= 100);
+    prevLvl = a.unlockLevel;
+  }
+
+  let save = createDefaultSave('2026-12-25');
+  assert.deepEqual(save.unlockedAnimals, ['panda']);
+
+  // Clearing level 21 advances highestUnlockedLevel to 22 -> unlocks Koala & all earlier friends
+  save = recordLevelVictory(save, {
+    levelNumber: 21,
+    score: 2600,
+    stars: 3,
+    rewardCoins: 80,
+    rescuedAnimals: ['puppy'],
+    maxCombo: 2,
+  });
+  assert.equal(save.highestUnlockedLevel, 22);
+  assert.ok(save.unlockedAnimals.includes('kitten'));
+  assert.ok(save.unlockedAnimals.includes('fox'));
+  assert.ok(save.unlockedAnimals.includes('penguin'));
+  assert.ok(save.unlockedAnimals.includes('koala'));
+  assert.equal(save.unlockedAnimals.includes('unicorn'), false);
+
+  // Clearing level 74 advances highestUnlockedLevel to 75 -> unlocks all 12 including Starry Unicorn
+  save = recordLevelVictory(save, {
+    levelNumber: 74,
+    score: 4800,
+    stars: 3,
+    rewardCoins: 120,
+    rescuedAnimals: ['panda'],
+    maxCombo: 3,
+  });
+  assert.equal(save.unlockedAnimals.length, 12);
+  assert.ok(save.unlockedAnimals.includes('duckling'));
+  assert.ok(save.unlockedAnimals.includes('bear'));
+  assert.ok(save.unlockedAnimals.includes('owl'));
+  assert.ok(save.unlockedAnimals.includes('hamster'));
+  assert.ok(save.unlockedAnimals.includes('unicorn'));
+});
+
+test('power-ups start locked until unlocked via rewarded ad and obey AdMob rules', () => {
+  const fresh = createDefaultSave('2026-12-25');
+  assert.deepEqual(fresh.unlockedPowerUps, []);
+
+  // Victory does not bypass the rewarded-ad lock on power-ups
+  const afterWin = recordLevelVictory(fresh, {
+    levelNumber: 1,
+    score: 2000,
+    stars: 3,
+    rewardCoins: 60,
+    rescuedAnimals: ['panda'],
+    maxCombo: 2,
+  });
+  assert.deepEqual(afterWin.unlockedPowerUps, []);
+
+  // Watching rewarded ad unlocks the power-up and ensures at least 1 usable charge
+  const unlocked = unlockPowerUpWithRewardedAd(afterWin, 'bomb', 1);
+  assert.ok(unlocked.unlockedPowerUps.includes('bomb'));
+  assert.ok(unlocked.powerUps.bomb >= 1);
+
+  // Refilling an already-unlocked power-up adds +1 charge without duplicating unlock ID
+  const refilled = unlockPowerUpWithRewardedAd(unlocked, 'bomb', 1);
+  assert.equal(refilled.unlockedPowerUps.filter((id) => id === 'bomb').length, 1);
+  assert.equal(refilled.powerUps.bomb, unlocked.powerUps.bomb + 1);
+
+  // Interstitial policy checks
+  assert.equal(monetizationService.shouldShowInterstitial(3, true), false);
+  assert.equal(monetizationService.shouldShowInterstitial(2, false), false);
+  assert.equal(monetizationService.shouldShowInterstitial(3, false), true);
+  monetizationService.markRewardedCompleted(10000);
+  assert.equal(monetizationService.canShowRewardedNow(10500), false);
+  assert.equal(monetizationService.canShowRewardedNow(12000), true);
 });

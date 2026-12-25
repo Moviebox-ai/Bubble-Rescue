@@ -11,8 +11,8 @@ import {
   ArrowRight,
   Video,
 } from 'lucide-react';
-import { POWER_UPS } from '../game/constants';
-import { HudSnapshot, PowerUpType } from '../game/types';
+import { ANIMALS, POWER_UPS } from '../game/constants';
+import { AnimalId, HudSnapshot, PowerUpType } from '../game/types';
 import { AnimalSvg } from './AnimalSvg';
 import { PowerUpIcon } from './PowerUpIcons';
 
@@ -190,6 +190,8 @@ export function GameplayHud({
 
           {POWER_UPS.map((pu) => {
             const stock = hud.powerUpInventory[pu.id] ?? 0;
+            const isUnlocked = hud.unlockedPowerUps.includes(pu.id);
+            const needsAd = !isUnlocked || stock === 0;
             const isSelected = hud.activeSpecial === pu.id;
             const canBuy = coins >= pu.coinCost;
             const shortLabel =
@@ -205,32 +207,49 @@ export function GameplayHud({
                 key={pu.id}
                 type="button"
                 tabIndex={-1}
-                disabled={stock === 0 && !canBuy}
                 onClick={(e) => {
                   e.currentTarget.blur();
                   onUsePowerUp(pu.id);
                 }}
-                title={`${pu.name}: ${pu.shortDesc} [${pu.keyHint}]`}
-                aria-label={`${pu.name} power-up, ${stock > 0 ? `${stock} owned` : `buy for ${pu.coinCost} coins`}`}
+                title={
+                  !isUnlocked
+                    ? `${pu.name}: Watch a rewarded ad to unlock [${pu.keyHint}]`
+                    : stock > 0
+                    ? `${pu.name}: ${pu.shortDesc} [${pu.keyHint}]`
+                    : `${pu.name}: Watch a rewarded ad for +1 free${canBuy ? ` (or ${pu.coinCost} coins)` : ''}`
+                }
+                aria-label={
+                  !isUnlocked
+                    ? `${pu.name} power-up locked, watch rewarded ad to unlock`
+                    : stock > 0
+                    ? `${pu.name} power-up, ${stock} owned`
+                    : `${pu.name} power-up empty, watch rewarded ad to refill`
+                }
                 className={`btn-toy px-1 sm:px-2 py-1 flex-col gap-0.5 rounded-xl min-w-[41px] sm:min-w-[58px] relative shrink-0 ${
-                  isSelected ? 'btn-primary-gold ring-2 ring-amber-300' : 'btn-cream'
+                  isSelected
+                    ? 'btn-primary-gold ring-2 ring-amber-300'
+                    : !isUnlocked
+                    ? 'btn-cream opacity-90'
+                    : 'btn-cream'
                 }`}
               >
-                <PowerUpIcon type={pu.id} className="w-5 h-5 sm:w-7 sm:h-7" />
+                <div className={!isUnlocked ? 'opacity-65' : ''}>
+                  <PowerUpIcon type={pu.id} className="w-5 h-5 sm:w-7 sm:h-7" />
+                </div>
                 <span className="text-[8px] sm:text-[9px] font-extrabold leading-none whitespace-nowrap">
                   <span className="sm:hidden">{shortLabel}</span>
                   <span className="hidden sm:inline">{pu.name}</span>
                 </span>
                 <span
-                  className={`absolute -top-1.5 -right-1 min-w-[16px] sm:min-w-[18px] h-[16px] sm:h-[18px] px-0.5 sm:px-1 rounded-full text-[9px] sm:text-[10px] font-extrabold flex items-center justify-center border border-white tabular-nums ${
-                    stock > 0
+                  className={`absolute -top-1.5 -right-1 min-w-[16px] sm:min-w-[20px] h-[16px] sm:h-[18px] px-0.5 sm:px-1 rounded-full text-[8px] sm:text-[9px] font-extrabold flex items-center justify-center border border-white tabular-nums ${
+                    !isUnlocked
+                      ? 'bg-rose-600 text-white'
+                      : stock > 0
                       ? 'bg-emerald-600 text-white'
-                      : canBuy
-                      ? 'bg-amber-500 text-amber-950'
-                      : 'bg-stone-400 text-white'
+                      : 'bg-sky-600 text-white'
                   }`}
                 >
-                  {stock > 0 ? stock : pu.coinCost}
+                  {needsAd ? 'AD' : stock}
                 </span>
               </button>
             );
@@ -317,12 +336,19 @@ export function PauseModal({
 
 interface VictoryModalProps {
   hud: HudSnapshot;
+  newlyUnlockedAnimals?: AnimalId[];
   onNextLevel: () => void;
   onReplay: () => void;
   onOpenWorlds: () => void;
 }
 
-export function VictoryModal({ hud, onNextLevel, onReplay, onOpenWorlds }: VictoryModalProps) {
+export function VictoryModal({
+  hud,
+  newlyUnlockedAnimals = [],
+  onNextLevel,
+  onReplay,
+  onOpenWorlds,
+}: VictoryModalProps) {
   const uniqueRescued = Array.from(new Set(hud.rescuedThisLevel)).slice(0, 5);
   const hasNext = hud.levelNumber < 100;
 
@@ -376,6 +402,35 @@ export function VictoryModal({ hud, onNextLevel, onReplay, onOpenWorlds }: Victo
                 <AnimalSvg animal={a} className="w-10 h-10" happy />
               </div>
             ))}
+          </div>
+        )}
+
+        {/* New cute animal unlocked on level-up celebration */}
+        {newlyUnlockedAnimals.length > 0 && (
+          <div
+            className="rounded-2xl bg-amber-50 border-2 border-amber-400 px-3 py-2.5 flex items-center justify-center gap-3 shadow-sm"
+            aria-label="New friend unlocked"
+          >
+            <div className="flex -space-x-2">
+              {newlyUnlockedAnimals.slice(0, 3).map((id) => (
+                <div
+                  key={id}
+                  className="w-11 h-11 rounded-full bg-white border-2 border-amber-400 flex items-center justify-center animate-animal-bounce"
+                >
+                  <AnimalSvg animal={id} className="w-9 h-9" happy />
+                </div>
+              ))}
+            </div>
+            <div className="text-left">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">
+                New Friend Unlocked!
+              </div>
+              <div className="font-display text-sm font-bold text-amber-950">
+                {newlyUnlockedAnimals
+                  .map((id) => ANIMALS.find((a) => a.id === id)?.name ?? id)
+                  .join(', ')}
+              </div>
+            </div>
           </div>
         )}
 

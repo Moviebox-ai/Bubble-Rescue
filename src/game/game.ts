@@ -83,6 +83,7 @@ export interface GameControllerCallbacks {
     rescueTarget: number;
   }) => void;
   onPowerUpConsumed: (type: PowerUpType) => void;
+  onPowerUpLocked?: (type: PowerUpType) => void;
 }
 
 export class GameController {
@@ -115,6 +116,7 @@ export class GameController {
     extra_moves: 0,
     aim_booster: 0,
   };
+  private unlockedPowerUps = new Set<PowerUpType>();
 
   private score = 0;
   private bestScore = 0;
@@ -203,11 +205,13 @@ export class GameController {
     skin: BubbleSkinId;
     showSymbols: boolean;
     powerUpInventory: Record<PowerUpType, number>;
+    unlockedPowerUps: PowerUpType[];
     bestScore: number;
   }): void {
     this.skin = params.skin;
     this.showSymbols = params.showSymbols;
     this.powerUpInventory = { ...params.powerUpInventory };
+    this.unlockedPowerUps = new Set(params.unlockedPowerUps);
     this.bestScore = params.bestScore;
     this.emitHud();
   }
@@ -219,6 +223,7 @@ export class GameController {
       skin: BubbleSkinId;
       showSymbols: boolean;
       powerUpInventory: Record<PowerUpType, number>;
+      unlockedPowerUps: PowerUpType[];
     }
   ): void {
     this.level = getLevelConfig(levelNumber);
@@ -239,6 +244,7 @@ export class GameController {
     this.skin = options.skin;
     this.showSymbols = options.showSymbols;
     this.powerUpInventory = { ...options.powerUpInventory };
+    this.unlockedPowerUps = new Set(options.unlockedPowerUps);
     this.bestScore = options.bestScore;
     this.score = 0;
     this.movesLeft = this.level.moves;
@@ -300,6 +306,11 @@ export class GameController {
   public activatePowerUp(type: PowerUpType): boolean {
     if (this.phase !== 'playing' || this.projectile || this.isResolving) return false;
 
+    if (!this.unlockedPowerUps.has(type)) {
+      this.callbacks.onPowerUpLocked?.(type);
+      return false;
+    }
+
     if (type === 'rainbow' || type === 'bomb' || type === 'lightning' || type === 'fire') {
       // Toggle off if already selected
       if (this.activeSpecial === type) {
@@ -308,14 +319,20 @@ export class GameController {
         this.emitHud();
         return true;
       }
-      if ((this.powerUpInventory[type] ?? 0) <= 0) return false;
+      if ((this.powerUpInventory[type] ?? 0) <= 0) {
+        this.callbacks.onPowerUpLocked?.(type);
+        return false;
+      }
       this.activeSpecial = type;
       this.audio.playSwap();
       this.emitHud();
       return true;
     }
 
-    if ((this.powerUpInventory[type] ?? 0) <= 0) return false;
+    if ((this.powerUpInventory[type] ?? 0) <= 0) {
+      this.callbacks.onPowerUpLocked?.(type);
+      return false;
+    }
 
     if (type === 'extra_moves') {
       this.movesLeft += EXTRA_MOVES_AMOUNT;
@@ -423,6 +440,7 @@ export class GameController {
       activeSpecial: this.activeSpecial,
       aimBoosterShots: this.aimBoosterShots,
       powerUpInventory: { ...this.powerUpInventory },
+      unlockedPowerUps: Array.from(this.unlockedPowerUps),
       canShoot: this.phase === 'playing' && !this.projectile && !this.isResolving && !this.pendingOutcome,
       isResolving: this.isResolving,
       extraMovesAdUsed: this.extraMovesAdUsed,

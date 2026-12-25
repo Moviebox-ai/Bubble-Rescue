@@ -18,6 +18,12 @@ const ANIMAL_CODES: Record<string, AnimalId> = {
   d: 'puppy',
   f: 'fox',
   p: 'penguin',
+  o: 'koala',
+  u: 'duckling',
+  b: 'bear',
+  w: 'owl',
+  h: 'hamster',
+  n: 'unicorn',
 };
 
 function getWorldForLevel(levelNumber: number): WorldId {
@@ -457,13 +463,25 @@ function generateProceduralLevel(levelNumber: number): LevelConfig {
   const shuffledCandidates = [...candidatePositions].sort(() => rng() - 0.5);
   const chosenSet = new Set<string>();
   const worldFavAnimals: Record<WorldId, AnimalId[]> = {
-    forest: ['panda', 'rabbit'],
-    ocean: ['puppy', 'penguin', 'rabbit'],
-    snow: ['penguin', 'fox', 'panda'],
-    candy: ['kitten', 'rabbit', 'puppy'],
-    galaxy: ['fox', 'kitten', 'panda', 'penguin'],
+    forest: ['panda', 'rabbit', 'koala', 'bear'],
+    ocean: ['puppy', 'duckling', 'penguin', 'rabbit'],
+    snow: ['penguin', 'owl', 'fox', 'panda'],
+    candy: ['kitten', 'hamster', 'rabbit', 'puppy'],
+    galaxy: ['unicorn', 'fox', 'owl', 'kitten', 'panda'],
   };
   const preferred = worldFavAnimals[worldId];
+
+  // Only spawn animals unlocked by or near this level so progression feels exciting
+  const availablePool = ANIMAL_IDS.filter((id) => {
+    if (levelNumber >= 70) return true;
+    if (id === 'unicorn') return levelNumber >= 65;
+    if (id === 'hamster') return levelNumber >= 50;
+    if (id === 'owl') return levelNumber >= 40;
+    if (id === 'bear') return levelNumber >= 30;
+    if (id === 'duckling') return levelNumber >= 22;
+    if (id === 'koala') return levelNumber >= 20;
+    return true;
+  });
 
   let placed = 0;
   for (const cand of shuffledCandidates) {
@@ -472,10 +490,13 @@ function generateProceduralLevel(levelNumber: number): LevelConfig {
     if (chosenSet.has(key)) continue;
     const targetBubble = bubbles.find((b) => b.row === cand.row && b.col === cand.col);
     if (!targetBubble) continue;
+    const filteredPreferred = preferred.filter((id) => availablePool.includes(id));
+    const pickFrom =
+      placed < filteredPreferred.length ? filteredPreferred : availablePool;
     targetBubble.animal =
-      placed < preferred.length
-        ? preferred[placed % preferred.length]
-        : ANIMAL_IDS[Math.floor(rng() * ANIMAL_IDS.length)];
+      placed < filteredPreferred.length
+        ? filteredPreferred[placed % filteredPreferred.length]
+        : pickFrom[Math.floor(rng() * pickFrom.length)];
     chosenSet.add(key);
     placed++;
   }

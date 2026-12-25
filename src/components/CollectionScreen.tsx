@@ -55,7 +55,7 @@ export function CollectionScreen({ save, onBuyOrEquipSkin, onBack }: CollectionS
             tab === 'animals' ? 'btn-primary-gold' : 'btn-cream'
           }`}
         >
-          Animal Collection ({save.unlockedAnimals.length}/6)
+          Animal Collection ({save.unlockedAnimals.length}/{ANIMALS.length})
         </button>
         <button
           type="button"
@@ -71,74 +71,132 @@ export function CollectionScreen({ save, onBuyOrEquipSkin, onBack }: CollectionS
       <main className="relative z-10 flex-1 overflow-y-auto scroll-clean px-4 sm:px-6 pb-6">
         <div className="max-w-4xl mx-auto game-panel p-4 sm:p-6">
           {tab === 'animals' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {ANIMALS.map((animal) => {
-                const unlocked = save.unlockedAnimals.includes(animal.id);
-                const count = save.animalRescueCounts[animal.id] ?? 0;
-                const worldName = WORLDS.find((w) => w.id === animal.worldId)?.name ?? '';
-                const pct = Math.min(100, Math.round((count / animal.unlockGoal) * 100));
-
+            <>
+              {(() => {
+                const nextLocked = ANIMALS.find(
+                  (a) => !save.unlockedAnimals.includes(a.id)
+                );
                 return (
-                  <div
-                    key={animal.id}
-                    className={`rounded-2xl p-4 flex flex-col items-center text-center border-2 transition-transform ${
-                      unlocked
-                        ? 'bg-white/90 border-amber-300 shadow-sm'
-                        : 'bg-stone-100/90 border-stone-300'
-                    }`}
-                  >
-                    <div
-                      className="w-24 h-24 rounded-full flex items-center justify-center mb-3 relative"
-                      style={{
-                        background: unlocked
-                          ? `radial-gradient(circle at 32% 28%, #FFFFFF, ${animal.accent}44)`
-                          : '#E5E0DA',
-                      }}
-                    >
-                      <AnimalSvg
-                        animal={animal.id}
-                        className={`w-20 h-20 ${unlocked ? 'animate-float-slow' : ''}`}
-                        happy={unlocked}
-                        locked={!unlocked}
-                      />
-                      {!unlocked && (
-                        <div className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-amber-100 border-2 border-stone-400 flex items-center justify-center shadow-sm">
-                          <Lock className="w-3.5 h-3.5 text-stone-700" aria-hidden="true" />
-                        </div>
-                      )}
-                    </div>
-
-                    <h2 className="font-display text-lg font-bold text-amber-950">
-                      {unlocked ? animal.name : 'Mystery Friend'}
-                    </h2>
-                    <div className="text-xs font-bold text-amber-900/65 mb-2">
-                      {worldName} · Rescued <span className="tabular-nums">{count}</span>
-                    </div>
-                    <p className="text-xs text-amber-950/75 leading-relaxed mb-3 min-h-[36px]">
-                      {unlocked
-                        ? animal.bio
-                        : 'Rescue this baby friend from a bubble during gameplay to unlock their card.'}
-                    </p>
-
-                    <div className="w-full h-2.5 rounded-full bg-amber-950/12 overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{
-                          width: `${pct}%`,
-                          backgroundColor: unlocked ? animal.accent : '#A8A29E',
-                        }}
-                      />
-                    </div>
-                    <div className="w-full flex justify-between text-[11px] font-bold text-amber-900/60 mt-1 tabular-nums">
-                      <span>Friendship</span>
-                      <span>
-                        {Math.min(count, animal.unlockGoal)}/{animal.unlockGoal}
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-50/90 border border-amber-300 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-950">
+                    <span>
+                      Your Level:{' '}
+                      <span className="font-display text-base text-emerald-700 tabular-nums">
+                        Lv {save.highestUnlockedLevel}
                       </span>
-                    </div>
+                    </span>
+                    <span className="text-amber-900/80">
+                      {nextLocked ? (
+                        <>
+                          Next friend:{' '}
+                          <span className="font-display text-amber-950">{nextLocked.name}</span>{' '}
+                          unlocks at{' '}
+                          <span className="font-display text-rose-700 tabular-nums">
+                            Lv {nextLocked.unlockLevel}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-emerald-700 font-display">
+                          All {ANIMALS.length} cute friends unlocked!
+                        </span>
+                      )}
+                    </span>
                   </div>
                 );
-              })}
-            </div>
+              })()}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {ANIMALS.map((animal) => {
+                  const unlocked = save.unlockedAnimals.includes(animal.id);
+                  const count = save.animalRescueCounts[animal.id] ?? 0;
+                  const worldName = WORLDS.find((w) => w.id === animal.worldId)?.name ?? '';
+                  const pct = unlocked
+                    ? Math.min(100, Math.round((count / animal.unlockGoal) * 100))
+                    : Math.min(
+                        100,
+                        Math.round((save.highestUnlockedLevel / Math.max(1, animal.unlockLevel)) * 100)
+                      );
+
+                  return (
+                    <div
+                      key={animal.id}
+                      className={`rounded-2xl p-4 flex flex-col items-center text-center border-2 transition-transform relative ${
+                        unlocked
+                          ? 'bg-white/90 border-amber-300 shadow-sm'
+                          : 'bg-stone-100/90 border-stone-300'
+                      }`}
+                    >
+                      <div
+                        className={`absolute top-2.5 right-2.5 rounded-lg px-2 py-0.5 text-[10px] font-extrabold tabular-nums border ${
+                          unlocked
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                            : 'bg-amber-100 border-amber-300 text-amber-900'
+                        }`}
+                      >
+                        Lv {animal.unlockLevel}
+                      </div>
+
+                      <div
+                        className="w-24 h-24 rounded-full flex items-center justify-center mb-3 relative"
+                        style={{
+                          background: unlocked
+                            ? `radial-gradient(circle at 32% 28%, #FFFFFF, ${animal.accent}44)`
+                            : '#E5E0DA',
+                        }}
+                      >
+                        <AnimalSvg
+                          animal={animal.id}
+                          className={`w-20 h-20 ${unlocked ? 'animate-float-slow' : ''}`}
+                          happy={unlocked}
+                          locked={!unlocked}
+                        />
+                        {!unlocked && (
+                          <div className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-amber-100 border-2 border-stone-400 flex items-center justify-center shadow-sm">
+                            <Lock className="w-3.5 h-3.5 text-stone-700" aria-hidden="true" />
+                          </div>
+                        )}
+                      </div>
+
+                      <h2 className="font-display text-lg font-bold text-amber-950">
+                        {animal.name}
+                      </h2>
+                      <div className="text-xs font-bold text-amber-900/65 mb-2">
+                        {unlocked ? (
+                          <>
+                            {worldName} · Rescued <span className="tabular-nums">{count}</span>
+                          </>
+                        ) : (
+                          <>
+                            {worldName} · Unlocks at <span className="tabular-nums text-amber-900">Lv {animal.unlockLevel}</span>
+                          </>
+                        )}
+                      </div>
+                      <p className="text-xs text-amber-950/75 leading-relaxed mb-3 min-h-[36px]">
+                        {unlocked
+                          ? animal.bio
+                          : `Reach Level ${animal.unlockLevel} or rescue this friend from a bubble to unlock!`}
+                      </p>
+
+                      <div className="w-full h-2.5 rounded-full bg-amber-950/12 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: unlocked ? animal.accent : '#F59E0B',
+                          }}
+                        />
+                      </div>
+                      <div className="w-full flex justify-between text-[11px] font-bold text-amber-900/60 mt-1 tabular-nums">
+                        <span>{unlocked ? 'Friendship' : 'Level Progress'}</span>
+                        <span>
+                          {unlocked
+                            ? `${Math.min(count, animal.unlockGoal)}/${animal.unlockGoal}`
+                            : `Lv ${Math.min(save.highestUnlockedLevel, animal.unlockLevel)}/${animal.unlockLevel}`}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {BUBBLE_SKINS.map((skin) => {

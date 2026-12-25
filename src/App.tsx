@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BrandKitScreen } from './components/BrandKitScreen';
 import { CollectionScreen } from './components/CollectionScreen';
 import {
   GameOverModal,
@@ -6,14 +7,15 @@ import {
   PauseModal,
   VictoryModal,
 } from './components/GameHudOverlays';
+import { RewardedAdModal } from './components/RewardedAdModal';
 import { RewardsScreen } from './components/RewardsScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { HomeScreen, SplashScreen } from './components/SplashAndHome';
 import { WorldMapScreen } from './components/WorldMapScreen';
 import { AudioManager } from './game/audio-manager';
-import { BUBBLE_SKINS, POWER_UPS } from './game/constants';
+import { ANIMALS, BUBBLE_SKINS, POWER_UPS } from './game/constants';
 import { GameController } from './game/game';
-import { monetizationService } from './game/monetization';
+import { monetizationService, RewardedPlacement } from './game/monetization';
 import {
   adjustPowerUpStock,
   canClaimDailyLogin,
@@ -25,8 +27,10 @@ import {
   persistSave,
   recordLevelVictory,
   resetSave,
+  unlockPowerUpWithRewardedAd,
 } from './game/save-manager';
 import {
+  AnimalId,
   BubbleSkinId,
   HudSnapshot,
   PowerUpType,
@@ -56,6 +60,7 @@ function createInitialHud(save: SaveData): HudSnapshot {
     activeSpecial: null,
     aimBoosterShots: 0,
     powerUpInventory: { ...save.powerUps },
+    unlockedPowerUps: [...save.unlockedPowerUps],
     canShoot: true,
     isResolving: false,
     extraMovesAdUsed: false,
@@ -81,6 +86,12 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isWatchingAd, setIsWatchingAd] = useState(false);
+  const [pendingAd, setPendingAd] = useState<{
+    placement: RewardedPlacement;
+    powerUpType?: PowerUpType;
+    resumePlaying: boolean;
+  } | null>(null);
+  const [newlyUnlockedAnimals, setNewlyUnlockedAnimals] = useState<AnimalId[]>([]);
   const [hud, setHud] = useState<HudSnapshot>(() => createInitialHud(save));
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -116,21 +127,75 @@ export default function App() {
           setScreen('home');
           return 100;
         }
-        return p + 22;
+        return p + 10;
       });
-    }, 110);
+    }, 105);
     return () => window.clearInterval(step);
   }, [screen]);
 
-  // Keep body data-state accurate across screens
+  // Keep body data-state accurate and hide AdMob banners during active gameplay
   useEffect(() => {
     if (screen === 'playing') {
       document.body.dataset.state =
         hud.phase === 'victory' || hud.phase === 'gameover' ? 'gameover' : hud.phase;
+      monetizationService.setBannerVisible(false, save.monetization.adsRemoved);
     } else {
       document.body.dataset.state = 'title';
+      const showBanner = screen === 'home' || screen === 'worlds';
+      monetizationService.setBannerVisible(showBanner, save.monetization.adsRemoved);
     }
-  }, [screen, hud.phase]);
+  }, [screen, hud.phase, save.monetization.adsRemoved]);
+
+  const requestRewardedAd = useCallback(
+    async (placement: RewardedPlacement, powerUpType?: PowerUpType) => {
+      if (isWatchingAd || pendingAd) return;
+      if (!monetizationService.canShowRewardedNow()) {
+        showToast('Please wait a moment before watching another ad.');
+        return;
+      }
+
+      const ctrl = controllerRef.current;
+      const shouldResume = Boolean(ctrl && ctrl.getHudSnapshot().phase === 'playing');
+      if (shouldResume && ctrl) {
+        ctrl.setPhase('paused');
+      }
+
+      const nativePromise = monetizationService.tryNativeRewardedAd(placement, powerUpType);
+      if (nativePromise) {
+        setIsWatchingAd(true);
+        const res = await nativePromise;
+        setIsWatchingAd(false);
+        if (res.completed) {
+          if (placement === 'extra_moves') {
+            controllerRef.current?.grantExtraMovesFromReward(5);
+          } else if (powerUpType) {
+            const updated = unlockPowerUpWithRewardedAd(saveRef.current, powerUpType, 1);
+            setSave(updated);
+            controllerRef.current?.syncExternalState({
+              skin: updated.equippedSkin,
+              showSymbols: updated.settings.colorblindSymbols,
+              powerUpInventory: updated.powerUps,
+              unlockedPowerUps: updated.unlockedPowerUps,
+              bestScore: updated.levelBestScores[activeLevel] ?? 0,
+            });
+          }
+        }
+        if (shouldResume && controllerRef.current?.getHudSnapshot().phase === 'paused') {
+          controllerRef.current.setPhase('playing');
+        }
+        showToast(res.message);
+        return;
+      }
+
+      // Standard browser preview: open honest countdown RewardedAdModal
+      setIsWatchingAd(true);
+      setPendingAd({ placement, powerUpType, resumePlaying: shouldResume });
+    },
+    [activeLevel, isWatchingAd, pendingAd, showToast]
+  );
+
+  const requestRewardedAdRef = useRef(requestRewardedAd);
+  requestRewardedAdRef.current = requestRewardedAd;
 
   // Mount & manage the decoupled GameController whenever the gameplay canvas is visible
   useEffect(() => {
@@ -139,14 +204,25 @@ export default function App() {
     const controller = new GameController(canvasRef.current, audioRef.current, {
       onHudUpdate: (snap) => setHud(snap),
       onVictory: (result) => {
-        setSave((prev) => {
-          const next = recordLevelVictory(prev, result);
-          return next;
-        });
+        const prevUnlocked = new Set(saveRef.current.unlockedAnimals);
+        const next = recordLevelVictory(saveRef.current, result);
+        const unlockedNow = next.unlockedAnimals.filter((id) => !prevUnlocked.has(id));
+        setSave(next);
+        setNewlyUnlockedAnimals(unlockedNow);
+        if (unlockedNow.length > 0) {
+          const names = unlockedNow
+            .map((id) => ANIMALS.find((a) => a.id === id)?.name ?? id)
+            .join(', ');
+          showToast(`New friend unlocked: ${names}!`);
+        }
       },
       onGameOver: () => {},
       onPowerUpConsumed: (type) => {
         setSave((prev) => adjustPowerUpStock(prev, type, -1, 0));
+      },
+      onPowerUpLocked: (type) => {
+        const isUnlocked = saveRef.current.unlockedPowerUps.includes(type);
+        void requestRewardedAdRef.current(isUnlocked ? 'refill_powerup' : 'unlock_powerup', type);
       },
     });
     controllerRef.current = controller;
@@ -156,6 +232,7 @@ export default function App() {
       skin: saveRef.current.equippedSkin,
       showSymbols: saveRef.current.settings.colorblindSymbols,
       powerUpInventory: saveRef.current.powerUps,
+      unlockedPowerUps: saveRef.current.unlockedPowerUps,
     });
 
     if (saveRef.current.settings.musicEnabled) {
@@ -174,6 +251,9 @@ export default function App() {
       const k = e.key.toLowerCase();
       if (settingsOpen && k === 'escape') {
         setSettingsOpen(false);
+        return;
+      }
+      if (pendingAd && (k === 'escape' || k === 'p')) {
         return;
       }
       if (screen === 'home' && !settingsOpen && (k === 'enter' || k === ' ')) {
@@ -213,17 +293,20 @@ export default function App() {
   const startLevel = useCallback((lvlNum: number) => {
     audioRef.current?.unlock();
     audioRef.current?.playClick();
+    setNewlyUnlockedAnimals([]);
     setActiveLevel(lvlNum);
     setScreen('playing');
   }, []);
 
   const handleRestartLevel = useCallback(() => {
     audioRef.current?.playClick();
+    setNewlyUnlockedAnimals([]);
     controllerRef.current?.loadLevel(activeLevel, {
       bestScore: saveRef.current.levelBestScores[activeLevel] ?? 0,
       skin: saveRef.current.equippedSkin,
       showSymbols: saveRef.current.settings.colorblindSymbols,
       powerUpInventory: saveRef.current.powerUps,
+      unlockedPowerUps: saveRef.current.unlockedPowerUps,
     });
   }, [activeLevel]);
 
@@ -249,43 +332,75 @@ export default function App() {
       const ctrl = controllerRef.current;
       if (!ctrl) return;
       const currentSave = saveRef.current;
-      const stock = currentSave.powerUps[type] ?? 0;
       const def = POWER_UPS.find((p) => p.id === type);
       if (!def) return;
 
+      if (!currentSave.unlockedPowerUps.includes(type)) {
+        void requestRewardedAd('unlock_powerup', type);
+        return;
+      }
+
+      const stock = currentSave.powerUps[type] ?? 0;
       if (stock > 0) {
         ctrl.activatePowerUp(type);
         return;
       }
 
-      // Buy one with coins if out of stock and player can afford it
-      if (currentSave.coins >= def.coinCost) {
-        const updated = adjustPowerUpStock(currentSave, type, 1, def.coinCost);
-        setSave(updated);
-        ctrl.syncExternalState({
-          skin: updated.equippedSkin,
-          showSymbols: updated.settings.colorblindSymbols,
-          powerUpInventory: updated.powerUps,
-          bestScore: updated.levelBestScores[activeLevel] ?? 0,
-        });
-        ctrl.activatePowerUp(type);
-        showToast(`Bought 1 ${def.name} (-${def.coinCost} coins)`);
-      } else {
-        showToast('Not enough coins for this power-up.');
-      }
+      // Unlocked but out of stock -> watch a Rewarded Ad for +1 free charge
+      void requestRewardedAd('refill_powerup', type);
     },
-    [activeLevel, showToast]
+    [requestRewardedAd]
   );
 
-  const handleWatchAdExtraMoves = useCallback(async () => {
-    setIsWatchingAd(true);
-    const res = await monetizationService.showRewardedExtraMoves();
+  const handleRewardedAdComplete = useCallback(() => {
+    if (!pendingAd) return;
+    monetizationService.markRewardedCompleted();
+    const { placement, powerUpType, resumePlaying } = pendingAd;
+    setPendingAd(null);
     setIsWatchingAd(false);
-    if (res.completed) {
+
+    if (placement === 'extra_moves') {
       controllerRef.current?.grantExtraMovesFromReward(5);
-      showToast(res.message);
+      showToast('Rewarded ad complete! +5 Extra Moves added.');
+      return;
     }
-  }, [showToast]);
+
+    if (powerUpType) {
+      const def = POWER_UPS.find((p) => p.id === powerUpType);
+      const updated = unlockPowerUpWithRewardedAd(saveRef.current, powerUpType, 1);
+      setSave(updated);
+      controllerRef.current?.syncExternalState({
+        skin: updated.equippedSkin,
+        showSymbols: updated.settings.colorblindSymbols,
+        powerUpInventory: updated.powerUps,
+        unlockedPowerUps: updated.unlockedPowerUps,
+        bestScore: updated.levelBestScores[activeLevel] ?? 0,
+      });
+      if (resumePlaying && controllerRef.current?.getHudSnapshot().phase === 'paused') {
+        controllerRef.current.setPhase('playing');
+      }
+      audioRef.current?.playReward();
+      showToast(
+        placement === 'unlock_powerup'
+          ? `${def?.name ?? 'Power-up'} unlocked! Ready to use.`
+          : `+1 ${def?.name ?? 'Power-up'} added!`
+      );
+    }
+  }, [activeLevel, pendingAd, showToast]);
+
+  const handleRewardedAdCancel = useCallback(() => {
+    const resumePlaying = pendingAd?.resumePlaying;
+    setPendingAd(null);
+    setIsWatchingAd(false);
+    if (resumePlaying && controllerRef.current?.getHudSnapshot().phase === 'paused') {
+      controllerRef.current.setPhase('playing');
+    }
+    showToast('Ad skipped — reward not granted.');
+  }, [pendingAd, showToast]);
+
+  const handleWatchAdExtraMoves = useCallback(() => {
+    void requestRewardedAd('extra_moves');
+  }, [requestRewardedAd]);
 
   const handleToggleSound = useCallback(() => {
     setSave((prev) => {
@@ -328,6 +443,7 @@ export default function App() {
         skin: next.equippedSkin,
         showSymbols: next.settings.colorblindSymbols,
         powerUpInventory: next.powerUps,
+        unlockedPowerUps: next.unlockedPowerUps,
         bestScore: next.levelBestScores[activeLevel] ?? 0,
       });
       return next;
@@ -468,8 +584,21 @@ export default function App() {
             audioRef.current?.playClick();
             setSettingsOpen(true);
           }}
+          onOpenBrandKit={() => {
+            audioRef.current?.playClick();
+            setScreen('brandkit');
+          }}
           onToggleSound={handleToggleSound}
           onToggleMusic={handleToggleMusic}
+        />
+      )}
+
+      {screen === 'brandkit' && (
+        <BrandKitScreen
+          onBack={() => {
+            audioRef.current?.playClick();
+            setScreen('home');
+          }}
         />
       )}
 
@@ -531,7 +660,7 @@ export default function App() {
             onUsePowerUp={handleUsePowerUp}
           />
 
-          {hud.phase === 'paused' && (
+          {hud.phase === 'paused' && !pendingAd && (
             <PauseModal
               levelNumber={hud.levelNumber}
               score={hud.score}
@@ -551,6 +680,7 @@ export default function App() {
           {hud.phase === 'victory' && (
             <VictoryModal
               hud={hud}
+              newlyUnlockedAnimals={newlyUnlockedAnimals}
               onNextLevel={handleNextLevel}
               onReplay={handleRestartLevel}
               onOpenWorlds={() => {
@@ -587,6 +717,15 @@ export default function App() {
             audioRef.current?.playClick();
             setSettingsOpen(false);
           }}
+        />
+      )}
+
+      {pendingAd && (
+        <RewardedAdModal
+          placement={pendingAd.placement}
+          powerUpType={pendingAd.powerUpType}
+          onComplete={handleRewardedAdComplete}
+          onCancel={handleRewardedAdCancel}
         />
       )}
 
