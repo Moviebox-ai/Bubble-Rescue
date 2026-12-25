@@ -98,13 +98,18 @@ export const BUBBLE_PALETTE: Record<BubbleColor, BubblePaletteEntry> = {
   },
 };
 
+const ASSET_BASE =
+  (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+const worldBg = (file: string): string =>
+  `${ASSET_BASE.endsWith('/') ? ASSET_BASE : `${ASSET_BASE}/`}src/assets/images/${file}`;
+
 export const WORLDS: WorldDef[] = [
   {
     id: 'forest',
     name: 'Green Forest',
     startLevel: 1,
     endLevel: 20,
-    backgroundUrl: '/src/assets/images/bg_green_forest_1798210901753.jpg',
+    backgroundUrl: worldBg('bg_green_forest_1798210901753.jpg'),
     accentHex: '#25B860',
     secondaryHex: '#A7E8A8',
     frameColor: '#5B3D22',
@@ -117,7 +122,7 @@ export const WORLDS: WorldDef[] = [
     name: 'Ocean Adventure',
     startLevel: 21,
     endLevel: 40,
-    backgroundUrl: '/src/assets/images/bg_ocean_adventure_1798210903738.jpg',
+    backgroundUrl: worldBg('bg_ocean_adventure_1798210903738.jpg'),
     accentHex: '#1598E2',
     secondaryHex: '#92E7FF',
     frameColor: '#1E5B75',
@@ -130,7 +135,7 @@ export const WORLDS: WorldDef[] = [
     name: 'Snow Kingdom',
     startLevel: 41,
     endLevel: 60,
-    backgroundUrl: '/src/assets/images/bg_snow_kingdom_1798210904276.jpg',
+    backgroundUrl: worldBg('bg_snow_kingdom_1798210904276.jpg'),
     accentHex: '#5EA8F0',
     secondaryHex: '#DCEEFF',
     frameColor: '#3C5B7A',
@@ -143,7 +148,7 @@ export const WORLDS: WorldDef[] = [
     name: 'Candy Land',
     startLevel: 61,
     endLevel: 80,
-    backgroundUrl: '/src/assets/images/bg_candy_land_1798210902317.jpg',
+    backgroundUrl: worldBg('bg_candy_land_1798210902317.jpg'),
     accentHex: '#EE5B96',
     secondaryHex: '#FFD2E4',
     frameColor: '#8B4566',
@@ -156,7 +161,7 @@ export const WORLDS: WorldDef[] = [
     name: 'Magic Galaxy',
     startLevel: 81,
     endLevel: 100,
-    backgroundUrl: '/src/assets/images/bg_magic_galaxy_1798210906102.jpg',
+    backgroundUrl: worldBg('bg_magic_galaxy_1798210906102.jpg'),
     accentHex: '#8E5BF5',
     secondaryHex: '#E0C7FF',
     frameColor: '#48346B',
