@@ -1,0 +1,530 @@
+import {
+  Coins,
+  Home,
+  Pause,
+  Play,
+  RefreshCw,
+  Repeat,
+  Star,
+  Volume2,
+  VolumeX,
+  ArrowRight,
+  Video,
+} from 'lucide-react';
+import { POWER_UPS } from '../game/constants';
+import { HudSnapshot, PowerUpType } from '../game/types';
+import { AnimalSvg } from './AnimalSvg';
+import { PowerUpIcon } from './PowerUpIcons';
+
+interface GameplayHudProps {
+  hud: HudSnapshot;
+  coins: number;
+  soundEnabled: boolean;
+  onPause: () => void;
+  onRestart: () => void;
+  onToggleSound: () => void;
+  onSwap: () => void;
+  onUsePowerUp: (type: PowerUpType) => void;
+}
+
+export function GameplayHud({
+  hud,
+  coins,
+  soundEnabled,
+  onPause,
+  onRestart,
+  onToggleSound,
+  onSwap,
+  onUsePowerUp,
+}: GameplayHudProps) {
+  const lowMoves = hud.movesLeft <= 5;
+  return (
+    <>
+      {/* Top perimeter HUD bar */}
+      <div className="pointer-events-none fixed top-0 inset-x-0 z-20 flex items-center justify-between gap-1.5 sm:gap-2 px-1.5 sm:px-5 pt-2 sm:pt-3">
+        {/* Left: Level, Score & live 3-Star progress bar */}
+        <div className="pointer-events-auto game-hud-plate rounded-xl sm:rounded-2xl px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div>
+            <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
+              Lvl
+            </div>
+            <div className="font-display font-bold text-sm sm:text-xl text-amber-950 leading-tight tabular-nums">
+              {hud.levelNumber}
+            </div>
+          </div>
+          <div className="w-px h-6 sm:h-7 bg-amber-900/15" aria-hidden="true" />
+          <div className="min-w-[46px] sm:min-w-[82px]">
+            <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
+              Score
+            </div>
+            <div
+              data-testid="hud-score"
+              className="font-display font-bold text-sm sm:text-xl text-amber-950 leading-tight tabular-nums"
+            >
+              {hud.score}
+            </div>
+            <div
+              className="hidden sm:flex items-center gap-1 mt-0.5 relative"
+              aria-hidden="true"
+            >
+              <div className="flex-1 h-1.5 rounded-full bg-amber-950/15 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${Math.min(100, Math.round((hud.score / Math.max(1, hud.starThresholds[2])) * 100))}%`,
+                    background: 'linear-gradient(90deg, #f59e0b, #ffd43b)',
+                  }}
+                />
+              </div>
+              <div className="flex items-center gap-0.5">
+                {hud.starThresholds.map((thr, idx) => (
+                  <Star
+                    key={idx}
+                    className={`w-2.5 h-2.5 ${
+                      hud.score >= thr
+                        ? 'text-amber-500 fill-amber-400'
+                        : 'text-amber-900/25 fill-amber-900/10'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Center: Rescue Target + Remaining Moves */}
+        <div className="pointer-events-auto game-hud-plate rounded-xl sm:rounded-2xl px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            <AnimalSvg animal={hud.remainingAnimals[0] ?? 'panda'} className="w-5 h-5 sm:w-7 sm:h-7 shrink-0" happy />
+            <div>
+              <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
+                Save
+              </div>
+              <div
+                data-testid="hud-rescue"
+                className="font-display font-bold text-sm sm:text-xl text-emerald-700 leading-tight tabular-nums"
+              >
+                {hud.rescuedCount}/{hud.rescueTarget}
+              </div>
+            </div>
+          </div>
+          <div className="w-px h-6 sm:h-7 bg-amber-900/15" aria-hidden="true" />
+          <div>
+            <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
+              Moves
+            </div>
+            <div
+              data-testid="hud-moves"
+              className={`font-display font-bold text-sm sm:text-xl leading-tight tabular-nums ${
+                lowMoves ? 'text-rose-600' : 'text-amber-950'
+              }`}
+            >
+              {hud.movesLeft}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Quick controls (always visible on 390px mobile!) */}
+        <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleSound();
+            }}
+            aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
+            className="btn-toy btn-cream w-8 h-8 sm:w-10 sm:h-10 p-0 rounded-lg sm:rounded-xl"
+          >
+            {soundEnabled ? (
+              <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 text-amber-900" />
+            ) : (
+              <VolumeX className="w-4 h-4 sm:w-5 sm:h-5 text-rose-600" />
+            )}
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onRestart();
+            }}
+            aria-label="Restart level"
+            className="btn-toy btn-cream w-8 h-8 sm:w-10 sm:h-10 p-0 rounded-lg sm:rounded-xl hidden sm:inline-flex"
+          >
+            <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5 text-amber-900" />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onPause();
+            }}
+            aria-label="Pause game"
+            className="btn-toy btn-primary-gold w-8 h-8 sm:w-10 sm:h-10 p-0 rounded-lg sm:rounded-xl"
+          >
+            <Pause className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom Power-Up dock */}
+      <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 flex flex-col items-center pb-2 sm:pb-3 px-1.5 sm:px-2">
+        <div className="pointer-events-auto game-hud-plate rounded-2xl px-1.5 sm:px-2 py-1.5 flex items-center gap-1 sm:gap-2 max-w-full">
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onSwap();
+            }}
+            aria-label="Swap bubble"
+            className="btn-toy btn-cream px-1.5 sm:px-2 py-1 sm:py-1.5 flex-col gap-0.5 rounded-xl min-w-[40px] sm:min-w-[48px] shrink-0"
+          >
+            <Repeat className="w-4 h-4 text-sky-700" />
+            <span className="text-[8px] sm:text-[9px] font-extrabold leading-none">Swap</span>
+          </button>
+
+          <div className="w-px h-7 sm:h-8 bg-amber-900/15 shrink-0" aria-hidden="true" />
+
+          {POWER_UPS.map((pu) => {
+            const stock = hud.powerUpInventory[pu.id] ?? 0;
+            const isSelected = hud.activeSpecial === pu.id;
+            const canBuy = coins >= pu.coinCost;
+            const shortLabel =
+              pu.id === 'extra_moves'
+                ? '+5'
+                : pu.id === 'aim_booster'
+                ? 'Aim'
+                : pu.id === 'lightning'
+                ? 'Bolt'
+                : pu.name;
+            return (
+              <button
+                key={pu.id}
+                type="button"
+                tabIndex={-1}
+                disabled={stock === 0 && !canBuy}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onUsePowerUp(pu.id);
+                }}
+                title={`${pu.name}: ${pu.shortDesc} [${pu.keyHint}]`}
+                aria-label={`${pu.name} power-up, ${stock > 0 ? `${stock} owned` : `buy for ${pu.coinCost} coins`}`}
+                className={`btn-toy px-1 sm:px-2 py-1 flex-col gap-0.5 rounded-xl min-w-[41px] sm:min-w-[58px] relative shrink-0 ${
+                  isSelected ? 'btn-primary-gold ring-2 ring-amber-300' : 'btn-cream'
+                }`}
+              >
+                <PowerUpIcon type={pu.id} className="w-5 h-5 sm:w-7 sm:h-7" />
+                <span className="text-[8px] sm:text-[9px] font-extrabold leading-none whitespace-nowrap">
+                  <span className="sm:hidden">{shortLabel}</span>
+                  <span className="hidden sm:inline">{pu.name}</span>
+                </span>
+                <span
+                  className={`absolute -top-1.5 -right-1 min-w-[16px] sm:min-w-[18px] h-[16px] sm:h-[18px] px-0.5 sm:px-1 rounded-full text-[9px] sm:text-[10px] font-extrabold flex items-center justify-center border border-white tabular-nums ${
+                    stock > 0
+                      ? 'bg-emerald-600 text-white'
+                      : canBuy
+                      ? 'bg-amber-500 text-amber-950'
+                      : 'bg-stone-400 text-white'
+                  }`}
+                >
+                  {stock > 0 ? stock : pu.coinCost}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {hud.aimBoosterShots > 0 && (
+          <div className="mt-1 text-xs font-bold text-amber-50 text-stroke-dark">
+            Extended Aim Guide · {hud.aimBoosterShots} shot{hud.aimBoosterShots === 1 ? '' : 's'} left
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+interface PauseModalProps {
+  levelNumber: number;
+  score: number;
+  onResume: () => void;
+  onRestart: () => void;
+  onOpenWorlds: () => void;
+  onHome: () => void;
+}
+
+export function PauseModal({
+  levelNumber,
+  score,
+  onResume,
+  onRestart,
+  onOpenWorlds,
+  onHome,
+}: PauseModalProps) {
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/50"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pause-title"
+    >
+      <div className="game-panel w-full max-w-xs p-6 text-center animate-pop-in space-y-4">
+        <h2 id="pause-title" className="font-display text-3xl font-bold text-amber-950">
+          Paused
+        </h2>
+        <div className="text-sm font-bold text-amber-900/75 tabular-nums">
+          Level {levelNumber} · Score {score}
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={onResume}
+            className="btn-toy btn-primary-green w-full py-3 text-lg"
+          >
+            <Play className="w-5 h-5 fill-current" />
+            Resume
+          </button>
+          <button
+            type="button"
+            onClick={onRestart}
+            className="btn-toy btn-primary-gold w-full py-2.5 text-base"
+          >
+            <RefreshCw className="w-4 h-4" />
+            Restart Level
+          </button>
+          <button
+            type="button"
+            onClick={onOpenWorlds}
+            className="btn-toy btn-primary-sky w-full py-2.5 text-base"
+          >
+            World Map
+          </button>
+          <button
+            type="button"
+            onClick={onHome}
+            className="btn-toy btn-cream w-full py-2.5 text-base"
+          >
+            <Home className="w-4 h-4" />
+            Home
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface VictoryModalProps {
+  hud: HudSnapshot;
+  onNextLevel: () => void;
+  onReplay: () => void;
+  onOpenWorlds: () => void;
+}
+
+export function VictoryModal({ hud, onNextLevel, onReplay, onOpenWorlds }: VictoryModalProps) {
+  const uniqueRescued = Array.from(new Set(hud.rescuedThisLevel)).slice(0, 5);
+  const hasNext = hud.levelNumber < 100;
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/52"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="victory-title"
+    >
+      <div className="game-panel w-full max-w-sm p-6 text-center animate-pop-in space-y-4">
+        <h2 id="victory-title" className="font-display text-3xl font-bold text-emerald-700">
+          Level Complete!
+        </h2>
+
+        {/* 3-star rating with warm rotating golden sunburst halo */}
+        <div className="relative flex items-center justify-center gap-2 py-2" aria-label={`${hud.starsEarned} of 3 stars`}>
+          <div
+            className="absolute w-36 h-36 rounded-full opacity-35 pointer-events-none animate-sunburst-spin"
+            aria-hidden="true"
+            style={{
+              background:
+                'repeating-conic-gradient(from 0deg, #ffd43b 0deg 15deg, transparent 15deg 30deg)',
+              maskImage: 'radial-gradient(circle, black 10%, transparent 72%)',
+              WebkitMaskImage: 'radial-gradient(circle, black 10%, transparent 72%)',
+            }}
+          />
+          {[1, 2, 3].map((s) => (
+            <Star
+              key={s}
+              className={`relative z-10 w-12 h-12 transition-transform ${
+                s === 2 ? '-mt-3 w-14 h-14' : ''
+              } ${
+                s <= hud.starsEarned
+                  ? 'text-amber-500 fill-amber-400 drop-shadow-md scale-105'
+                  : 'text-amber-900/20 fill-amber-900/10'
+              }`}
+            />
+          ))}
+        </div>
+
+        {/* Happy rescued animals celebration */}
+        {uniqueRescued.length > 0 && (
+          <div className="flex items-center justify-center gap-2 py-1" aria-label="Rescued friends">
+            {uniqueRescued.map((a, idx) => (
+              <div
+                key={a}
+                className="w-12 h-12 rounded-full bg-amber-50 border-2 border-amber-300 flex items-center justify-center animate-animal-bounce"
+                style={{ animationDelay: `${idx * 0.14}s` }}
+              >
+                <AnimalSvg animal={a} className="w-10 h-10" happy />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Score & Rewards summary */}
+        <div className="grid grid-cols-3 gap-2 text-center bg-white/80 rounded-2xl p-3 border border-amber-200">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase text-amber-900/60">Score</div>
+            <div className="font-display text-lg font-bold text-amber-950 tabular-nums">
+              {hud.score}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-extrabold uppercase text-amber-900/60">Best</div>
+            <div className="font-display text-lg font-bold text-amber-950 tabular-nums">
+              {hud.bestScore}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-extrabold uppercase text-amber-900/60">Reward</div>
+            <div className="font-display text-lg font-bold text-amber-600 tabular-nums flex items-center justify-center gap-0.5">
+              <Coins className="w-4 h-4" />+{hud.rewardCoinsEarned}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          {hasNext ? (
+            <button
+              type="button"
+              data-start="true"
+              onClick={onNextLevel}
+              className="btn-toy btn-primary-green w-full py-3.5 text-lg"
+            >
+              Next Level {hud.levelNumber + 1}
+              <ArrowRight className="w-5 h-5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenWorlds}
+              className="btn-toy btn-primary-green w-full py-3.5 text-lg"
+            >
+              Back to Worlds
+            </button>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={onReplay}
+              className="btn-toy btn-cream py-2.5 text-sm"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Replay
+            </button>
+            <button
+              type="button"
+              onClick={onOpenWorlds}
+              className="btn-toy btn-primary-sky py-2.5 text-sm"
+            >
+              World Map
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface GameOverModalProps {
+  hud: HudSnapshot;
+  isWatchingAd: boolean;
+  onWatchAdExtraMoves: () => void;
+  onRetry: () => void;
+  onOpenWorlds: () => void;
+}
+
+export function GameOverModal({
+  hud,
+  isWatchingAd,
+  onWatchAdExtraMoves,
+  onRetry,
+  onOpenWorlds,
+}: GameOverModalProps) {
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/55"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="gameover-title"
+    >
+      <div className="game-panel w-full max-w-sm p-6 text-center animate-pop-in space-y-4">
+        <h2 id="gameover-title" className="font-display text-3xl font-bold text-rose-600">
+          Out of Moves
+        </h2>
+        <p className="text-sm font-semibold text-amber-900/80">
+          Almost there! Keep going to rescue the remaining friends.
+        </p>
+
+        <div className="grid grid-cols-2 gap-2 text-center bg-white/80 rounded-2xl p-3 border border-amber-200">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase text-amber-900/60">Rescued</div>
+            <div className="font-display text-xl font-bold text-emerald-700 tabular-nums">
+              {hud.rescuedCount}/{hud.rescueTarget}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-extrabold uppercase text-amber-900/60">Score</div>
+            <div className="font-display text-xl font-bold text-amber-950 tabular-nums">
+              {hud.score}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          {!hud.extraMovesAdUsed && (
+            <button
+              type="button"
+              disabled={isWatchingAd}
+              onClick={onWatchAdExtraMoves}
+              className="btn-toy btn-primary-gold w-full py-3 text-base"
+            >
+              <Video className="w-5 h-5" />
+              {isWatchingAd ? 'Granting +5 Moves…' : '+5 Moves (Rewarded Ad Demo)'}
+            </button>
+          )}
+          <button
+            type="button"
+            data-start="true"
+            onClick={onRetry}
+            className="btn-toy btn-primary-green w-full py-3 text-lg"
+          >
+            <RefreshCw className="w-5 h-5" />
+            Retry Level
+          </button>
+          <button
+            type="button"
+            onClick={onOpenWorlds}
+            className="btn-toy btn-cream w-full py-2.5 text-sm"
+          >
+            World Map
+          </button>
+        </div>
+
+        {!hud.extraMovesAdUsed && (
+          <p className="text-[11px] text-amber-900/60">
+            Browser development stub — replace with AdMob RewardedAd in Android wrapper.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

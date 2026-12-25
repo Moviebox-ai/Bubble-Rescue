@@ -1,0 +1,1108 @@
+import { AudioManager } from './audio-manager';
+import {
+  applyClearToCells,
+  calculateShotScore,
+  calculateStars,
+  evaluateBoardOutcome,
+  findFloatingBubbles,
+  findMatchCluster,
+  getAvailableBoardColors,
+  getRemainingAnimals,
+  hasBubbleCrossedDangerLine,
+  pickRandomColor,
+} from './bubble-engine';
+import {
+  CanvasRenderer,
+  LightningBeam,
+  PooledParticle,
+  ShockwaveRing,
+} from './canvas-renderer';
+import {
+  cellKey,
+  clampAimAngle,
+  computeAimTrajectory,
+  findBestSnapCell,
+  findBubbleCollision,
+  gridToPixel,
+} from './collision';
+import {
+  BOARD_LEFT,
+  BOARD_RIGHT,
+  BOARD_TOP,
+  BUBBLE_PALETTE,
+  BUBBLE_RADIUS,
+  LAUNCHER_X,
+  LAUNCHER_Y,
+  PROJECTILE_SPEED,
+  WORLDS,
+} from './constants';
+import { getLevelConfig } from './level-manager';
+import {
+  AIM_BOOSTER_MAX_BOUNCES,
+  AIM_BOOSTER_MAX_STEPS,
+  AIM_BOOSTER_SHOTS,
+  DEFAULT_AIM_MAX_BOUNCES,
+  DEFAULT_AIM_MAX_STEPS,
+  EXTRA_MOVES_AMOUNT,
+  resolveSpecialPowerUpTargets,
+} from './powerups';
+import { collectRescueEvents, createRescueAnimations } from './rescue-system';
+import {
+  ActiveGamePhase,
+  AnimalId,
+  BubbleCell,
+  BubbleColor,
+  BubbleSkinId,
+  FallingBubble,
+  FloatingPopup,
+  FlyingProjectile,
+  HudSnapshot,
+  LevelConfig,
+  PowerUpType,
+  RescuedAnimalAnim,
+  SpecialBubbleType,
+} from './types';
+
+const PARTICLE_POOL_SIZE = 220;
+const SHOCKWAVE_POOL_SIZE = 10;
+
+export interface GameControllerCallbacks {
+  onHudUpdate: (snapshot: HudSnapshot) => void;
+  onVictory: (result: {
+    levelNumber: number;
+    score: number;
+    stars: number;
+    rewardCoins: number;
+    rescuedAnimals: AnimalId[];
+    maxCombo: number;
+  }) => void;
+  onGameOver: (result: {
+    levelNumber: number;
+    score: number;
+    rescuedCount: number;
+    rescueTarget: number;
+  }) => void;
+  onPowerUpConsumed: (type: PowerUpType) => void;
+}
+
+export class GameController {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private renderer = new CanvasRenderer();
+  private audio: AudioManager;
+  private callbacks: GameControllerCallbacks;
+
+  private rafId: number | null = null;
+  private lastTimestamp = 0;
+  private elapsed = 0;
+  private hitstopTimer = 0;
+  private trauma = 0;
+  private launcherRecoil = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private lastTransform = { scale: 1, offsetX: 0, offsetY: 0 };
+
+  private phase: ActiveGamePhase = 'playing';
+  private level: LevelConfig = getLevelConfig(1);
+  private grid = new Map<string, BubbleCell>();
+  private nextId = 1;
+  private skin: BubbleSkinId = 'classic';
+  private showSymbols = true;
+  private powerUpInventory: Record<PowerUpType, number> = {
+    rainbow: 0,
+    bomb: 0,
+    lightning: 0,
+    fire: 0,
+    extra_moves: 0,
+    aim_booster: 0,
+  };
+
+  private score = 0;
+  private bestScore = 0;
+  private movesLeft = 20;
+  private rescuedCount = 0;
+  private rescuedThisLevel: AnimalId[] = [];
+  private combo = 0;
+  private maxCombo = 0;
+  private extraMovesAdUsed = false;
+  private starsEarned = 0;
+  private rewardCoinsEarned = 0;
+
+  private currentColor: BubbleColor = 'red';
+  private nextColor: BubbleColor = 'blue';
+  private activeSpecial: SpecialBubbleType | null = null;
+  private aimBoosterShots = 0;
+  private aimAngle = -Math.PI / 2;
+  private isPointerAiming = false;
+  private keysHeld = new Set<string>();
+  private isResolving = false;
+  private pendingOutcomeTimer: number | null = null;
+  private pendingOutcome: 'victory' | 'gameover' | null = null;
+
+  private projectile: FlyingProjectile | null = null;
+  private fallingBubbles: FallingBubble[] = [];
+  private rescuedAnims: RescuedAnimalAnim[] = [];
+  private popups: FloatingPopup[] = [];
+  private particles: PooledParticle[] = [];
+  private particleCursor = 0;
+  private shockwaves: ShockwaveRing[] = [];
+  private shockwaveCursor = 0;
+  private lightningBeam: LightningBeam = { active: false, x: 0, life: 0, maxLife: 0.32 };
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    audio: AudioManager,
+    callbacks: GameControllerCallbacks
+  ) {
+    this.canvas = canvas;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      throw new Error('Could not initialize 2D canvas context');
+    }
+    this.ctx = context;
+    this.audio = audio;
+    this.callbacks = callbacks;
+
+    for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+      this.particles.push({
+        active: false,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        life: 0,
+        maxLife: 1,
+        radius: 4,
+        color: '#fff',
+        shape: 'circle',
+        gravity: 340,
+      });
+    }
+    for (let i = 0; i < SHOCKWAVE_POOL_SIZE; i++) {
+      this.shockwaves.push({
+        active: false,
+        x: 0,
+        y: 0,
+        radius: 0,
+        maxRadius: 100,
+        color: '#fff',
+        life: 0,
+        maxLife: 0.35,
+      });
+    }
+
+    for (const w of WORLDS) {
+      this.renderer.preloadWorldBackground(w.backgroundUrl);
+    }
+
+    this.attachEvents();
+    this.syncCanvasSize();
+    this.startLoop();
+  }
+
+  public syncExternalState(params: {
+    skin: BubbleSkinId;
+    showSymbols: boolean;
+    powerUpInventory: Record<PowerUpType, number>;
+    bestScore: number;
+  }): void {
+    this.skin = params.skin;
+    this.showSymbols = params.showSymbols;
+    this.powerUpInventory = { ...params.powerUpInventory };
+    this.bestScore = params.bestScore;
+    this.emitHud();
+  }
+
+  public loadLevel(
+    levelNumber: number,
+    options: {
+      bestScore: number;
+      skin: BubbleSkinId;
+      showSymbols: boolean;
+      powerUpInventory: Record<PowerUpType, number>;
+    }
+  ): void {
+    this.level = getLevelConfig(levelNumber);
+    this.grid.clear();
+    this.nextId = 1;
+    for (const b of this.level.bubbles) {
+      this.grid.set(cellKey(b.row, b.col), {
+        id: this.nextId++,
+        row: b.row,
+        col: b.col,
+        color: b.color,
+        animal: b.animal,
+        frost: b.frost,
+        wobble: 0,
+      });
+    }
+
+    this.skin = options.skin;
+    this.showSymbols = options.showSymbols;
+    this.powerUpInventory = { ...options.powerUpInventory };
+    this.bestScore = options.bestScore;
+    this.score = 0;
+    this.movesLeft = this.level.moves;
+    this.rescuedCount = 0;
+    this.rescuedThisLevel = [];
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.extraMovesAdUsed = false;
+    this.starsEarned = 0;
+    this.rewardCoinsEarned = 0;
+    this.activeSpecial = null;
+    this.aimBoosterShots = 0;
+    this.aimAngle = -Math.PI / 2;
+    this.projectile = null;
+    this.fallingBubbles = [];
+    this.rescuedAnims = [];
+    this.popups = [];
+    this.isResolving = false;
+    this.pendingOutcomeTimer = null;
+    this.pendingOutcome = null;
+    this.phase = 'playing';
+    this.trauma = 0;
+    this.hitstopTimer = 0;
+    this.launcherRecoil = 0;
+
+    for (const p of this.particles) p.active = false;
+    for (const r of this.shockwaves) r.active = false;
+    this.lightningBeam.active = false;
+
+    const avail = getAvailableBoardColors(this.grid, this.level.colors);
+    this.currentColor = pickRandomColor(avail);
+    this.nextColor = pickRandomColor(avail);
+
+    this.syncBodyState();
+    this.emitHud();
+  }
+
+  public setPhase(phase: ActiveGamePhase): void {
+    this.phase = phase;
+    this.keysHeld.clear();
+    this.isPointerAiming = false;
+    this.syncBodyState();
+    this.emitHud();
+  }
+
+  public swapBubbles(): void {
+    if (this.phase !== 'playing' || this.projectile || this.isResolving) return;
+    if (this.activeSpecial) {
+      // Clear equipped special back into inventory without consuming it
+      this.activeSpecial = null;
+    }
+    const tmp = this.currentColor;
+    this.currentColor = this.nextColor;
+    this.nextColor = tmp;
+    this.audio.playSwap();
+    this.emitHud();
+  }
+
+  public activatePowerUp(type: PowerUpType): boolean {
+    if (this.phase !== 'playing' || this.projectile || this.isResolving) return false;
+
+    if (type === 'rainbow' || type === 'bomb' || type === 'lightning' || type === 'fire') {
+      // Toggle off if already selected
+      if (this.activeSpecial === type) {
+        this.activeSpecial = null;
+        this.audio.playClick();
+        this.emitHud();
+        return true;
+      }
+      if ((this.powerUpInventory[type] ?? 0) <= 0) return false;
+      this.activeSpecial = type;
+      this.audio.playSwap();
+      this.emitHud();
+      return true;
+    }
+
+    if ((this.powerUpInventory[type] ?? 0) <= 0) return false;
+
+    if (type === 'extra_moves') {
+      this.movesLeft += EXTRA_MOVES_AMOUNT;
+      this.powerUpInventory.extra_moves = Math.max(0, this.powerUpInventory.extra_moves - 1);
+      this.callbacks.onPowerUpConsumed(type);
+      this.spawnPopup(`+${EXTRA_MOVES_AMOUNT} Moves!`, LAUNCHER_X, LAUNCHER_Y - 56, '#7CFFB0', 1.15);
+      this.audio.playReward();
+      this.emitHud();
+      return true;
+    }
+
+    if (type === 'aim_booster') {
+      this.aimBoosterShots += AIM_BOOSTER_SHOTS;
+      this.powerUpInventory.aim_booster = Math.max(0, this.powerUpInventory.aim_booster - 1);
+      this.callbacks.onPowerUpConsumed(type);
+      this.spawnPopup('Aim Guide Extended!', LAUNCHER_X, LAUNCHER_Y - 56, '#E2C4FF', 1.05);
+      this.audio.playReward();
+      this.emitHud();
+      return true;
+    }
+
+    return false;
+  }
+
+  public grantExtraMovesFromReward(amount = EXTRA_MOVES_AMOUNT): void {
+    this.movesLeft += amount;
+    this.extraMovesAdUsed = true;
+    this.pendingOutcome = null;
+    this.pendingOutcomeTimer = null;
+    this.phase = 'playing';
+    this.spawnPopup(`+${amount} Moves!`, LAUNCHER_X, LAUNCHER_Y - 64, '#FFE169', 1.25);
+    this.audio.playReward();
+    this.syncBodyState();
+    this.emitHud();
+  }
+
+  public fireShot(): void {
+    if (
+      this.phase !== 'playing' ||
+      this.projectile ||
+      this.isResolving ||
+      this.movesLeft <= 0 ||
+      this.pendingOutcome
+    ) {
+      return;
+    }
+
+    this.audio.unlock();
+    this.audio.playShoot();
+
+    const specialToFire = this.activeSpecial;
+    if (specialToFire) {
+      this.powerUpInventory[specialToFire] = Math.max(0, (this.powerUpInventory[specialToFire] ?? 0) - 1);
+      this.callbacks.onPowerUpConsumed(specialToFire);
+      this.activeSpecial = null;
+    }
+
+    if (this.aimBoosterShots > 0) {
+      this.aimBoosterShots--;
+    }
+
+    this.projectile = {
+      x: LAUNCHER_X,
+      y: LAUNCHER_Y,
+      vx: Math.cos(this.aimAngle) * PROJECTILE_SPEED,
+      vy: Math.sin(this.aimAngle) * PROJECTILE_SPEED,
+      color: this.currentColor,
+      special: specialToFire ?? undefined,
+      radius: BUBBLE_RADIUS,
+      trail: [],
+    };
+    this.movesLeft = Math.max(0, this.movesLeft - 1);
+    this.launcherRecoil = 1;
+    this.spawnParticles(
+      LAUNCHER_X + Math.cos(this.aimAngle) * 28,
+      LAUNCHER_Y + Math.sin(this.aimAngle) * 28,
+      '#FFF8D4',
+      6,
+      140,
+      'spark'
+    );
+    this.emitHud();
+  }
+
+  public getHudSnapshot(): HudSnapshot {
+    const remainingAnimals = getRemainingAnimals(this.grid);
+    return {
+      phase: this.phase,
+      levelNumber: this.level.levelNumber,
+      levelName: this.level.name,
+      worldId: this.level.worldId,
+      score: Math.round(this.score),
+      bestScore: Math.round(Math.max(this.bestScore, this.score)),
+      movesLeft: this.movesLeft,
+      maxMoves: this.level.moves,
+      rescuedCount: this.rescuedCount,
+      rescueTarget: this.level.rescueTarget,
+      remainingAnimals,
+      combo: this.combo,
+      starsEarned: this.starsEarned,
+      starThresholds: this.level.starThresholds,
+      rewardCoinsEarned: this.rewardCoinsEarned,
+      currentColor: this.currentColor,
+      nextColor: this.nextColor,
+      activeSpecial: this.activeSpecial,
+      aimBoosterShots: this.aimBoosterShots,
+      powerUpInventory: { ...this.powerUpInventory },
+      canShoot: this.phase === 'playing' && !this.projectile && !this.isResolving && !this.pendingOutcome,
+      isResolving: this.isResolving,
+      extraMovesAdUsed: this.extraMovesAdUsed,
+      rescuedThisLevel: [...this.rescuedThisLevel],
+      mutedSfx: false,
+      mutedMusic: false,
+    };
+  }
+
+  private emitHud(): void {
+    this.callbacks.onHudUpdate(this.getHudSnapshot());
+  }
+
+  private syncBodyState(): void {
+    if (typeof document === 'undefined') return;
+    if (this.phase === 'victory' || this.phase === 'gameover') {
+      document.body.dataset.state = 'gameover';
+    } else {
+      document.body.dataset.state = this.phase;
+    }
+  }
+
+  private screenToWorld(clientX: number, clientY: number): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    return {
+      x: (sx - this.lastTransform.offsetX) / Math.max(0.01, this.lastTransform.scale),
+      y: (sy - this.lastTransform.offsetY) / Math.max(0.01, this.lastTransform.scale),
+    };
+  }
+
+  private handlePointerMove = (e: PointerEvent): void => {
+    if (this.phase !== 'playing') return;
+    const pt = this.screenToWorld(e.clientX, e.clientY);
+    if (pt.y < LAUNCHER_Y + 20) {
+      this.aimAngle = clampAimAngle(pt.x, pt.y);
+    }
+  };
+
+  private handlePointerDown = (e: PointerEvent): void => {
+    if (this.phase !== 'playing' || e.button !== 0) return;
+    const pt = this.screenToWorld(e.clientX, e.clientY);
+
+    // Check click on SWAP pedestal (left of launcher)
+    const nextX = LAUNCHER_X - 84;
+    const nextY = LAUNCHER_Y + 6;
+    if (Math.hypot(pt.x - nextX, pt.y - nextY) <= 34) {
+      this.swapBubbles();
+      return;
+    }
+
+    if (pt.y < LAUNCHER_Y + 20) {
+      this.aimAngle = clampAimAngle(pt.x, pt.y);
+      this.isPointerAiming = true;
+    }
+  };
+
+  private handlePointerUp = (e: PointerEvent): void => {
+    if (!this.isPointerAiming) return;
+    this.isPointerAiming = false;
+    if (this.phase !== 'playing') return;
+    const pt = this.screenToWorld(e.clientX, e.clientY);
+    if (pt.y < LAUNCHER_Y + 20) {
+      this.aimAngle = clampAimAngle(pt.x, pt.y);
+      this.fireShot();
+    }
+  };
+
+  private handleKeyDown = (e: KeyboardEvent): void => {
+    if (this.phase !== 'playing') return;
+    const key = e.key.toLowerCase();
+    this.keysHeld.add(key);
+
+    if (key === ' ' || key === 'enter') {
+      e.preventDefault();
+      this.fireShot();
+    } else if (key === 's' || key === 'shift') {
+      this.swapBubbles();
+    } else if (key === '1') {
+      this.activatePowerUp('rainbow');
+    } else if (key === '2') {
+      this.activatePowerUp('bomb');
+    } else if (key === '3') {
+      this.activatePowerUp('lightning');
+    } else if (key === '4') {
+      this.activatePowerUp('fire');
+    } else if (key === '5') {
+      this.activatePowerUp('extra_moves');
+    } else if (key === '6') {
+      this.activatePowerUp('aim_booster');
+    }
+  };
+
+  private handleKeyUp = (e: KeyboardEvent): void => {
+    this.keysHeld.delete(e.key.toLowerCase());
+  };
+
+  private handleWindowBlur = (): void => {
+    this.keysHeld.clear();
+    this.isPointerAiming = false;
+  };
+
+  private attachEvents(): void {
+    this.canvas.addEventListener('pointermove', this.handlePointerMove);
+    this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+    window.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleWindowBlur);
+    document.addEventListener('visibilitychange', this.handleWindowBlur);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.syncCanvasSize());
+      this.resizeObserver.observe(this.canvas.parentElement ?? this.canvas);
+    } else {
+      window.addEventListener('resize', this.syncCanvasSize);
+    }
+  }
+
+  private syncCanvasSize = (): void => {
+    const parent = this.canvas.parentElement;
+    const width = parent ? parent.clientWidth : window.innerWidth;
+    const height = parent ? parent.clientHeight : window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.max(1, Math.floor(width * dpr));
+    this.canvas.height = Math.max(1, Math.floor(height * dpr));
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+
+  private startLoop(): void {
+    this.lastTimestamp = performance.now();
+    const tick = (now: number) => {
+      const rawDt = (now - this.lastTimestamp) / 1000;
+      this.lastTimestamp = now;
+      const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+
+      this.update(dt);
+      this.render();
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private update(dt: number): void {
+    this.elapsed += dt;
+
+    // Smooth decay of juice timers even during hitstop
+    this.trauma = Math.max(0, this.trauma - dt * 2.4);
+    this.launcherRecoil = Math.max(0, this.launcherRecoil - dt * 6);
+
+    if (this.phase === 'paused') return;
+
+    // Keyboard fine aiming
+    if (this.phase === 'playing') {
+      const aimSpeed = 1.6;
+      if (this.keysHeld.has('arrowleft') || this.keysHeld.has('a')) {
+        this.aimAngle = Math.max(-Math.PI + 0.16, this.aimAngle - aimSpeed * dt);
+      }
+      if (this.keysHeld.has('arrowright') || this.keysHeld.has('d')) {
+        this.aimAngle = Math.min(-0.16, this.aimAngle + aimSpeed * dt);
+      }
+    }
+
+    // Visual effects always animate cleanly
+    this.updateParticles(dt);
+    this.updateShockwaves(dt);
+    this.updateFallingBubbles(dt);
+    this.updateRescuedAnims(dt);
+    this.updatePopups(dt);
+
+    if (this.lightningBeam.active) {
+      this.lightningBeam.life -= dt;
+      if (this.lightningBeam.life <= 0) this.lightningBeam.active = false;
+    }
+
+    for (const cell of this.grid.values()) {
+      if (cell.wobble && cell.wobble > 0) {
+        cell.wobble = Math.max(0, cell.wobble - dt * 2.5);
+      }
+    }
+
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer -= dt;
+      return;
+    }
+
+    // Handle short celebratory/defeat beat before showing status modal
+    if (this.pendingOutcome && this.pendingOutcomeTimer !== null) {
+      this.pendingOutcomeTimer -= dt;
+      if (this.pendingOutcomeTimer <= 0) {
+        const outcome = this.pendingOutcome;
+        this.pendingOutcome = null;
+        this.pendingOutcomeTimer = null;
+        this.finalizeOutcome(outcome);
+      }
+      return;
+    }
+
+    // Projectile physics with substepping to prevent tunneling
+    if (this.projectile) {
+      this.stepProjectile(dt);
+    }
+  }
+
+  private stepProjectile(dt: number): void {
+    const proj = this.projectile;
+    if (!proj) return;
+
+    const substeps = 4;
+    const stepDt = dt / substeps;
+    const minX = BOARD_LEFT + BUBBLE_RADIUS;
+    const maxX = BOARD_RIGHT - BUBBLE_RADIUS;
+    const ceilingY = BOARD_TOP + BUBBLE_RADIUS;
+
+    for (let s = 0; s < substeps; s++) {
+      proj.x += proj.vx * stepDt;
+      proj.y += proj.vy * stepDt;
+
+      if (proj.x < minX) {
+        proj.x = minX + (minX - proj.x);
+        proj.vx = -proj.vx;
+        this.audio.playBounce();
+        this.spawnParticles(minX, proj.y, '#FFFFFF', 4, 90, 'circle');
+      } else if (proj.x > maxX) {
+        proj.x = maxX - (proj.x - maxX);
+        proj.vx = -proj.vx;
+        this.audio.playBounce();
+        this.spawnParticles(maxX, proj.y, '#FFFFFF', 4, 90, 'circle');
+      }
+
+      const hit = findBubbleCollision(proj.x, proj.y, this.grid, 0.86);
+      if (hit || proj.y <= ceilingY) {
+        if (proj.y <= ceilingY) proj.y = ceilingY;
+        this.resolveShotLanding(proj.x, proj.y, proj.color, proj.special);
+        return;
+      }
+    }
+
+    proj.trail.push({ x: proj.x, y: proj.y, alpha: 1 });
+    if (proj.trail.length > 8) proj.trail.shift();
+    for (const tr of proj.trail) tr.alpha *= 0.88;
+  }
+
+  private resolveShotLanding(
+    x: number,
+    y: number,
+    color: BubbleColor,
+    special?: SpecialBubbleType
+  ): void {
+    this.projectile = null;
+    const snap = findBestSnapCell(x, y, this.grid);
+    if (!snap) {
+      this.advanceTurnAfterResolution(false);
+      return;
+    }
+
+    const landedCell: BubbleCell = {
+      id: this.nextId++,
+      row: snap.row,
+      col: snap.col,
+      color,
+      special,
+      wobble: 1,
+    };
+    this.grid.set(cellKey(snap.row, snap.col), landedCell);
+
+    const snapPos = gridToPixel(snap.row, snap.col);
+    let poppedCells: BubbleCell[] = [];
+    let crackedCells: BubbleCell[] = [];
+    let didClear = false;
+
+    if (special) {
+      const { targets, ignoreFrost } = resolveSpecialPowerUpTargets(special, snap, this.grid);
+      const res = applyClearToCells(this.grid, targets, ignoreFrost);
+      poppedCells = res.popped;
+      crackedCells = res.cracked;
+      didClear = poppedCells.length > 0;
+
+      if (special === 'bomb' || special === 'fire') {
+        this.audio.playExplosion();
+        this.trauma = Math.min(1, this.trauma + 0.58);
+        this.hitstopTimer = 0.055;
+        this.spawnShockwave(snapPos.x, snapPos.y, special === 'fire' ? 125 : 108, special === 'fire' ? '#FF9A2B' : '#FFE074');
+        this.spawnParticles(snapPos.x, snapPos.y, special === 'fire' ? '#FF6B24' : '#FFDF59', 26, 260, 'star');
+      } else if (special === 'lightning') {
+        this.audio.playLightning();
+        this.trauma = Math.min(1, this.trauma + 0.48);
+        this.hitstopTimer = 0.05;
+        this.lightningBeam = { active: true, x: snapPos.x, life: 0.36, maxLife: 0.36 };
+        this.spawnParticles(snapPos.x, snapPos.y, '#9CE8FF', 22, 220, 'spark');
+      } else {
+        this.audio.playPop(3);
+        this.hitstopTimer = 0.04;
+        this.spawnShockwave(snapPos.x, snapPos.y, 92, '#FF8AE2');
+      }
+      // Always ensure the special launcher bubble itself is removed after detonation
+      this.grid.delete(cellKey(snap.row, snap.col));
+    } else {
+      const cluster = findMatchCluster(this.grid, snap, color);
+      if (cluster.length >= 3) {
+        const res = applyClearToCells(this.grid, cluster, false);
+        poppedCells = res.popped;
+        crackedCells = res.cracked;
+        didClear = true;
+        this.combo++;
+        this.maxCombo = Math.max(this.maxCombo, this.combo);
+        this.audio.playPop(this.combo);
+        this.trauma = Math.min(1, this.trauma + (cluster.length >= 5 ? 0.32 : 0.14));
+        if (cluster.length >= 5) this.hitstopTimer = 0.04;
+      } else {
+        this.combo = 0;
+        // Gently wobble adjacent neighbors for juicy impact feedback
+        for (const cell of this.grid.values()) {
+          const p = gridToPixel(cell.row, cell.col);
+          if (Math.hypot(p.x - snapPos.x, p.y - snapPos.y) <= BUBBLE_RADIUS * 2.5) {
+            cell.wobble = 0.7;
+          }
+        }
+      }
+    }
+
+    // Visual bursts for popped & cracked frost bubbles (with expanding soap-ring FX!)
+    for (const c of poppedCells) {
+      const p = gridToPixel(c.row, c.col);
+      this.spawnParticles(p.x, p.y, BUBBLE_PALETTE[c.color].light, 7, 195, 'circle');
+      this.spawnParticles(p.x, p.y, BUBBLE_PALETTE[c.color].main, 4, 165, 'star');
+      this.spawnParticles(p.x, p.y, '#FFFFFF', 1, 20, 'ring');
+    }
+    for (const c of crackedCells) {
+      const p = gridToPixel(c.row, c.col);
+      this.spawnParticles(p.x, p.y, '#D9F5FF', 9, 185, 'spark');
+      this.spawnParticles(p.x, p.y, '#FFFFFF', 1, 15, 'ring');
+    }
+
+    // Calculate disconnected floating islands (connected components to ceiling row 0)
+    const floating = didClear ? findFloatingBubbles(this.grid) : [];
+    for (const fb of floating) {
+      this.grid.delete(cellKey(fb.row, fb.col));
+      const p = gridToPixel(fb.row, fb.col);
+      this.fallingBubbles.push({
+        x: p.x,
+        y: p.y,
+        vx: (Math.random() - 0.5) * 110,
+        vy: -110 - Math.random() * 90,
+        color: fb.color,
+        animal: fb.animal,
+        rotation: 0,
+        vRot: (Math.random() - 0.5) * 5,
+        scale: 1,
+      });
+    }
+
+    // Check rescued baby animals from popped + falling rescue bubbles
+    const allCleared = [...poppedCells, ...floating];
+    const rescueEvents = collectRescueEvents(allCleared);
+    if (rescueEvents.length > 0) {
+      this.audio.playRescue();
+      this.rescuedCount += rescueEvents.length;
+      for (const ev of rescueEvents) {
+        this.rescuedThisLevel.push(ev.animal);
+        this.spawnParticles(ev.x, ev.y, '#FFE87A', 12, 220, 'star');
+      }
+      const anims = createRescueAnimations(rescueEvents, LAUNCHER_X, 24);
+      this.rescuedAnims.push(...anims);
+      this.spawnPopup(
+        rescueEvents.length > 1 ? `Saved ${rescueEvents.length} Friends!` : 'Friend Rescued!',
+        snapPos.x,
+        Math.max(70, snapPos.y - 24),
+        '#FFE46B',
+        1.12
+      );
+    }
+
+    if (didClear) {
+      const gained = calculateShotScore(
+        poppedCells.length,
+        floating.length,
+        rescueEvents.length,
+        this.combo
+      );
+      this.score += gained;
+      const comboPraise =
+        this.combo >= 5
+          ? 'FANTASTIC!'
+          : this.combo === 4
+          ? 'BRILLIANT!'
+          : this.combo === 3
+          ? 'AMAZING!'
+          : this.combo === 2
+          ? 'SWEET!'
+          : '';
+      const comboText = this.combo >= 2 ? ` ${this.combo}x` : '';
+      this.spawnPopup(
+        `+${gained}${comboText}`,
+        snapPos.x,
+        snapPos.y,
+        this.combo >= 2 ? '#FFE66D' : '#FFFFFF',
+        this.combo >= 2 ? 1.2 : 0.98
+      );
+      if (comboPraise) {
+        this.spawnPopup(comboPraise, LAUNCHER_X, Math.max(140, snapPos.y - 38), '#FFF5B2', 1.32);
+      }
+    }
+
+    this.advanceTurnAfterResolution(didClear);
+  }
+
+  private advanceTurnAfterResolution(_didClear: boolean): void {
+    const remaining = getRemainingAnimals(this.grid);
+    const outcome = evaluateBoardOutcome({
+      remainingRescueCount: remaining.length,
+      movesLeft: this.movesLeft,
+      dangerLineCrossed: hasBubbleCrossedDangerLine(this.grid),
+      totalRemainingBubbles: this.grid.size,
+    });
+
+    if (outcome === 'victory') {
+      // Bonus points for leftover moves + joyous dual confetti cannon celebration!
+      const moveBonus = this.movesLeft * 120;
+      if (moveBonus > 0) {
+        this.score += moveBonus;
+        this.spawnPopup(`Moves Bonus +${moveBonus}!`, LAUNCHER_X, LAUNCHER_Y - 120, '#8AFFB8', 1.18);
+      }
+      const confettiColors = ['#FF5A79', '#FFE45E', '#48E58B', '#4FB8FF', '#C47BFF', '#FFA340'];
+      for (const cx of [BOARD_LEFT + 34, BOARD_RIGHT - 34]) {
+        for (const col of confettiColors) {
+          this.spawnParticles(cx, LAUNCHER_Y - 20, col, 6, 360, 'star');
+        }
+      }
+      this.starsEarned = calculateStars(this.score, this.level.starThresholds);
+      this.rewardCoinsEarned = this.level.rewardCoins + (this.starsEarned - 1) * 15;
+      this.pendingOutcome = 'victory';
+      this.pendingOutcomeTimer = 0.72;
+      this.emitHud();
+      return;
+    }
+
+    if (outcome === 'gameover') {
+      this.pendingOutcome = 'gameover';
+      this.pendingOutcomeTimer = 0.48;
+      this.emitHud();
+      return;
+    }
+
+    // Queue next playable colors from remaining board colors so shots are always useful
+    const avail = getAvailableBoardColors(this.grid, this.level.colors);
+    this.currentColor = avail.includes(this.nextColor) ? this.nextColor : pickRandomColor(avail);
+    this.nextColor = pickRandomColor(avail);
+    this.emitHud();
+  }
+
+  private finalizeOutcome(outcome: 'victory' | 'gameover'): void {
+    if (outcome === 'victory') {
+      this.phase = 'victory';
+      this.audio.playWin();
+      this.syncBodyState();
+      this.callbacks.onVictory({
+        levelNumber: this.level.levelNumber,
+        score: Math.round(this.score),
+        stars: this.starsEarned,
+        rewardCoins: this.rewardCoinsEarned,
+        rescuedAnimals: [...this.rescuedThisLevel],
+        maxCombo: this.maxCombo,
+      });
+    } else {
+      this.phase = 'gameover';
+      this.audio.playLose();
+      this.syncBodyState();
+      this.callbacks.onGameOver({
+        levelNumber: this.level.levelNumber,
+        score: Math.round(this.score),
+        rescuedCount: this.rescuedCount,
+        rescueTarget: this.level.rescueTarget,
+      });
+    }
+    this.emitHud();
+  }
+
+  private spawnParticles(
+    x: number,
+    y: number,
+    color: string,
+    count: number,
+    speed: number,
+    shape: PooledParticle['shape']
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const pt = this.particles[this.particleCursor];
+      this.particleCursor = (this.particleCursor + 1) % PARTICLE_POOL_SIZE;
+      const angle = Math.random() * Math.PI * 2;
+      const mag = speed * (0.4 + Math.random() * 0.75);
+      pt.active = true;
+      pt.x = x;
+      pt.y = y;
+      pt.vx = Math.cos(angle) * mag;
+      pt.vy = Math.sin(angle) * mag - 45;
+      pt.life = 0.42 + Math.random() * 0.3;
+      pt.maxLife = pt.life;
+      pt.radius = 4 + Math.random() * 4.5;
+      pt.color = color;
+      pt.shape = shape;
+      pt.gravity = shape === 'spark' ? 140 : 380;
+    }
+  }
+
+  private spawnShockwave(x: number, y: number, maxRadius: number, color: string): void {
+    const ring = this.shockwaves[this.shockwaveCursor];
+    this.shockwaveCursor = (this.shockwaveCursor + 1) % SHOCKWAVE_POOL_SIZE;
+    ring.active = true;
+    ring.x = x;
+    ring.y = y;
+    ring.radius = 12;
+    ring.maxRadius = maxRadius;
+    ring.color = color;
+    ring.life = 0.34;
+    ring.maxLife = 0.34;
+  }
+
+  private spawnPopup(
+    text: string,
+    x: number,
+    y: number,
+    color: string,
+    scale = 1
+  ): void {
+    this.popups.push({
+      text,
+      x: Math.max(84, Math.min(BOARD_RIGHT - 84, x)),
+      y,
+      vy: -56,
+      color,
+      life: 0.95,
+      maxLife: 0.95,
+      scale,
+    });
+  }
+
+  private updateParticles(dt: number): void {
+    for (let i = 0; i < this.particles.length; i++) {
+      const pt = this.particles[i];
+      if (!pt.active) continue;
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        pt.active = false;
+        continue;
+      }
+      pt.vy += pt.gravity * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+    }
+  }
+
+  private updateShockwaves(dt: number): void {
+    for (const r of this.shockwaves) {
+      if (!r.active) continue;
+      r.life -= dt;
+      if (r.life <= 0) {
+        r.active = false;
+        continue;
+      }
+      const p = 1 - r.life / r.maxLife;
+      r.radius = 12 + (r.maxRadius - 12) * p;
+    }
+  }
+
+  private updateFallingBubbles(dt: number): void {
+    for (let i = this.fallingBubbles.length - 1; i >= 0; i--) {
+      const fb = this.fallingBubbles[i];
+      fb.vy += 880 * dt;
+      fb.x += fb.vx * dt;
+      fb.y += fb.vy * dt;
+      fb.rotation += fb.vRot * dt;
+      if (fb.y > 700) {
+        this.spawnParticles(fb.x, 620, BUBBLE_PALETTE[fb.color].light, 5, 120, 'circle');
+        this.fallingBubbles.splice(i, 1);
+      }
+    }
+  }
+
+  private updateRescuedAnims(dt: number): void {
+    for (let i = this.rescuedAnims.length - 1; i >= 0; i--) {
+      const ra = this.rescuedAnims[i];
+      ra.t += dt;
+      if (ra.t < 0) continue;
+      const p = Math.min(1, ra.t / ra.duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      ra.x = ra.startX + (ra.targetX - ra.startX) * ease;
+      ra.y = ra.startY + (ra.targetY - ra.startY) * ease - Math.sin(p * Math.PI) * 58;
+      ra.scale = 1 + Math.sin(p * Math.PI) * 0.25;
+      if (p >= 1) this.rescuedAnims.splice(i, 1);
+    }
+  }
+
+  private updatePopups(dt: number): void {
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const pop = this.popups[i];
+      pop.life -= dt;
+      pop.y += pop.vy * dt;
+      pop.vy *= 0.96;
+      if (pop.life <= 0) this.popups.splice(i, 1);
+    }
+  }
+
+  private render(): void {
+    const parent = this.canvas.parentElement;
+    const viewW = parent ? parent.clientWidth : window.innerWidth;
+    const viewH = parent ? parent.clientHeight : window.innerHeight;
+    const world = WORLDS.find((w) => w.id === this.level.worldId) ?? WORLDS[0];
+
+    const boosted = this.aimBoosterShots > 0;
+    const trajectory = computeAimTrajectory(
+      this.aimAngle,
+      this.grid,
+      boosted ? AIM_BOOSTER_MAX_BOUNCES : DEFAULT_AIM_MAX_BOUNCES,
+      boosted ? AIM_BOOSTER_MAX_STEPS : DEFAULT_AIM_MAX_STEPS
+    );
+    const snapPreview = trajectory.snapCoord
+      ? gridToPixel(trajectory.snapCoord.row, trajectory.snapCoord.col)
+      : null;
+
+    const shakeMag = this.trauma * this.trauma * 9;
+    const shakeX = (Math.random() - 0.5) * 2 * shakeMag;
+    const shakeY = (Math.random() - 0.5) * 2 * shakeMag;
+
+    const isNarrow = viewW < 640;
+    this.lastTransform = this.renderer.render(
+      this.ctx,
+      viewW,
+      viewH,
+      {
+        world,
+        skin: this.skin,
+        showSymbols: this.showSymbols,
+        time: this.elapsed,
+        grid: this.grid,
+        projectile: this.projectile,
+        fallingBubbles: this.fallingBubbles,
+        rescuedAnims: this.rescuedAnims,
+        popups: this.popups,
+        particles: this.particles,
+        shockwaves: this.shockwaves,
+        lightningBeam: this.lightningBeam,
+        aimAngle: this.aimAngle,
+        trajectory: trajectory.points,
+        snapPreview,
+        currentColor: this.currentColor,
+        nextColor: this.nextColor,
+        activeSpecial: this.activeSpecial,
+        aimBoosterActive: boosted,
+        canShoot: this.phase === 'playing' && !this.pendingOutcome,
+        launcherRecoil: this.launcherRecoil,
+        shakeX,
+        shakeY,
+        dangerActive: hasBubbleCrossedDangerLine(this.grid) || this.movesLeft <= 4,
+      },
+      {
+        top: isNarrow ? 64 : 72,
+        bottom: isNarrow ? 76 : 84,
+      }
+    );
+  }
+
+  public dispose(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.canvas.removeEventListener('pointermove', this.handlePointerMove);
+    this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    window.removeEventListener('pointerup', this.handlePointerUp);
+    window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleWindowBlur);
+    document.removeEventListener('visibilitychange', this.handleWindowBlur);
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    } else {
+      window.removeEventListener('resize', this.syncCanvasSize);
+    }
+  }
+}

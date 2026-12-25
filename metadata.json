@@ -1,0 +1,6 @@
+{
+  "name": "Bubble Rescue",
+  "description": "Pop Bubbles. Rescue Friends! A colorful bubble shooter puzzle game with 100 levels, 5 magical worlds, 6 adorable animals to rescue, power-ups, and daily rewards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

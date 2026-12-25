@@ -1,0 +1,235 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  applyClearToCells,
+  calculateShotScore,
+  calculateStars,
+  evaluateBoardOutcome,
+  findFloatingBubbles,
+  findMatchCluster,
+  findRainbowMatches,
+} from './bubble-engine';
+import { cellKey, clampAimAngle, computeAimTrajectory, getNeighbors, gridToPixel } from './collision';
+import { getAllLevels } from './level-manager';
+import { resolveSpecialPowerUpTargets } from './powerups';
+import { collectRescueEvents } from './rescue-system';
+import {
+  claimAchievement,
+  claimDailyLoginReward,
+  createDefaultSave,
+  recordLevelVictory,
+} from './save-manager';
+import { BubbleCell } from './types';
+
+function makeCell(
+  row: number,
+  col: number,
+  color: BubbleCell['color'],
+  extra?: Partial<BubbleCell>
+): BubbleCell {
+  return {
+    id: row * 100 + col + 1,
+    row,
+    col,
+    color,
+    ...extra,
+  };
+}
+
+test('hex neighbor symmetry holds across even and odd rows', () => {
+  const nEven = getNeighbors(2, 4);
+  assert.equal(nEven.length, 6);
+  for (const nb of nEven) {
+    const back = getNeighbors(nb.row, nb.col);
+    assert.ok(
+      back.some((c) => c.row === 2 && c.col === 4),
+      `Expected (2,4) in neighbors of (${nb.row},${nb.col})`
+    );
+  }
+});
+
+test('clampAimAngle always points upward within safe reflection range', () => {
+  const left = clampAimAngle(-500, 900);
+  const right = clampAimAngle(1200, 900);
+  assert.ok(left < 0 && left > -Math.PI);
+  assert.ok(right < 0 && right > -Math.PI);
+  const up = clampAimAngle(244, 100);
+  assert.ok(Math.abs(up + Math.PI / 2) < 0.05);
+});
+
+test('findMatchCluster returns connected same-color components only', () => {
+  const grid = new Map<string, BubbleCell>();
+  [
+    makeCell(0, 0, 'red'),
+    makeCell(0, 1, 'red'),
+    makeCell(0, 2, 'blue'),
+    makeCell(1, 0, 'red'),
+    makeCell(0, 5, 'red'), // disconnected red
+  ].forEach((c) => grid.set(cellKey(c.row, c.col), c));
+
+  const cluster = findMatchCluster(grid, { row: 0, col: 0 }, 'red');
+  assert.equal(cluster.length, 3);
+});
+
+test('findRainbowMatches clears adjacent matching color clusters', () => {
+  const grid = new Map<string, BubbleCell>();
+  [
+    makeCell(0, 2, 'blue'),
+    makeCell(1, 2, 'blue'), // adjacent to (2,2)
+    makeCell(1, 1, 'green'), // adjacent to (2,2)
+    makeCell(2, 1, 'green'), // adjacent to (2,2)
+    makeCell(2, 2, 'yellow'), // rainbow landing spot touching blue & green pairs
+  ].forEach((c) => grid.set(cellKey(c.row, c.col), c));
+
+  const matched = findRainbowMatches(grid, { row: 2, col: 2 });
+  assert.equal(matched.length, 5);
+});
+
+test('findFloatingBubbles detects islands disconnected from row 0 ceiling', () => {
+  const grid = new Map<string, BubbleCell>();
+  // Anchored pair
+  grid.set(cellKey(0, 0), makeCell(0, 0, 'red'));
+  grid.set(cellKey(1, 0), makeCell(1, 0, 'blue'));
+  // Floating island at rows 3 and 4
+  grid.set(cellKey(3, 5), makeCell(3, 5, 'green', { animal: 'panda' }));
+  grid.set(cellKey(4, 5), makeCell(4, 5, 'yellow'));
+
+  const floating = findFloatingBubbles(grid);
+  assert.equal(floating.length, 2);
+  const rescues = collectRescueEvents(floating);
+  assert.equal(rescues.length, 1);
+  assert.equal(rescues[0].animal, 'panda');
+});
+
+test('frost bubbles crack once on normal match and pop cleanly on bomb', () => {
+  const grid = new Map<string, BubbleCell>();
+  const frosted = makeCell(0, 3, 'blue', { frost: true });
+  grid.set(cellKey(0, 3), frosted);
+
+  const normalHit = applyClearToCells(grid, [frosted], false);
+  assert.equal(normalHit.cracked.length, 1);
+  assert.equal(normalHit.popped.length, 0);
+  assert.equal(grid.get(cellKey(0, 3))?.frost, false);
+
+  const bombHit = applyClearToCells(grid, [frosted], true);
+  assert.equal(bombHit.popped.length, 1);
+  assert.equal(grid.size, 0);
+});
+
+test('bomb, lightning, and fire power-ups target expected grid shapes', () => {
+  const grid = new Map<string, BubbleCell>();
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 9; c++) {
+      grid.set(cellKey(r, c), makeCell(r, c, 'red'));
+    }
+  }
+  const bombRes = resolveSpecialPowerUpTargets('bomb', { row: 2, col: 4 }, grid);
+  assert.ok(bombRes.targets.length >= 10);
+  assert.equal(bombRes.ignoreFrost, true);
+
+  const lightRes = resolveSpecialPowerUpTargets('lightning', { row: 2, col: 4 }, grid);
+  assert.ok(lightRes.targets.length >= 6);
+  const impactX = gridToPixel(2, 4).x;
+  assert.ok(lightRes.targets.every((c) => Math.abs(gridToPixel(c.row, c.col).x - impactX) < 35));
+
+  const fireRes = resolveSpecialPowerUpTargets('fire', { row: 2, col: 4 }, grid);
+  assert.ok(fireRes.targets.length >= bombRes.targets.length);
+});
+
+test('trajectory reflection bounces cleanly off walls and stops at bubble hit', () => {
+  const grid = new Map<string, BubbleCell>();
+  grid.set(cellKey(0, 4), makeCell(0, 4, 'red'));
+  const straight = computeAimTrajectory(-Math.PI / 2, grid, 1, 200);
+  assert.ok(straight.points.length > 5);
+  assert.ok(straight.hitCoord !== null);
+
+  const angled = computeAimTrajectory(-0.38, grid, 2, 220);
+  assert.ok(angled.points.length > 10);
+});
+
+test('win/loss evaluation and star/score calculations behave accurately', () => {
+  assert.equal(
+    evaluateBoardOutcome({
+      remainingRescueCount: 0,
+      movesLeft: 3,
+      dangerLineCrossed: false,
+      totalRemainingBubbles: 10,
+    }),
+    'victory'
+  );
+  assert.equal(
+    evaluateBoardOutcome({
+      remainingRescueCount: 2,
+      movesLeft: 0,
+      dangerLineCrossed: false,
+      totalRemainingBubbles: 12,
+    }),
+    'gameover'
+  );
+  assert.equal(
+    evaluateBoardOutcome({
+      remainingRescueCount: 1,
+      movesLeft: 8,
+      dangerLineCrossed: true,
+      totalRemainingBubbles: 8,
+    }),
+    'gameover'
+  );
+  assert.equal(
+    evaluateBoardOutcome({
+      remainingRescueCount: 1,
+      movesLeft: 5,
+      dangerLineCrossed: false,
+      totalRemainingBubbles: 8,
+    }),
+    'playing'
+  );
+
+  assert.equal(calculateStars(1000, [800, 1200, 1800]), 1);
+  assert.equal(calculateStars(1500, [800, 1200, 1800]), 2);
+  assert.equal(calculateStars(2100, [800, 1200, 1800]), 3);
+  assert.ok(calculateShotScore(4, 2, 1, 2) > calculateShotScore(4, 0, 0, 1));
+});
+
+test('all 100 level configs are valid, balanced, and contain reachable rescue targets', () => {
+  const levels = getAllLevels();
+  assert.equal(levels.length, 100);
+  assert.equal(levels.filter((l) => l.isHandcrafted).length, 20);
+
+  for (const lvl of levels) {
+    assert.ok(lvl.moves >= 18, `Level ${lvl.levelNumber} moves too low: ${lvl.moves}`);
+    assert.ok(lvl.rescueTarget >= 2, `Level ${lvl.levelNumber} needs rescue targets`);
+    assert.ok(lvl.colors.length >= 3, `Level ${lvl.levelNumber} needs at least 3 colors`);
+    const actualAnimals = lvl.bubbles.filter((b) => b.animal).length;
+    assert.equal(actualAnimals, lvl.rescueTarget, `Level ${lvl.levelNumber} animal count mismatch`);
+    assert.ok(
+      lvl.bubbles.some((b) => b.row === 0),
+      `Level ${lvl.levelNumber} missing row 0 anchor bubbles`
+    );
+  }
+});
+
+test('progression save helpers update daily rewards, victories, and achievements', () => {
+  const base = createDefaultSave('2026-12-25');
+  const login = claimDailyLoginReward(base, '2026-12-25');
+  assert.equal(login.rewardCoins, 50);
+  assert.equal(login.streak, 1);
+
+  const loginAgain = claimDailyLoginReward(login.updated, '2026-12-25');
+  assert.equal(loginAgain.rewardCoins, 0);
+
+  const afterWin = recordLevelVictory(login.updated, {
+    levelNumber: 1,
+    score: 2200,
+    stars: 3,
+    rewardCoins: 65,
+    rescuedAnimals: ['panda', 'rabbit'],
+    maxCombo: 4,
+  });
+  assert.equal(afterWin.highestUnlockedLevel, 2);
+  assert.equal(afterWin.levelStars[1], 3);
+  assert.ok(afterWin.unlockedAnimals.includes('rabbit'));
+
+  const ach = claimAchievement(afterWin, 'first_rescue');
+  assert.equal(ach.rewardCoins, 60);
+});

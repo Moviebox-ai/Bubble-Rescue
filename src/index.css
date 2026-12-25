@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Fredoka', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif;
+    --font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
+    --cream: #fffaf0;
+    --cream-deep: #f5ead6;
+    --wood: #5b3a24;
+    --wood-dark: #3a2314;
+    --ink: #2b2118;
+    --ink-soft: #5f4c3d;
+    --gold: #f6b91a;
+    --gold-dark: #b97704;
+    --emerald: #22b862;
+    --emerald-dark: #137a3f;
+    --coral: #f04e58;
+    --sky: #259df4;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-body);
+    color: var(--ink);
+    background-color: #1c3d32;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    touch-action: manipulation;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile storybook game buttons */
+.btn-toy {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border-radius: 1rem;
+  border: 2.5px solid rgba(43, 33, 24, 0.22);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease;
+  cursor: pointer;
+}
+
+.btn-toy:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.btn-toy:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn-toy:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(0.25);
+}
+
+.btn-primary-green {
+  background: linear-gradient(180deg, #42dc7e 0%, #1db55d 100%);
+  color: #ffffff;
+  border-color: #106c36;
+  text-shadow: 0 2px 0 rgba(10, 72, 35, 0.55);
+  box-shadow: 0 5px 0 #116f37, 0 10px 20px rgba(17, 111, 55, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.btn-primary-gold {
+  background: linear-gradient(180deg, #ffd44d 0%, #f59e0b 100%);
+  color: #3d2400;
+  border-color: #9e6100;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 5px 0 #a36200, 0 10px 20px rgba(163, 98, 0, 0.26), inset 0 2px 0 rgba(255, 255, 255, 0.6);
+}
+
+.btn-primary-sky {
+  background: linear-gradient(180deg, #54b9ff 0%, #1d8fe8 100%);
+  color: #ffffff;
+  border-color: #105591;
+  text-shadow: 0 2px 0 rgba(10, 62, 110, 0.5);
+  box-shadow: 0 5px 0 #105998, 0 10px 20px rgba(16, 89, 152, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.42);
+}
+
+.btn-primary-coral {
+  background: linear-gradient(180deg, #ff7079 0%, #e5394a 100%);
+  color: #ffffff;
+  border-color: #941b27;
+  text-shadow: 0 2px 0 rgba(105, 16, 25, 0.5);
+  box-shadow: 0 5px 0 #941b27, inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn-cream {
+  background: linear-gradient(180deg, #fffdf8 0%, #f3e6cf 100%);
+  color: #3b2a1c;
+  border-color: #b7966e;
+  box-shadow: 0 4px 0 #a68359, inset 0 2px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Warm storybook parchment panel (solid opaque/near-opaque, NO backdrop-blur!) */
+.game-panel {
+  background: linear-gradient(180deg, #fffcf5 0%, #f7ebd4 100%);
+  border: 3px solid #8a623c;
+  border-radius: 1.5rem;
+  box-shadow: 0 12px 32px rgba(24, 18, 12, 0.34), 0 6px 0 #5b3d22, inset 0 2px 0 rgba(255, 255, 255, 0.9);
+}
+
+.game-hud-plate {
+  background: rgba(255, 250, 239, 0.94);
+  border: 2.5px solid #825d3b;
+  box-shadow: 0 4px 0 rgba(62, 40, 20, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+}
+
+.text-stroke-dark {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px rgba(42, 26, 12, 0.72);
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1.5deg);
+  }
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes pulseGentle {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+}
+
+@keyframes animalBounce {
+  0%, 100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  35% {
+    transform: translateY(-8px) scale(0.95, 1.07);
+  }
+  65% {
+    transform: translateY(0) scale(1.06, 0.94);
+  }
+}
+
+@keyframes sunburstSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.2s ease-in-out infinite;
+}
+
+.animate-pop-in {
+  animation: popIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pulse-gentle {
+  animation: pulseGentle 2.2s ease-in-out infinite;
+}
+
+.animate-animal-bounce {
+  animation: animalBounce 1.15s ease-in-out infinite;
+}
+
+.animate-sunburst-spin {
+  animation: sunburstSpin 14s linear infinite;
+}
+
+.scroll-clean::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.scroll-clean::-webkit-scrollbar-track {
+  background: rgba(138, 98, 60, 0.12);
+  border-radius: 999px;
+}
+
+.scroll-clean::-webkit-scrollbar-thumb {
+  background: rgba(138, 98, 60, 0.45);
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-pop-in,
+  .animate-pulse-gentle,
+  .animate-animal-bounce {
+    animation: none !important;
+  }
+}
