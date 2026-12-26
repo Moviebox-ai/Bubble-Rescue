@@ -48,3 +48,24 @@ export function createRescueAnimations(
 export function getAnimalName(id: AnimalId): string {
   return ANIMALS.find((a) => a.id === id)?.name ?? 'Friend';
 }
+
+
+export interface RescueEventBonus {
+  bonusScore: number;
+  title: string;
+  color: string;
+}
+
+/**
+ * Award a one-shot celebration bonus for rescuing multiple friends together.
+ * A single rescue keeps the normal scoring path unchanged.
+ */
+export function getRescueEventBonus(rescuedCount: number): RescueEventBonus {
+  if (!Number.isFinite(rescuedCount) || rescuedCount < 2) {
+    return { bonusScore: 0, title: '', color: '#FFE46B' };
+  }
+  if (rescuedCount >= 3) {
+    return { bonusScore: 500, title: 'GOLDEN RESCUE!', color: '#FFD700' };
+  }
+  return { bonusScore: 250, title: 'RESCUE RALLY!', color: '#FFE46B' };
+}
