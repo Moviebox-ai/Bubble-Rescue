@@ -2,7 +2,6 @@ import {
   Gift,
   Map,
   Music,
-  Palette,
   Play,
   Settings,
   Volume2,
@@ -14,18 +13,23 @@ import {
 import { WORLDS } from '../game/constants';
 import { SaveData } from '../game/types';
 import { AnimalSvg } from './AnimalSvg';
-import { GUBLOO_ASSETS, GublooLogo } from './GublooBrand';
+import {
+  BubbleRescueAdventureBanner,
+  GUBLOO_ASSETS,
+  GublooLogo,
+} from './GublooBrand';
 
 interface SplashScreenProps {
   progress: number;
 }
 
 export function SplashScreen({ progress }: SplashScreenProps) {
+  const forest = WORLDS[0];
   return (
     <div
-      className="fixed inset-0 flex flex-col items-center justify-center p-6 overflow-hidden bg-[#17152D]"
+      className="fixed inset-0 flex flex-col items-center justify-center p-6 overflow-hidden bg-[#1e513f]"
       style={{
-        backgroundImage: `url(${GUBLOO_ASSETS.heroSplash})`,
+        backgroundImage: `url(${forest.backgroundUrl})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}
@@ -34,45 +38,44 @@ export function SplashScreen({ progress }: SplashScreenProps) {
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 50% 44%, rgba(23,21,45,0.18) 0%, rgba(23,21,45,0.68) 100%)',
+            'radial-gradient(circle at 50% 44%, rgba(255,252,238,0.08) 0%, rgba(16,44,30,0.46) 100%)',
         }}
       />
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-md w-full animate-pop-in">
-        {/* Crowned 3D Bubble Mascot */}
-        <div className="relative mb-2 animate-float-slow">
-          <div
-            className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden shadow-2xl"
-            style={{
-              border: '3.5px solid #FFD45A',
-              boxShadow: '0 0 36px rgba(40, 217, 208, 0.45), 0 12px 28px rgba(23, 21, 45, 0.65)',
-            }}
-          >
-            <img
-              src={GUBLOO_ASSETS.socialAvatar}
-              alt="GUBLOO GAMES mascot"
-              className="w-full h-full object-cover scale-[1.06]"
-            />
-          </div>
+        {/* Game name alone */}
+        <div className="animate-float-slow">
+          <GublooLogo
+            variant="game"
+            showSubtitle={false}
+            showTagline={false}
+            className="w-[300px] sm:w-[390px] drop-shadow-xl"
+          />
         </div>
 
-        <GublooLogo
-          variant="dark"
-          showHindi
-          className="w-[310px] sm:w-[400px] drop-shadow-2xl"
-        />
+        {/* Separately animated Bubble Rescue Adventure banner */}
+        <BubbleRescueAdventureBanner className="mt-1" />
 
-        {/* Brand gradient loading progress bar */}
-        <div className="mt-5 w-60 sm:w-64 h-4 rounded-full bg-[#17152D]/85 border-2 border-white/60 overflow-hidden shadow-inner">
+        <p
+          className="font-display text-sm sm:text-base font-bold tracking-[0.2em] text-[#FFFDF2] mt-3 mb-5 uppercase"
+          style={{
+            textShadow: '0 2px 0 #3A2111, 1px 0 0 #3A2111, -1px 0 0 #3A2111',
+          }}
+        >
+          Pop. Play. Rescue!
+        </p>
+
+        {/* Emerald-Gold-Sky loading progress bar matching game UI */}
+        <div className="w-60 sm:w-64 h-4 rounded-full bg-amber-950/60 border-2 border-amber-100/85 overflow-hidden shadow-inner">
           <div
             className="h-full rounded-full transition-all duration-150"
             style={{
               width: `${Math.min(100, Math.round(progress))}%`,
-              background: 'linear-gradient(90deg, #7654E8 0%, #28D9D0 55%, #FFD45A 100%)',
+              background: 'linear-gradient(90deg, #26CE67 0%, #FFCA1A 55%, #249EFF 100%)',
             }}
           />
         </div>
-        <span className="mt-2 font-display text-xs tracking-[0.2em] text-white/80 uppercase">
+        <span className="mt-2 font-display text-xs tracking-[0.2em] text-amber-50/90 uppercase drop-shadow">
           Loading Adventure…
         </span>
       </div>
@@ -89,7 +92,6 @@ interface HomeScreenProps {
   onOpenCollection: () => void;
   onOpenRewards: () => void;
   onOpenSettings: () => void;
-  onOpenBrandKit: () => void;
   onToggleSound: () => void;
   onToggleMusic: () => void;
 }
@@ -103,7 +105,6 @@ export function HomeScreen({
   onOpenCollection,
   onOpenRewards,
   onOpenSettings,
-  onOpenBrandKit,
   onToggleSound,
   onToggleMusic,
 }: HomeScreenProps) {
@@ -111,29 +112,29 @@ export function HomeScreen({
 
   return (
     <div
-      className="fixed inset-0 flex flex-col overflow-hidden bg-[#17152D]"
+      className="fixed inset-0 flex flex-col overflow-hidden bg-[#1e513f]"
       style={{
         backgroundImage: `url(${forest.backgroundUrl})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}
     >
-      {/* Rich brand-harmonized vignette leaving warm sunlit center */}
+      {/* Gentle warm vignette matching sunlit forest clearing */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 50% 42%, rgba(23,21,45,0.12) 0%, rgba(23,21,45,0.52) 100%)',
+            'radial-gradient(circle at 50% 42%, rgba(255,252,240,0.06) 0%, rgba(16,44,30,0.38) 100%)',
         }}
       />
 
-      {/* Ambient glossy floating bubbles */}
+      {/* Ambient floating game-colored bubbles */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
         {[
-          { left: '7%', top: '18%', size: 58, color: 'rgba(118,84,232,0.55)', delay: '0s' },
-          { left: '84%', top: '20%', size: 68, color: 'rgba(40,217,208,0.52)', delay: '0.8s' },
-          { left: '14%', top: '66%', size: 46, color: 'rgba(255,212,90,0.52)', delay: '1.5s' },
-          { left: '80%', top: '68%', size: 54, color: 'rgba(118,84,232,0.48)', delay: '2.1s' },
+          { left: '7%', top: '18%', size: 58, color: 'rgba(244,67,83,0.52)', delay: '0s' },
+          { left: '84%', top: '20%', size: 68, color: 'rgba(36,158,255,0.52)', delay: '0.8s' },
+          { left: '14%', top: '66%', size: 46, color: 'rgba(255,202,26,0.52)', delay: '1.5s' },
+          { left: '80%', top: '68%', size: 54, color: 'rgba(157,91,255,0.48)', delay: '2.1s' },
         ].map((b, i) => (
           <div
             key={i}
@@ -145,7 +146,7 @@ export function HomeScreen({
               height: b.size,
               background: `radial-gradient(circle at 30% 28%, rgba(255,255,255,0.85), ${b.color})`,
               animationDelay: b.delay,
-              boxShadow: 'inset 0 -6px 12px rgba(0,0,0,0.14)',
+              boxShadow: 'inset 0 -6px 12px rgba(0,0,0,0.12)',
             }}
           />
         ))}
@@ -169,16 +170,6 @@ export function HomeScreen({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenBrandKit}
-            aria-label="Open GUBLOO GAMES Brand Kit"
-            title="Brand Kit"
-            className="btn-toy btn-cream h-10 sm:h-11 px-2.5 sm:px-3 rounded-xl text-xs font-bold gap-1.5"
-          >
-            <Palette className="w-4 h-4 text-[#7654E8]" />
-            <span className="hidden sm:inline text-[#17152D]">Brand Kit</span>
-          </button>
           <button
             type="button"
             onClick={onToggleSound}
@@ -215,37 +206,39 @@ export function HomeScreen({
       {/* Main focal centerpiece */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-5 pb-4 gap-4">
         <div className="flex flex-col items-center text-center">
-          <div
-            className="font-display text-xs sm:text-sm font-bold tracking-[0.22em] text-[#FFD45A] uppercase mb-0.5"
-            style={{
-              textShadow:
-                '0 2px 0 #17152D, 0 0 10px rgba(23,21,45,0.85), 1px 0 0 #17152D, -1px 0 0 #17152D',
-            }}
-          >
-            GUBLOO GAMES · गुब्लू गेम्स
-          </div>
+          {/* Pure game name GUBLOO — floating separately */}
           <div className="animate-float-slow">
             <GublooLogo
               variant="game"
-              className="w-[310px] sm:w-[440px] drop-shadow-2xl"
+              showSubtitle={false}
+              showTagline={false}
+              className="w-[300px] sm:w-[430px] drop-shadow-xl"
             />
           </div>
 
-          {/* GUBLOO 3D Mascot centerpiece flanked by baby rescue friends */}
-          <div className="flex items-center justify-center gap-3 mt-1" aria-hidden="true">
+          {/* Separately animated Bubble Rescue Adventure banner */}
+          <BubbleRescueAdventureBanner className="mt-1.5" />
+
+          <p
+            className="font-display text-xs sm:text-sm font-bold tracking-[0.22em] text-[#FFFDF2] mt-2 uppercase"
+            style={{
+              textShadow: '0 2px 0 #3A2111, 1px 0 0 #3A2111, -1px 0 0 #3A2111',
+            }}
+          >
+            Pop. Play. Rescue!
+          </p>
+
+          {/* Warm sunlit animal trio with crowned mascot */}
+          <div className="flex items-center justify-center gap-3 mt-3" aria-hidden="true">
             <div
-              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/85 border-2 border-white shadow-md flex items-center justify-center animate-animal-bounce"
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/90 border-2 border-white shadow-md flex items-center justify-center animate-animal-bounce"
               style={{ animationDelay: '0s' }}
             >
               <AnimalSvg animal="panda" className="w-10 h-10 sm:w-12 sm:h-12" happy />
             </div>
             <div
-              className="w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full overflow-hidden shadow-xl animate-animal-bounce"
-              style={{
-                border: '3px solid #FFD45A',
-                animationDelay: '0.2s',
-                boxShadow: '0 0 22px rgba(40,217,208,0.45), 0 8px 18px rgba(23,21,45,0.45)',
-              }}
+              className="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden border-[3px] border-amber-300 shadow-lg animate-animal-bounce bg-white/90"
+              style={{ animationDelay: '0.22s' }}
             >
               <img
                 src={GUBLOO_ASSETS.socialAvatar}
@@ -254,7 +247,7 @@ export function HomeScreen({
               />
             </div>
             <div
-              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/85 border-2 border-white shadow-md flex items-center justify-center animate-animal-bounce"
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/90 border-2 border-white shadow-md flex items-center justify-center animate-animal-bounce"
               style={{ animationDelay: '0.45s' }}
             >
               <AnimalSvg animal="rabbit" className="w-10 h-10 sm:w-12 sm:h-12" happy />

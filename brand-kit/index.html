@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GUBLOO — Standalone Brand Kit</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Devanagari:wght@600;700&family=Nunito:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: 'Nunito', system-ui, sans-serif;
+        background: radial-gradient(circle at 20% 10%, #2d2069 0%, #17152D 55%, #112438 100%);
+        color: #ffffff;
+        min-height: 100vh;
+        padding: 32px 20px 64px;
+      }
+      .wrap { max-width: 1120px; margin: 0 auto; }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 36px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      }
+      h1, h2 { font-family: 'Fredoka', system-ui, sans-serif; margin: 0; }
+      h1 { font-size: 2rem; color: #ffca1a; }
+      h2 { font-size: 1.35rem; margin-bottom: 16px; color: #fffdf5; }
+      .sub { color: #28d9d0; font-weight: 700; font-size: 0.92rem; }
+      section { margin-bottom: 42px; }
+      .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+      .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+      .grid-swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+      .card {
+        border-radius: 22px;
+        overflow: hidden;
+        border: 2px solid rgba(255, 255, 255, 0.14);
+        background: #100e22;
+        display: flex;
+        flex-direction: column;
+      }
+      .preview {
+        padding: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 200px;
+      }
+      .preview img { max-width: 100%; height: auto; display: block; }
+      .bg-dark { background: linear-gradient(135deg, #17152d, #271c59, #123142); }
+      .bg-light { background: linear-gradient(135deg, #ffffff, #f6f3ff, #eafcfa); }
+      .bg-check {
+        background-image:
+          linear-gradient(45deg, #d7d7e8 25%, transparent 25%),
+          linear-gradient(-45deg, #d7d7e8 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #d7d7e8 75%),
+          linear-gradient(-45deg, transparent 75%, #d7d7e8 75%);
+        background-size: 20px 20px;
+        background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        background-color: #f3f3fb;
+      }
+      .meta {
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .meta strong { display: block; font-family: 'Fredoka', system-ui, sans-serif; font-size: 0.95rem; }
+      .meta span { font-size: 0.78rem; color: rgba(255, 255, 255, 0.68); }
+      .btn {
+        display: inline-block;
+        padding: 7px 13px;
+        border-radius: 10px;
+        background: linear-gradient(180deg, #ffd44d, #f59e0b);
+        color: #3d2400;
+        font-family: 'Fredoka', system-ui, sans-serif;
+        font-weight: 700;
+        font-size: 0.78rem;
+        text-decoration: none;
+        border: 2px solid #a36200;
+        white-space: nowrap;
+      }
+      .btn:hover { filter: brightness(1.06); }
+      .app-icon-frame {
+        width: 190px;
+        height: 190px;
+        border-radius: 22%;
+        overflow: hidden;
+        box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45);
+      }
+      .avatar-frame {
+        width: 190px;
+        height: 190px;
+        border-radius: 50%;
+        overflow: hidden;
+        border: 4px solid #ffd45a;
+        box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45);
+      }
+      .app-icon-frame img, .avatar-frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scale(1.06);
+      }
+      .swatch {
+        border-radius: 16px;
+        overflow: hidden;
+        border: 2px solid rgba(255, 255, 255, 0.14);
+        background: #100e22;
+        cursor: pointer;
+        text-align: left;
+        padding: 0;
+        color: inherit;
+      }
+      .swatch-color { height: 74px; }
+      .swatch-info { padding: 10px 12px; }
+      .swatch-info strong { display: block; font-size: 0.85rem; }
+      .swatch-info code { color: #28d9d0; font-size: 0.78rem; font-weight: 700; }
+      .toast {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #fffaf0;
+        color: #3a2111;
+        padding: 8px 18px;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 0.85rem;
+        border: 2px solid #8a623c;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 180ms ease;
+      }
+      .toast.show { opacity: 1; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <h1>GUBLOO Brand Kit</h1>
+          <div class="sub">Bubble Rescue Adventure &bull; POP. PLAY. RESCUE!</div>
+        </div>
+        <div class="sub">Standalone Package &mdash; Separated from Game UI</div>
+      </header>
+
+      <section>
+        <h2>1. Official Logos (SVG)</h2>
+        <div class="grid-2">
+          <div class="card">
+            <div class="preview bg-dark">
+              <img src="./logos/gubloo-logo-solo.svg" alt="GUBLOO solo wordmark" />
+            </div>
+            <div class="meta">
+              <div><strong>Solo Wordmark (GUBLOO)</strong><span>Clean logo without subtitle</span></div>
+              <a class="btn" href="./logos/gubloo-logo-solo.svg" download>Download SVG</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="preview" style="background: url('./assets/gubloo-splash-backdrop.jpg') center/cover;">
+              <img src="./logos/gubloo-logo-game.svg" alt="GUBLOO Bubble Rescue Adventure logo" />
+            </div>
+            <div class="meta">
+              <div><strong>Game Title Logo</strong><span>With Bubble Rescue Adventure ribbon</span></div>
+              <a class="btn" href="./logos/gubloo-logo-game.svg" download>Download SVG</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="preview bg-dark">
+              <img src="./logos/gubloo-logo-dark.svg" alt="GUBLOO dark logo" />
+            </div>
+            <div class="meta">
+              <div><strong>Dark Background Logo</strong><span>GUBLOO &bull; गुब्लू गेम्स</span></div>
+              <a class="btn" href="./logos/gubloo-logo-dark.svg" download>Download SVG</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="preview bg-light">
+              <img src="./logos/gubloo-logo-light.svg" alt="GUBLOO light logo" />
+            </div>
+            <div class="meta">
+              <div><strong>Light Background Logo</strong><span>Docs, press kits &amp; merch</span></div>
+              <a class="btn" href="./logos/gubloo-logo-light.svg" download>Download SVG</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="preview bg-check">
+              <img src="./logos/gubloo-logo-transparent.svg" alt="GUBLOO transparent logo" />
+            </div>
+            <div class="meta">
+              <div><strong>Transparent Overlay Logo</strong><span>Ready for banners &amp; videos</span></div>
+              <a class="btn" href="./logos/gubloo-logo-transparent.svg" download>Download SVG</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="preview bg-dark">
+              <img src="./logos/gubloo-logo-horizontal.svg" alt="GUBLOO horizontal wordmark" />
+            </div>
+            <div class="meta">
+              <div><strong>Wide Horizontal Wordmark</strong><span>Headers &amp; YouTube banners</span></div>
+              <a class="btn" href="./logos/gubloo-logo-horizontal.svg" download>Download SVG</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>2. 3D Mascot, App Icon &amp; Social Avatar</h2>
+        <div class="grid-3">
+          <div class="card">
+            <div class="preview bg-dark" style="padding:0;">
+              <img src="./assets/gubloo-mascot-3d.jpg" alt="GUBLOO 3D bubble mascot" />
+            </div>
+            <div class="meta">
+              <div><strong>3D Bubble Mascot</strong><span>Original character art</span></div>
+              <a class="btn" href="./assets/gubloo-mascot-3d.jpg" download>JPG</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="preview bg-dark">
+              <div class="app-icon-frame">
+                <img src="./assets/gubloo-app-icon-512.jpg" alt="GUBLOO 512x512 app icon" />
+              </div>
+            </div>
+            <div class="meta">
+              <div><strong>Android App Icon</strong><span>512 &times; 512 mobile ready</span></div>
+              <a class="btn" href="./assets/gubloo-app-icon-512.jpg" download>JPG</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="preview bg-dark">
+              <div class="avatar-frame">
+                <img src="./assets/gubloo-social-avatar.jpg" alt="GUBLOO social avatar" />
+              </div>
+            </div>
+            <div class="meta">
+              <div><strong>Social Profile Avatar</strong><span>YouTube, Instagram, X</span></div>
+              <a class="btn" href="./assets/gubloo-social-avatar.jpg" download>JPG</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>3. Promotional Banners</h2>
+        <div class="grid-2">
+          <div class="card">
+            <div class="preview bg-dark" style="padding:0;">
+              <img src="./assets/gubloo-feature-banner.jpg" alt="GUBLOO Play Store feature banner art" />
+            </div>
+            <div class="meta">
+              <div><strong>Play Store Feature Banner Art</strong><span>Clean 16:9 background for logo</span></div>
+              <a class="btn" href="./assets/gubloo-feature-banner.jpg" download>Download JPG</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="preview bg-dark" style="padding:0;">
+              <img src="./assets/gubloo-splash-backdrop.jpg" alt="GUBLOO splash backdrop" />
+            </div>
+            <div class="meta">
+              <div><strong>Splash &amp; Promo Backdrop</strong><span>High-res 16:9 nebula art</span></div>
+              <a class="btn" href="./assets/gubloo-splash-backdrop.jpg" download>Download JPG</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>4. Color Palette (Click to Copy)</h2>
+        <div class="grid-swatches">
+          <button class="swatch" onclick="copyHex('#F44353')">
+            <div class="swatch-color" style="background:#F44353"></div>
+            <div class="swatch-info"><strong>Coral Red (G)</strong><code>#F44353</code></div>
+          </button>
+          <button class="swatch" onclick="copyHex('#FFCA1A')">
+            <div class="swatch-color" style="background:#FFCA1A"></div>
+            <div class="swatch-info"><strong>Sunny Gold (U)</strong><code>#FFCA1A</code></div>
+          </button>
+          <button class="swatch" onclick="copyHex('#26CE67')">
+            <div class="swatch-color" style="background:#26CE67"></div>
+            <div class="swatch-info"><strong>Emerald Green (B)</strong><code>#26CE67</code></div>
+          </button>
+          <button class="swatch" onclick="copyHex('#249EFF')">
+            <div class="swatch-color" style="background:#249EFF"></div>
+            <div class="swatch-info"><strong>Sky Blue (L)</strong><code>#249EFF</code></div>
+          </button>
+          <button class="swatch" onclick="copyHex('#9D5BFF')">
+            <div class="swatch-color" style="background:#9D5BFF"></div>
+            <div class="swatch-info"><strong>Berry Bubble (O)</strong><code>#9D5BFF</code></div>
+          </button>
+          <button class="swatch" onclick="copyHex('#FF841F')">
+            <div class="swatch-color" style="background:#FF841F"></div>
+            <div class="swatch-info"><strong>Peach Bubble (O)</strong><code>#FF841F</code></div>
+          </button>
+          <button class="swatch" onclick="copyHex('#3A2111')">
+            <div class="swatch-color" style="background:#3A2111"></div>
+            <div class="swatch-info"><strong>Storybook Wood</strong><code>#3A2111</code></div>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <div id="toast" class="toast">Copied!</div>
+    <script>
+      let timer;
+      function copyHex(hex) {
+        if (navigator.clipboard) navigator.clipboard.writeText(hex).catch(() => {});
+        const t = document.getElementById('toast');
+        t.textContent = 'Copied ' + hex;
+        t.classList.add('show');
+        clearTimeout(timer);
+        timer = setTimeout(() => t.classList.remove('show'), 1600);
+      }
+    </script>
+  </body>
+</html>

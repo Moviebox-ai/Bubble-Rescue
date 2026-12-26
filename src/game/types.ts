@@ -35,8 +35,7 @@ export type ScreenName =
   | 'playing'
   | 'collection'
   | 'rewards'
-  | 'settings'
-  | 'brandkit';
+  | 'settings';
 
 export interface GridCoord {
   row: number;

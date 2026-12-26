@@ -1,6 +1,6 @@
 {
   "name": "Bubble Rescue",
-  "description": "POP. PLAY. RESCUE! GUBLOO – Bubble Rescue Adventure by GUBLOO GAMES (गुब्लू गेम्स). 100 levels, 5 magical worlds, 12 adorable animals to rescue, rewarded-ad power-ups, and full studio brand kit.",
+  "description": "POP. PLAY. RESCUE! GUBLOO – Bubble Rescue Adventure. 100 levels, 5 magical worlds, 12 adorable animals to rescue, rewarded-ad power-ups, and daily rewards.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

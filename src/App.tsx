@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BrandKitScreen } from './components/BrandKitScreen';
 import { CollectionScreen } from './components/CollectionScreen';
 import {
   GameOverModal,
@@ -584,21 +583,8 @@ export default function App() {
             audioRef.current?.playClick();
             setSettingsOpen(true);
           }}
-          onOpenBrandKit={() => {
-            audioRef.current?.playClick();
-            setScreen('brandkit');
-          }}
           onToggleSound={handleToggleSound}
           onToggleMusic={handleToggleMusic}
-        />
-      )}
-
-      {screen === 'brandkit' && (
-        <BrandKitScreen
-          onBack={() => {
-            audioRef.current?.playClick();
-            setScreen('home');
-          }}
         />
       )}
 
