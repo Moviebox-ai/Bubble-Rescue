@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   Coins,
   Home,
@@ -16,6 +17,56 @@ import { ANIMALS, POWER_UPS } from '../game/constants';
 import { AnimalId, HudSnapshot, PowerUpType } from '../game/types';
 import { AnimalSvg } from './AnimalSvg';
 import { PowerUpIcon } from './PowerUpIcons';
+
+function useDialogFocus() {
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const getFocusable = () =>
+      Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getAttribute('aria-hidden') !== 'true' && element.getClientRects().length > 0);
+
+    const focusables = getFocusable();
+    (focusables[0] ?? panel).focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const current = getFocusable();
+      if (current.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+
+      const first = current[0];
+      const last = current[current.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, []);
+
+  return panelRef;
+}
 
 interface GameplayHudProps {
   hud: HudSnapshot;
@@ -288,6 +339,8 @@ export function PauseModal({
   onOpenWorlds,
   onHome,
 }: PauseModalProps) {
+  const dialogPanelRef = useDialogFocus();
+
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/50"
@@ -295,7 +348,7 @@ export function PauseModal({
       aria-modal="true"
       aria-labelledby="pause-title"
     >
-      <div className="game-panel w-full max-w-xs p-6 text-center animate-pop-in space-y-4">
+      <div ref={dialogPanelRef} tabIndex={-1} className="game-panel w-full max-w-xs p-6 text-center animate-pop-in space-y-4">
         <h2 id="pause-title" className="font-display text-3xl font-bold text-amber-950">
           Paused
         </h2>
@@ -382,6 +435,8 @@ export function VictoryModal({
   const uniqueRescued = Array.from(new Set(hud.rescuedThisLevel)).slice(0, 5);
   const hasNext = hud.levelNumber < 100;
 
+  const dialogPanelRef = useDialogFocus();
+
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/52"
@@ -389,7 +444,7 @@ export function VictoryModal({
       aria-modal="true"
       aria-labelledby="victory-title"
     >
-      <div className="game-panel w-full max-w-sm p-6 text-center animate-pop-in space-y-4">
+      <div ref={dialogPanelRef} tabIndex={-1} className="game-panel w-full max-w-sm p-6 text-center animate-pop-in space-y-4">
         <h2 id="victory-title" className="font-display text-3xl font-bold text-emerald-700">
           Level Complete!
         </h2>
@@ -544,6 +599,8 @@ export function GameOverModal({
   onRetry,
   onOpenWorlds,
 }: GameOverModalProps) {
+  const dialogPanelRef = useDialogFocus();
+
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/55"
@@ -551,7 +608,7 @@ export function GameOverModal({
       aria-modal="true"
       aria-labelledby="gameover-title"
     >
-      <div className="game-panel w-full max-w-sm p-6 text-center animate-pop-in space-y-4">
+      <div ref={dialogPanelRef} tabIndex={-1} className="game-panel w-full max-w-sm p-6 text-center animate-pop-in space-y-4">
         <h2 id="gameover-title" className="font-display text-3xl font-bold text-rose-600">
           Out of Moves
         </h2>
