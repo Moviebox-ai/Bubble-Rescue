@@ -138,6 +138,7 @@ export class GameController {
   private aimBoosterShots = 0;
   private aimAngle = -Math.PI / 2;
   private isPointerAiming = false;
+  private activePointerId: number | null = null;
   private keysHeld = new Set<string>();
   private isResolving = false;
   private pendingOutcomeTimer: number | null = null;
@@ -293,6 +294,7 @@ export class GameController {
     this.phase = phase;
     this.keysHeld.clear();
     this.isPointerAiming = false;
+    this.activePointerId = null;
     this.syncBodyState();
     this.emitHud();
   }
@@ -482,6 +484,8 @@ export class GameController {
 
   private handlePointerMove = (e: PointerEvent): void => {
     if (this.phase !== 'playing') return;
+    // Touch pointers only adjust aim during their own active drag; mouse hover remains supported.
+    if (e.pointerType === 'touch' && (!this.isPointerAiming || e.pointerId !== this.activePointerId)) return;
     const pt = this.screenToWorld(e.clientX, e.clientY);
     if (pt.y < LAUNCHER_Y + 20) {
       this.aimAngle = clampAimAngle(pt.x, pt.y);
@@ -489,7 +493,7 @@ export class GameController {
   };
 
   private handlePointerDown = (e: PointerEvent): void => {
-    if (this.phase !== 'playing' || e.button !== 0) return;
+    if (this.phase !== 'playing' || e.button !== 0 || !e.isPrimary || this.isPointerAiming) return;
     e.preventDefault();
     const pt = this.screenToWorld(e.clientX, e.clientY);
 
@@ -504,6 +508,7 @@ export class GameController {
     if (pt.y < LAUNCHER_Y + 20) {
       this.aimAngle = clampAimAngle(pt.x, pt.y);
       this.isPointerAiming = true;
+      this.activePointerId = e.pointerId;
       // Keep receiving aim updates if a finger or mouse moves beyond the canvas edge.
       try {
         this.canvas.setPointerCapture(e.pointerId);
@@ -513,15 +518,18 @@ export class GameController {
     }
   };
 
-  private handlePointerCancel = (): void => {
+  private handlePointerCancel = (e: PointerEvent): void => {
+    if (!this.isPointerAiming || e.pointerId !== this.activePointerId) return;
     // A browser may cancel a touch gesture (for example, when the OS takes over).
-    // Always release the aiming state so the next gesture starts cleanly.
+    // Clear only the cancelled pointer so another finger cannot complete its shot.
     this.isPointerAiming = false;
+    this.activePointerId = null;
   };
 
   private handlePointerUp = (e: PointerEvent): void => {
-    if (!this.isPointerAiming) return;
+    if (!this.isPointerAiming || e.pointerId !== this.activePointerId) return;
     this.isPointerAiming = false;
+    this.activePointerId = null;
     if (this.phase !== 'playing') return;
     const pt = this.screenToWorld(e.clientX, e.clientY);
     if (pt.y < LAUNCHER_Y + 20) {
@@ -562,12 +570,13 @@ export class GameController {
   private handleWindowBlur = (): void => {
     this.keysHeld.clear();
     this.isPointerAiming = false;
+    this.activePointerId = null;
   };
 
   private attachEvents(): void {
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
-    this.canvas.addEventListener('pointercancel', this.handlePointerCancel);
+    window.addEventListener('pointercancel', this.handlePointerCancel);
     window.addEventListener('pointerup', this.handlePointerUp);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
@@ -1192,7 +1201,7 @@ export class GameController {
     this.canvas.style.touchAction = this.previousTouchAction;
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
-    this.canvas.removeEventListener('pointercancel', this.handlePointerCancel);
+    window.removeEventListener('pointercancel', this.handlePointerCancel);
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
