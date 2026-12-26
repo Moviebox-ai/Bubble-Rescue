@@ -47,7 +47,7 @@ import {
   EXTRA_MOVES_AMOUNT,
   resolveSpecialPowerUpTargets,
 } from './powerups';
-import { collectRescueEvents, createRescueAnimations } from './rescue-system';
+import { collectRescueEvents, createRescueAnimations, getRescueEventBonus } from './rescue-system';
 import {
   ActiveGamePhase,
   AnimalId,
@@ -889,6 +889,22 @@ export class GameController {
         '#FFE46B',
         1.12
       );
+
+      const rescueBonus = getRescueEventBonus(rescueEvents.length);
+      if (rescueBonus.bonusScore > 0) {
+        this.score += rescueBonus.bonusScore;
+        this.spawnPopup(
+          `${rescueBonus.title} +${rescueBonus.bonusScore}`,
+          snapPos.x,
+          Math.max(104, snapPos.y - 62),
+          rescueBonus.color,
+          1.38
+        );
+        for (const ev of rescueEvents) {
+          this.spawnShockwave(ev.x, ev.y, 94, rescueBonus.color);
+          this.spawnParticles(ev.x, ev.y, rescueBonus.color, 18, 260, 'star');
+        }
+      }
     }
 
     if (didClear) {

@@ -15,7 +15,7 @@ import { ANIMALS, BUBBLE_DIAMETER } from './constants';
 import { getAllLevels } from './level-manager';
 import { monetizationService } from './monetization';
 import { resolveSpecialPowerUpTargets } from './powerups';
-import { collectRescueEvents } from './rescue-system';
+import { collectRescueEvents, getRescueEventBonus } from './rescue-system';
 import {
   claimAchievement,
   claimDailyLoginReward,
@@ -425,4 +425,26 @@ test('AudioManager stops music immediately when muted and never restarts while d
   assert.equal(manager.isMusicActive(), false);
   assert.equal(lastMusicGain, 0);
   manager.dispose();
+});
+
+
+test('special rescue events award tiered one-shot bonus scores', () => {
+  assert.deepEqual(getRescueEventBonus(0), {
+    bonusScore: 0,
+    title: '',
+    color: '#FFE46B',
+  });
+  assert.equal(getRescueEventBonus(1).bonusScore, 0);
+
+  const rally = getRescueEventBonus(2);
+  assert.equal(rally.bonusScore, 250);
+  assert.equal(rally.title, 'RESCUE RALLY!');
+
+  const golden = getRescueEventBonus(3);
+  assert.equal(golden.bonusScore, 500);
+  assert.equal(golden.title, 'GOLDEN RESCUE!');
+  assert.equal(getRescueEventBonus(8).bonusScore, 500);
+
+  assert.equal(getRescueEventBonus(Number.NaN).bonusScore, 0);
+  assert.equal(getRescueEventBonus(-1).bonusScore, 0);
 });
