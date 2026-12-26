@@ -17,6 +17,22 @@ export function getTodayKey(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+function getPreviousDateKey(dateKey: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) return null;
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 export function createDefaultSave(todayKey: string = getTodayKey()): SaveData {
   return {
     version: 1,
@@ -187,7 +203,9 @@ export function claimDailyLoginReward(data: SaveData, today: string = getTodayKe
   if (!canClaimDailyLogin(data, today)) {
     return { updated: data, rewardCoins: 0, streak: data.dailyLogin.streak };
   }
-  const nextStreak = data.dailyLogin.streak >= 7 ? 1 : data.dailyLogin.streak + 1;
+  const previousDay = getPreviousDateKey(today);
+  const wasConsecutive = previousDay !== null && data.dailyLogin.lastClaimDate === previousDay;
+  const nextStreak = wasConsecutive && data.dailyLogin.streak < 7 ? data.dailyLogin.streak + 1 : 1;
   const rewardCoins = DAILY_LOGIN_REWARDS[(nextStreak - 1) % DAILY_LOGIN_REWARDS.length];
   const updated: SaveData = {
     ...data,

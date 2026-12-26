@@ -239,6 +239,13 @@ test('progression save helpers update daily rewards, victories, and achievements
   const loginAgain = claimDailyLoginReward(login.updated, '2026-12-25');
   assert.equal(loginAgain.rewardCoins, 0);
 
+  const nextDayLogin = claimDailyLoginReward(login.updated, '2026-12-26');
+  assert.equal(nextDayLogin.streak, 2);
+  const missedDayLogin = claimDailyLoginReward(login.updated, '2026-12-27');
+  assert.equal(missedDayLogin.streak, 1);
+  const invalidDateLogin = claimDailyLoginReward(login.updated, 'not-a-date');
+  assert.equal(invalidDateLogin.streak, 1);
+
   const afterWin = recordLevelVictory(login.updated, {
     levelNumber: 1,
     score: 2200,
