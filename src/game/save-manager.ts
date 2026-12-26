@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, ANIMAL_IDS, ANIMALS, DAILY_LOGIN_REWARDS, POWER_UPS } from './constants';
+import { ACHIEVEMENTS, ANIMAL_IDS, ANIMALS, BUBBLE_SKINS, DAILY_LOGIN_REWARDS, POWER_UPS } from './constants';
 import {
   AnimalId,
   BubbleSkinId,
@@ -96,82 +96,170 @@ export function createDefaultSave(todayKey: string = getTodayKey()): SaveData {
   };
 }
 
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function boundedInt(value: unknown, fallback: number, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(value)));
+}
+
+function validDateKey(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function sanitizeNumberRecord(value: unknown, allowedKeys: string[], maxValue: number): Record<number, number> {
+  const result: Record<number, number> = {};
+  if (!isRecord(value)) return result;
+  for (const [key, entry] of Object.entries(value)) {
+    const id = Number(key);
+    if (!Number.isInteger(id) || id < 1 || id > 100 || !allowedKeys.includes(key)) continue;
+    result[id] = boundedInt(entry, 0, 0, maxValue);
+  }
+  return result;
+}
+
+/**
+ * localStorage is user-controlled input. Rebuild the save from known fields,
+ * whitelist identifiers, and clamp every persisted numeric value before use.
+ * This prevents malformed/tampered saves from poisoning runtime game state;
+ * it is not an anti-cheat or purchase-verification boundary.
+ */
+export function sanitizeSaveData(input: unknown, todayKey: string = getTodayKey()): SaveData {
+  const fallback = createDefaultSave(todayKey);
+  if (!isRecord(input)) return fallback;
+
+  const levelKeys = Array.from({ length: 100 }, (_, i) => String(i + 1));
+  const levelStars = sanitizeNumberRecord(input.levelStars, levelKeys, 3);
+  const levelBestScores = sanitizeNumberRecord(input.levelBestScores, levelKeys, 1_000_000_000);
+  const rawAnimalCounts = isRecord(input.animalRescueCounts) ? input.animalRescueCounts : {};
+  const animalRescueCounts = { ...fallback.animalRescueCounts };
+  for (const id of ANIMAL_IDS) animalRescueCounts[id] = boundedInt(rawAnimalCounts[id], 0, 0, 1_000_000_000);
+
+  const rawPowerUps = isRecord(input.powerUps) ? input.powerUps : {};
+  const powerUps = { ...fallback.powerUps };
+  for (const id of POWER_UP_IDS) powerUps[id] = boundedInt(rawPowerUps[id], fallback.powerUps[id], 0, 999);
+
+  const skinIds = BUBBLE_SKINS.map((skin) => skin.id);
+  const unlockedSkins = Array.isArray(input.unlockedSkins)
+    ? Array.from(new Set(input.unlockedSkins.filter((id): id is BubbleSkinId => typeof id === 'string' && skinIds.includes(id as BubbleSkinId))))
+    : [...fallback.unlockedSkins];
+  if (!unlockedSkins.includes('classic')) unlockedSkins.unshift('classic');
+  const equippedSkin = typeof input.equippedSkin === 'string' && unlockedSkins.includes(input.equippedSkin as BubbleSkinId)
+    ? input.equippedSkin as BubbleSkinId
+    : 'classic';
+
+  const unlockedAnimals = Array.isArray(input.unlockedAnimals)
+    ? Array.from(new Set(input.unlockedAnimals.filter((id): id is AnimalId => typeof id === 'string' && ANIMAL_IDS.includes(id as AnimalId))))
+    : [...fallback.unlockedAnimals];
+  const unlockedPowerUps = Array.isArray(input.unlockedPowerUps)
+    ? Array.from(new Set(input.unlockedPowerUps.filter((id): id is PowerUpType => typeof id === 'string' && POWER_UP_IDS.includes(id as PowerUpType))))
+    : [];
+  const achievementIds = ACHIEVEMENTS.map((achievement) => achievement.id);
+  const claimedAchievements = Array.isArray(input.claimedAchievements)
+    ? Array.from(new Set(input.claimedAchievements.filter((id): id is string => typeof id === 'string' && achievementIds.includes(id))))
+    : [];
+
+  const rawLogin = isRecord(input.dailyLogin) ? input.dailyLogin : {};
+  const lastClaimDate = rawLogin.lastClaimDate === null || validDateKey(rawLogin.lastClaimDate)
+    ? rawLogin.lastClaimDate
+    : null;
+  const dailyLogin = { lastClaimDate, streak: boundedInt(rawLogin.streak, 0, 0, 7) };
+
+  const rawMission = isRecord(input.dailyMission) ? input.dailyMission : {};
+  const dailyMission = rawMission.dateKey === todayKey
+    ? {
+        dateKey: todayKey,
+        targetRescues: boundedInt(rawMission.targetRescues, fallback.dailyMission.targetRescues, 1, 100),
+        progressRescues: 0,
+        rewardCoins: boundedInt(rawMission.rewardCoins, fallback.dailyMission.rewardCoins, 0, 10_000),
+        claimed: typeof rawMission.claimed === 'boolean' ? rawMission.claimed : false,
+      }
+    : { ...fallback.dailyMission };
+  dailyMission.progressRescues = boundedInt(rawMission.progressRescues, 0, 0, dailyMission.targetRescues);
+
+  const leaderboard = Array.isArray(input.leaderboard)
+    ? input.leaderboard.filter((entry): entry is Record<string, unknown> => isRecord(entry))
+        .slice(0, 10)
+        .filter((entry) => validDateKey(entry.date))
+        .map((entry) => ({
+          level: boundedInt(entry.level, 1, 1, 100),
+          score: boundedInt(entry.score, 0, 0, 1_000_000_000),
+          stars: boundedInt(entry.stars, 0, 0, 3),
+          date: entry.date as string,
+        }))
+    : [];
+
+  const rawSettings = isRecord(input.settings) ? input.settings : {};
+  const rawMonetization = isRecord(input.monetization) ? input.monetization : {};
+  const highestUnlockedLevel = boundedInt(input.highestUnlockedLevel, 1, 1, 100);
+  const levelUnlockedAnimals = new Set<AnimalId>(unlockedAnimals);
+  for (const animal of ANIMALS) {
+    if (animal.unlockLevel <= highestUnlockedLevel) levelUnlockedAnimals.add(animal.id);
+  }
+
+  return {
+    version: 1,
+    coins: boundedInt(input.coins, fallback.coins, 0, 1_000_000_000),
+    highestUnlockedLevel,
+    levelStars,
+    levelBestScores,
+    highScore: boundedInt(input.highScore, 0, 0, 1_000_000_000),
+    totalAnimalsRescued: boundedInt(input.totalAnimalsRescued, 0, 0, 1_000_000_000),
+    animalRescueCounts,
+    unlockedAnimals: Array.from(levelUnlockedAnimals),
+    powerUps,
+    unlockedPowerUps,
+    powerUpsUsed: boundedInt(input.powerUpsUsed, 0, 0, 1_000_000_000),
+    bestCombo: boundedInt(input.bestCombo, 0, 0, 10_000),
+    unlockedSkins,
+    equippedSkin,
+    claimedAchievements,
+    dailyLogin,
+    dailyMission,
+    leaderboard,
+    settings: {
+      soundEnabled: typeof rawSettings.soundEnabled === 'boolean' ? rawSettings.soundEnabled : fallback.settings.soundEnabled,
+      musicEnabled: typeof rawSettings.musicEnabled === 'boolean' ? rawSettings.musicEnabled : fallback.settings.musicEnabled,
+      colorblindSymbols: typeof rawSettings.colorblindSymbols === 'boolean' ? rawSettings.colorblindSymbols : fallback.settings.colorblindSymbols,
+    },
+    // These client-side flags are not verified purchase entitlements.
+    monetization: {
+      adsRemoved: typeof rawMonetization.adsRemoved === 'boolean' ? rawMonetization.adsRemoved : false,
+      premiumPackOwned: typeof rawMonetization.premiumPackOwned === 'boolean' ? rawMonetization.premiumPackOwned : false,
+    },
+    levelsClearedSinceInterstitial: boundedInt(input.levelsClearedSinceInterstitial, 0, 0, 1_000_000),
+  };
+}
+
 export function loadSave(): SaveData {
   const today = getTodayKey();
   const fallback = createDefaultSave(today);
-  if (typeof window === 'undefined' || !window.localStorage) return fallback;
+  if (typeof window === 'undefined') return fallback;
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const storage = window.localStorage;
+    if (!storage) return fallback;
+    const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<SaveData>;
-
-    const merged: SaveData = {
-      ...fallback,
-      ...parsed,
-      animalRescueCounts: {
-        ...fallback.animalRescueCounts,
-        ...(parsed.animalRescueCounts ?? {}),
-      },
-      powerUps: {
-        ...fallback.powerUps,
-        ...(parsed.powerUps ?? {}),
-      },
-      dailyLogin: {
-        ...fallback.dailyLogin,
-        ...(parsed.dailyLogin ?? {}),
-      },
-      dailyMission:
-        parsed.dailyMission && parsed.dailyMission.dateKey === today
-          ? { ...fallback.dailyMission, ...parsed.dailyMission }
-          : {
-              dateKey: today,
-              targetRescues: 5,
-              progressRescues: 0,
-              rewardCoins: 120,
-              claimed: false,
-            },
-      settings: {
-        ...fallback.settings,
-        ...(parsed.settings ?? {}),
-      },
-      monetization: {
-        ...fallback.monetization,
-        ...(parsed.monetization ?? {}),
-      },
-      unlockedAnimals: Array.isArray(parsed.unlockedAnimals)
-        ? parsed.unlockedAnimals.filter((id): id is AnimalId => ANIMAL_IDS.includes(id))
-        : fallback.unlockedAnimals,
-      unlockedPowerUps: Array.isArray(parsed.unlockedPowerUps)
-        ? parsed.unlockedPowerUps.filter((id): id is PowerUpType => POWER_UP_IDS.includes(id))
-        : [],
-      unlockedSkins: Array.isArray(parsed.unlockedSkins)
-        ? (parsed.unlockedSkins as BubbleSkinId[])
-        : fallback.unlockedSkins,
-      claimedAchievements: Array.isArray(parsed.claimedAchievements)
-        ? parsed.claimedAchievements
-        : [],
-      leaderboard: Array.isArray(parsed.leaderboard) ? parsed.leaderboard.slice(0, 10) : [],
-    };
-    if (!merged.unlockedSkins.includes('classic')) merged.unlockedSkins.unshift('classic');
-    // Ensure all animals unlocked by the player's current highest level are present
-    const levelUnlocked = new Set<AnimalId>(merged.unlockedAnimals);
-    for (const animal of ANIMALS) {
-      if (animal.unlockLevel <= merged.highestUnlockedLevel) {
-        levelUnlocked.add(animal.id);
-      }
-    }
-    merged.unlockedAnimals = Array.from(levelUnlocked);
-    return merged;
+    const parsed: unknown = JSON.parse(raw);
+    return sanitizeSaveData(parsed, today);
   } catch {
     return fallback;
   }
 }
 
 export function persistSave(data: SaveData): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const storage = window.localStorage;
+    if (!storage) return;
+    storage.setItem(STORAGE_KEY, JSON.stringify(sanitizeSaveData(data)));
   } catch {
     // Storage quota or privacy mode fallback
   }
