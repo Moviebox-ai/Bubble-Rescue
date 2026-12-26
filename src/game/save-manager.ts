@@ -119,6 +119,7 @@ function sanitizeNumberRecord(value: unknown, allowedKeys: string[], maxValue: n
   for (const [key, entry] of Object.entries(value)) {
     const id = Number(key);
     if (!Number.isInteger(id) || id < 1 || id > 100 || !allowedKeys.includes(key)) continue;
+    if (typeof entry !== 'number' || !Number.isFinite(entry)) continue;
     result[id] = boundedInt(entry, 0, 0, maxValue);
   }
   return result;
