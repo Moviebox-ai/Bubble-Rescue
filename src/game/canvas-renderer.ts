@@ -199,14 +199,8 @@ export class CanvasRenderer {
       const { x, y } = this.cellPos(cell.row, cell.col);
 
       if (cell.animal) {
-        // Golden pulsating beacon ring behind rescue target bubbles
-        const haloPulse = 0.55 + Math.sin(state.time * 4.2 + cell.id) * 0.25;
-        ctx.globalAlpha = haloPulse * 0.52;
-        ctx.fillStyle = '#FFE875';
-        ctx.beginPath();
-        ctx.arc(x, y + wobbleY, BUBBLE_RADIUS + 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
+        // Layered, softly animated rescue beacon keeps trapped animals easy to spot.
+        this.drawRescueHalo(ctx, x, y + wobbleY, state.time, cell.id, 0.88);
       }
 
       this.drawGlossyBubble(
@@ -316,15 +310,8 @@ export class CanvasRenderer {
       const p = Math.min(1, ra.t / ra.duration);
       const glowAlpha = Math.sin(p * Math.PI);
       ctx.save();
-      ctx.globalAlpha = glowAlpha * 0.45;
-      ctx.fillStyle = '#FFF5AF';
-      ctx.beginPath();
-      ctx.arc(ra.x, ra.y, 32, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = glowAlpha * 0.65;
-      ctx.beginPath();
-      ctx.arc(ra.x, ra.y, 20, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = glowAlpha;
+      this.drawRescueHalo(ctx, ra.x, ra.y, state.time, ra.t * 12, 1.2);
       ctx.restore();
 
       drawAnimal(ctx, ra.animal, ra.x, ra.y, 26 * ra.scale, state.time, true);
@@ -357,6 +344,49 @@ export class CanvasRenderer {
     const x = BOARD_LEFT + BUBBLE_RADIUS + (isOdd ? BUBBLE_RADIUS : 0) + col * BUBBLE_RADIUS * 2;
     const y = BOARD_TOP + BUBBLE_RADIUS + row * BUBBLE_RADIUS * Math.sqrt(3);
     return { x, y };
+  }
+
+  private drawRescueHalo(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    time: number,
+    phase: number,
+    scale: number
+  ): void {
+    const pulse = 0.94 + Math.sin(time * 4.4 + phase) * 0.06;
+    const radius = 32 * scale * pulse;
+    const gradient = ctx.createRadialGradient(x, y, radius * 0.08, x, y, radius);
+    gradient.addColorStop(0, 'rgba(255, 255, 220, 0.62)');
+    gradient.addColorStop(0.42, 'rgba(255, 225, 105, 0.26)');
+    gradient.addColorStop(1, 'rgba(255, 210, 80, 0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.48 + Math.sin(time * 5.2 + phase) * 0.12;
+    ctx.strokeStyle = '#FFF2A6';
+    ctx.lineWidth = Math.max(1.2, 2.2 * scale);
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 0.78, time * 0.42 + phase, time * 0.42 + phase + Math.PI * 1.45);
+    ctx.stroke();
+
+    for (let i = 0; i < 3; i++) {
+      const angle = time * 0.9 + phase + (i * Math.PI * 2) / 3;
+      const orbit = radius * (0.76 + (i % 2) * 0.12);
+      const dotX = x + Math.cos(angle) * orbit;
+      const dotY = y + Math.sin(angle) * orbit;
+      const dotRadius = (2.1 + Math.sin(time * 6 + i + phase) * 0.65) * scale;
+      ctx.globalAlpha = 0.78;
+      ctx.fillStyle = i === 1 ? '#FFFFFF' : '#FFE58A';
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, dotRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   private drawBackgroundCover(
