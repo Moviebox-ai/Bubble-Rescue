@@ -97,6 +97,11 @@ export class AudioManager {
   }
 
   public startMusic(): void {
+    // Mobile browsers may keep JavaScript alive briefly after backgrounding.
+    // Never create a music interval while the document is hidden.
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      return;
+    }
     if (!this.musicEnabled) {
       this.stopMusic();
       return;
