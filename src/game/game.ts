@@ -572,7 +572,7 @@ export class GameController {
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleWindowBlur);
-    document.addEventListener('visibilitychange', this.handleWindowBlur);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.syncCanvasSize());
@@ -586,22 +586,48 @@ export class GameController {
     const parent = this.canvas.parentElement;
     const width = parent ? parent.clientWidth : window.innerWidth;
     const height = parent ? parent.clientHeight : window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.max(1, Math.floor(width * dpr));
-    this.canvas.height = Math.max(1, Math.floor(height * dpr));
+    const isCompactOrTouch = window.matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+    const maxDpr = isCompactOrTouch ? 1.5 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    const pixelWidth = Math.max(1, Math.floor(width * dpr));
+    const pixelHeight = Math.max(1, Math.floor(height * dpr));
+
+    // Avoid resetting the canvas backing store when only a redundant resize fires.
+    if (this.canvas.width !== pixelWidth || this.canvas.height !== pixelHeight) {
+      this.canvas.width = pixelWidth;
+      this.canvas.height = pixelHeight;
+    }
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
 
+  private handleVisibilityChange = (): void => {
+    this.handleWindowBlur();
+    if (document.hidden) {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      return;
+    }
+    this.startLoop();
+  };
+
   private startLoop(): void {
+    if (document.hidden || this.rafId !== null) return;
     this.lastTimestamp = performance.now();
     const tick = (now: number) => {
+      this.rafId = null;
+      if (document.hidden) return;
+
       const rawDt = (now - this.lastTimestamp) / 1000;
       this.lastTimestamp = now;
       const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 
       this.update(dt);
       this.render();
-      this.rafId = requestAnimationFrame(tick);
+      if (!document.hidden) {
+        this.rafId = requestAnimationFrame(tick);
+      }
     };
     this.rafId = requestAnimationFrame(tick);
   }
@@ -1171,7 +1197,7 @@ export class GameController {
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleWindowBlur);
-    document.removeEventListener('visibilitychange', this.handleWindowBlur);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
