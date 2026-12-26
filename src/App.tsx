@@ -124,6 +124,42 @@ export default function App() {
     }
   }, [save.settings.soundEnabled, save.settings.musicEnabled]);
 
+  // Stop background music when the app is backgrounded and resume it only
+  // when gameplay is still mounted and the player's music preference allows it.
+  useEffect(() => {
+    const resumeMusicIfAllowed = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        screen === 'playing' &&
+        save.settings.musicEnabled
+      ) {
+        audioRef.current?.unlock();
+        audioRef.current?.startMusic();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        audioRef.current?.stopMusic();
+      } else {
+        resumeMusicIfAllowed();
+      }
+    };
+
+    const handlePageHide = () => audioRef.current?.stopMusic();
+    const handlePageShow = () => resumeMusicIfAllowed();
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [screen, save.settings.musicEnabled]);
+
   // Splash loading bar -> Home screen transition
   useEffect(() => {
     if (screen !== 'splash') return;
