@@ -135,7 +135,7 @@ export function GameplayHud({
               onToggleSound();
             }}
             aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-            className="btn-toy btn-cream w-8 h-8 sm:w-10 sm:h-10 p-0 rounded-lg sm:rounded-xl"
+            className="btn-toy btn-cream w-11 h-11 min-w-[44px] min-h-[44px] sm:w-10 sm:h-10 p-0 rounded-lg sm:rounded-xl"
           >
             {soundEnabled ? (
               <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 text-amber-900" />
@@ -163,7 +163,7 @@ export function GameplayHud({
               onPause();
             }}
             aria-label="Pause game"
-            className="btn-toy btn-primary-gold w-8 h-8 sm:w-10 sm:h-10 p-0 rounded-lg sm:rounded-xl"
+            className="btn-toy btn-primary-gold w-11 h-11 min-w-[44px] min-h-[44px] sm:w-10 sm:h-10 p-0 rounded-lg sm:rounded-xl"
           >
             <Pause className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
@@ -172,7 +172,8 @@ export function GameplayHud({
 
       {/* Bottom Power-Up dock */}
       <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 flex flex-col items-center pb-2 sm:pb-3 px-1.5 sm:px-2">
-        <div className="pointer-events-auto game-hud-plate rounded-2xl px-1.5 sm:px-2 py-1.5 flex items-center gap-1 sm:gap-2 max-w-full">
+        <div className="pointer-events-auto max-w-full overflow-x-auto overscroll-x-contain touch-pan-x scroll-clean py-2 -my-2">
+          <div role="group" aria-label="Bubble swap and power-ups" className="game-hud-plate rounded-2xl px-1.5 sm:px-2 py-1.5 flex items-center gap-1 sm:gap-2 w-max min-w-max">
           <button
             type="button"
             tabIndex={-1}
@@ -181,7 +182,7 @@ export function GameplayHud({
               onSwap();
             }}
             aria-label="Swap bubble"
-            className="btn-toy btn-cream px-1.5 sm:px-2 py-1 sm:py-1.5 flex-col gap-0.5 rounded-xl min-w-[40px] sm:min-w-[48px] shrink-0"
+            className="btn-toy btn-cream px-1.5 sm:px-2 py-1 sm:py-1.5 flex-col gap-0.5 rounded-xl min-w-[44px] min-h-[48px] sm:min-w-[48px] shrink-0"
           >
             <Repeat className="w-4 h-4 text-sky-700" />
             <span className="text-[8px] sm:text-[9px] font-extrabold leading-none">Swap</span>
@@ -226,7 +227,7 @@ export function GameplayHud({
                     ? `${pu.name} power-up, ${stock} owned`
                     : `${pu.name} power-up empty, watch rewarded ad to refill`
                 }
-                className={`btn-toy px-1 sm:px-2 py-1 flex-col gap-0.5 rounded-xl min-w-[41px] sm:min-w-[58px] relative shrink-0 ${
+                className={`btn-toy px-1 sm:px-2 py-1 flex-col gap-0.5 rounded-xl min-w-[44px] min-h-[48px] sm:min-w-[58px] relative shrink-0 ${
                   isSelected
                     ? 'btn-primary-gold ring-2 ring-amber-300'
                     : !isUnlocked
@@ -255,6 +256,7 @@ export function GameplayHud({
               </button>
             );
           })}
+          </div>
         </div>
         {hud.aimBoosterShots > 0 && (
           <div className="mt-1 text-xs font-bold text-amber-50 text-stroke-dark">
