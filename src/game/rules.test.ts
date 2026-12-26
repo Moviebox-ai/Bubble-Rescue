@@ -46,7 +46,7 @@ test('background music follows visibility, screen, preference, and active game p
     screen: 'playing' as const,
     phase: 'playing' as const,
     musicEnabled: true,
-    visibilityState: 'visible' as DocumentVisibility,
+    visibilityState: 'visible' as DocumentVisibilityState,
   };
 
   assert.equal(shouldPlayBackgroundMusic(base), true);

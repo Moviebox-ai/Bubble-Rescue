@@ -4,7 +4,7 @@ export function shouldPlayBackgroundMusic(state: {
   screen: ScreenName;
   phase: ActiveGamePhase;
   musicEnabled: boolean;
-  visibilityState: DocumentVisibility;
+  visibilityState: DocumentVisibilityState;
 }): boolean {
   return state.screen === 'playing' && state.phase === 'playing' &&
     state.musicEnabled && state.visibilityState === 'visible';
