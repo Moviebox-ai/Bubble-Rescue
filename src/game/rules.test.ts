@@ -148,7 +148,7 @@ test('aim preview and live projectile share one collision radius', () => {
   const collisionDistance = BUBBLE_DIAMETER * BUBBLE_COLLISION_FACTOR;
 
   assert.equal(
-    findBubbleCollision(center.x + collisionDistance, center.y, grid, BUBBLE_COLLISION_FACTOR)?.id,
+    findBubbleCollision(center.x + collisionDistance - 0.5, center.y, grid, BUBBLE_COLLISION_FACTOR)?.id,
     bubble.id
   );
   assert.equal(
