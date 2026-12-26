@@ -825,7 +825,10 @@ export class GameController {
       this.rescuedCount += rescueEvents.length;
       for (const ev of rescueEvents) {
         this.rescuedThisLevel.push(ev.animal);
+        // Two warm expanding rings make each rescued friend feel like a distinct reward.
+        this.spawnShockwave(ev.x, ev.y, 72, '#FFE87A');
         this.spawnParticles(ev.x, ev.y, '#FFE87A', 12, 220, 'star');
+        this.spawnParticles(ev.x, ev.y, '#FFFFFF', 5, 145, 'spark');
       }
       const anims = createRescueAnimations(rescueEvents, LAUNCHER_X, 24);
       this.rescuedAnims.push(...anims);
@@ -857,6 +860,23 @@ export class GameController {
           ? 'SWEET!'
           : '';
       const comboText = this.combo >= 2 ? ` ${this.combo}x` : '';
+      if (this.combo >= 2) {
+        const comboIntensity = Math.min(this.combo, 6);
+        this.spawnShockwave(
+          snapPos.x,
+          snapPos.y,
+          76 + comboIntensity * 12,
+          this.combo >= 5 ? '#FF8BE8' : '#FFE66D'
+        );
+        this.spawnParticles(
+          snapPos.x,
+          snapPos.y,
+          this.combo >= 5 ? '#FFB3F1' : '#FFF1A6',
+          5 + comboIntensity * 2,
+          150 + comboIntensity * 14,
+          'spark'
+        );
+      }
       this.spawnPopup(
         `+${gained}${comboText}`,
         snapPos.x,
