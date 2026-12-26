@@ -18,7 +18,7 @@ export function getTodayKey(date: Date = new Date()): string {
 }
 
 function getPreviousDateKey(dateKey: string): string | null {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(dateKey);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
   if (!match) return null;
   const year = Number(match[1]);
   const month = Number(match[2]);
