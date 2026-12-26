@@ -7,6 +7,11 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     base: process.env.VITE_BASE_PATH || '/',
+    // Never publish Vite source maps in production: browser-delivered bundles
+    // remain inspectable, but this avoids shipping original source mappings.
+    build: {
+      sourcemap: false,
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -41,7 +46,7 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
+      // HMR is disabled in AI Studio via DISABLE_HMR env VAR.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
