@@ -649,6 +649,21 @@ export class CanvasRenderer {
 
     const animOffset = (time * 36) % 18;
     ctx.save();
+
+    // A soft continuous guide makes the bank-shot path easier to read on small screens.
+    // Keep it behind the dots so the existing color-coded markers remain clear.
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i].x, points[i].y);
+    }
+    ctx.strokeStyle = dotColor;
+    ctx.globalAlpha = boosted ? 0.24 : 0.14;
+    ctx.lineWidth = boosted ? 5 : 3.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
     for (let i = 1; i < points.length; i++) {
       const p = points[i];
       if (i % 2 !== 0 && !boosted) continue;
@@ -666,13 +681,33 @@ export class CanvasRenderer {
     }
 
     if (snapPreview) {
-      ctx.globalAlpha = 0.85 + Math.sin(time * 7) * 0.15;
+      const pulse = 0.5 + (0.5 + 0.5 * Math.sin(time * 7)) * 0.22;
+      const previewRadius = BUBBLE_RADIUS - 2;
+      const previewGlow = ctx.createRadialGradient(
+        snapPreview.x, snapPreview.y, previewRadius * 0.18,
+        snapPreview.x, snapPreview.y, previewRadius * 1.35
+      );
+      previewGlow.addColorStop(0, 'rgba(255,255,255,0.2)');
+      previewGlow.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = previewGlow;
+      ctx.beginPath();
+      ctx.arc(snapPreview.x, snapPreview.y, previewRadius * 1.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.92;
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.8;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
-      ctx.arc(snapPreview.x, snapPreview.y, BUBBLE_RADIUS - 2, 0, Math.PI * 2);
+      ctx.arc(snapPreview.x, snapPreview.y, previewRadius, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = dotColor;
+      ctx.beginPath();
+      ctx.arc(snapPreview.x, snapPreview.y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
