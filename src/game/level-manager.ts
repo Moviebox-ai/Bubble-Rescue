@@ -31,6 +31,20 @@ function getWorldForLevel(levelNumber: number): WorldId {
   return found ? found.id : 'galaxy';
 }
 
+export function getBossConfig(levelNumber: number): LevelConfig['boss'] {
+  if (levelNumber < 20 || levelNumber > 100 || levelNumber % 20 !== 0) return undefined;
+  const worldId = getWorldForLevel(levelNumber);
+  const bosses: Record<WorldId, { name: string; icon: string }> = {
+    forest: { name: 'Ancient Treant', icon: '🌳' },
+    ocean: { name: 'Abyssal Guardian', icon: '🐙' },
+    snow: { name: 'Frost Colossus', icon: '❄️' },
+    candy: { name: 'Gummy Monarch', icon: '🍬' },
+    galaxy: { name: 'Cosmic Sentinel', icon: '🌌' },
+  };
+  const worldIndex = WORLDS.findIndex((world) => world.id === worldId);
+  return { ...bosses[worldId], health: 5 + Math.max(0, worldIndex), attackEveryShots: 3 };
+}
+
 /**
  * Parse compact ASCII level maps into typed Bubble placements.
  * Each token is either `.` (empty), a color char (`R`, `B`, `Y`, `G`, `P`, `O`),
@@ -83,6 +97,7 @@ function parseHandcraftedRows(
     isHandcrafted: true,
     bubbles,
     rescueTarget,
+    boss: getBossConfig(levelNumber),
   };
 }
 
@@ -519,6 +534,7 @@ function generateProceduralLevel(levelNumber: number): LevelConfig {
     isHandcrafted: false,
     bubbles,
     rescueTarget: placed,
+    boss: getBossConfig(levelNumber),
   };
 }
 

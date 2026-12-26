@@ -12,7 +12,8 @@ import {
 } from './bubble-engine';
 import { BUBBLE_COLLISION_FACTOR, cellKey, clampAimAngle, computeAimTrajectory, findBubbleCollision, getNeighbors, gridToPixel } from './collision';
 import { ANIMALS, BUBBLE_DIAMETER } from './constants';
-import { getAllLevels } from './level-manager';
+import { getAllLevels, getBossConfig } from './level-manager';
+import { calculateBossDamage, isBossAttackDue } from './boss-system';
 import { monetizationService } from './monetization';
 import { resolveSpecialPowerUpTargets } from './powerups';
 import { collectRescueEvents, getRescueEventBonus } from './rescue-system';
@@ -230,6 +231,34 @@ test('win/loss evaluation and star/score calculations behave accurately', () => 
   assert.ok(calculateShotScore(4, 2, 1, 2) > calculateShotScore(4, 0, 0, 1));
 });
 
+test('boss damage scales with cleared bubbles and special shots', () => {
+  assert.equal(calculateBossDamage(0, false), 0);
+  assert.equal(calculateBossDamage(3, false), 1);
+  assert.equal(calculateBossDamage(12, false), 2);
+  assert.equal(calculateBossDamage(3, true), 2);
+  assert.equal(calculateBossDamage(12, true), 3);
+  assert.equal(calculateBossDamage(Number.NaN, true), 0);
+  assert.equal(isBossAttackDue(2, 3), false);
+  assert.equal(isBossAttackDue(3, 3), true);
+  assert.equal(isBossAttackDue(1, 0), true);
+});
+
+test('boss encounters are assigned only to world finale levels with increasing health', () => {
+  const expected = [20, 40, 60, 80, 100];
+  for (let level = 1; level <= 100; level++) {
+    const boss = getBossConfig(level);
+    assert.equal(Boolean(boss), expected.includes(level), `Unexpected boss assignment at level ${level}`);
+    if (boss) {
+      assert.ok(boss.name.length > 0);
+      assert.ok(boss.icon.length > 0);
+      assert.equal(boss.attackEveryShots, 3);
+      assert.ok(boss.health >= 5 && boss.health <= 9);
+    }
+  }
+  assert.equal(getBossConfig(0), undefined);
+  assert.equal(getBossConfig(101), undefined);
+});
+
 test('all 100 level configs are valid, balanced, and contain reachable rescue targets', () => {
   const levels = getAllLevels();
   assert.equal(levels.length, 100);
@@ -241,6 +270,7 @@ test('all 100 level configs are valid, balanced, and contain reachable rescue ta
     assert.ok(lvl.colors.length >= 3, `Level ${lvl.levelNumber} needs at least 3 colors`);
     const actualAnimals = lvl.bubbles.filter((b) => b.animal).length;
     assert.equal(actualAnimals, lvl.rescueTarget, `Level ${lvl.levelNumber} animal count mismatch`);
+    assert.equal(Boolean(lvl.boss), lvl.levelNumber % 20 === 0, `Level ${lvl.levelNumber} boss mismatch`);
     assert.ok(
       lvl.bubbles.some((b) => b.row === 0),
       `Level ${lvl.levelNumber} missing row 0 anchor bubbles`

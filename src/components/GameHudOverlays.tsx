@@ -215,6 +215,25 @@ export function GameplayHud({
         </div>
       </div>
 
+      {hud.bossName && hud.bossMaxHealth > 0 && (
+        <div
+          className="pointer-events-none fixed top-[58px] sm:top-[72px] left-1/2 -translate-x-1/2 z-20 w-[min(76vw,360px)] game-hud-plate rounded-xl px-3 py-1.5"
+          role="status"
+          aria-label={`${hud.bossName}: ${hud.bossHealth} of ${hud.bossMaxHealth} health remaining`}
+        >
+          <div className="flex items-center justify-between gap-2 text-[10px] sm:text-xs font-extrabold text-amber-950 leading-none mb-1">
+            <span className="truncate">{hud.bossIcon} {hud.bossName}</span>
+            <span className="tabular-nums shrink-0">{hud.bossHealth}/{hud.bossMaxHealth} HP</span>
+          </div>
+          <div className="h-2 rounded-full bg-rose-950/20 overflow-hidden">
+            <div className="h-full rounded-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-300 transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(100, (hud.bossHealth / hud.bossMaxHealth) * 100))}%` }} />
+          </div>
+          <div className="text-[8px] sm:text-[9px] font-bold text-amber-900/70 text-center mt-0.5">
+            Match bubbles to damage the boss · Frost curse every 3 shots · Attacks: {hud.bossAttacks}
+          </div>
+        </div>
+      )}
+
       {/* Bottom Power-Up dock */}
       <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 flex flex-col items-center pb-2 sm:pb-3 px-1.5 sm:px-2">
         <div className="pointer-events-auto max-w-full overflow-x-auto overscroll-x-contain touch-pan-x scroll-clean py-2 -my-2">

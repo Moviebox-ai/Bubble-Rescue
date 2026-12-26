@@ -106,6 +106,13 @@ export interface AchievementDef {
   metric: 'levels_cleared' | 'animals_rescued' | 'total_stars' | 'high_score' | 'best_combo' | 'powerups_used';
 }
 
+export interface BossConfig {
+  name: string;
+  icon: string;
+  health: number;
+  attackEveryShots: number;
+}
+
 export interface LevelConfig {
   levelNumber: number;
   worldId: WorldId;
@@ -123,6 +130,7 @@ export interface LevelConfig {
     frost?: boolean;
   }>;
   rescueTarget: number;
+  boss?: BossConfig;
 }
 
 export interface LeaderboardEntry {
@@ -252,4 +260,9 @@ export interface HudSnapshot {
   rescuedThisLevel: AnimalId[];
   mutedSfx: boolean;
   mutedMusic: boolean;
+  bossName: string | null;
+  bossIcon: string | null;
+  bossHealth: number;
+  bossMaxHealth: number;
+  bossAttacks: number;
 }
