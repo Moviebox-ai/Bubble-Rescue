@@ -83,6 +83,9 @@ export function clampAimAngle(targetX: number, targetY: number): number {
   return angle;
 }
 
+/** Keep the aiming preview and live projectile collision in sync. */
+export const BUBBLE_COLLISION_FACTOR = 0.86;
+
 export interface AimPoint {
   x: number;
   y: number;
@@ -197,7 +200,7 @@ export function computeAimTrajectory(
       points.push({ x, y });
     }
 
-    const hit = findBubbleCollision(x, y, grid, 0.84);
+    const hit = findBubbleCollision(x, y, grid, BUBBLE_COLLISION_FACTOR);
     if (hit) {
       points.push({ x, y });
       return {

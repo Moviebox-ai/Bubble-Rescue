@@ -10,8 +10,8 @@ import {
   findMatchCluster,
   findRainbowMatches,
 } from './bubble-engine';
-import { cellKey, clampAimAngle, computeAimTrajectory, getNeighbors, gridToPixel } from './collision';
-import { ANIMALS } from './constants';
+import { BUBBLE_COLLISION_FACTOR, cellKey, clampAimAngle, computeAimTrajectory, findBubbleCollision, getNeighbors, gridToPixel } from './collision';
+import { ANIMALS, BUBBLE_DIAMETER } from './constants';
 import { getAllLevels } from './level-manager';
 import { monetizationService } from './monetization';
 import { resolveSpecialPowerUpTargets } from './powerups';
@@ -138,6 +138,23 @@ test('bomb, lightning, and fire power-ups target expected grid shapes', () => {
 
   const fireRes = resolveSpecialPowerUpTargets('fire', { row: 2, col: 4 }, grid);
   assert.ok(fireRes.targets.length >= bombRes.targets.length);
+});
+
+
+test('aim preview and live projectile share one collision radius', () => {
+  const bubble = makeCell(0, 0, 'red');
+  const grid = new Map<string, BubbleCell>([[cellKey(0, 0), bubble]]);
+  const center = gridToPixel(0, 0);
+  const collisionDistance = BUBBLE_DIAMETER * BUBBLE_COLLISION_FACTOR;
+
+  assert.equal(
+    findBubbleCollision(center.x + collisionDistance - 0.5, center.y, grid, BUBBLE_COLLISION_FACTOR)?.id,
+    bubble.id
+  );
+  assert.equal(
+    findBubbleCollision(center.x + collisionDistance + 0.5, center.y, grid, BUBBLE_COLLISION_FACTOR),
+    null
+  );
 });
 
 test('trajectory reflection bounces cleanly off walls and stops at bubble hit', () => {
