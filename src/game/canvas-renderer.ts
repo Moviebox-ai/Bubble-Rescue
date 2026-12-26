@@ -104,6 +104,7 @@ export class CanvasRenderer {
   private pedestalCacheCanvas: HTMLCanvasElement | null = null;
   private pedestalCacheKey = '';
   private bubbleSpriteCache = new Map<string, HTMLCanvasElement>();
+  private rescueHaloCache = new Map<number, HTMLCanvasElement>();
   private ambientMotes: Array<{
     x: number;
     y: number;
@@ -392,6 +393,44 @@ export class CanvasRenderer {
     return { x, y };
   }
 
+  private getRescueHaloSprite(scale: number): HTMLCanvasElement | null {
+    if (typeof document === 'undefined') return null;
+
+    const cached = this.rescueHaloCache.get(scale);
+    if (cached) return cached;
+
+    // Render this static glow once at 2x resolution; only its pulse scale changes per frame.
+    const radius = 32 * scale;
+    const pixelRatio = 2;
+    const size = Math.max(1, Math.ceil(radius * 2 * pixelRatio));
+    const sprite = document.createElement('canvas');
+    sprite.width = size;
+    sprite.height = size;
+    const spriteCtx = sprite.getContext('2d');
+    if (!spriteCtx) return null;
+
+    const center = size / 2;
+    const spriteRadius = radius * pixelRatio;
+    const gradient = spriteCtx.createRadialGradient(
+      center,
+      center,
+      spriteRadius * 0.08,
+      center,
+      center,
+      spriteRadius
+    );
+    gradient.addColorStop(0, 'rgba(255, 255, 220, 0.62)');
+    gradient.addColorStop(0.42, 'rgba(255, 225, 105, 0.26)');
+    gradient.addColorStop(1, 'rgba(255, 210, 80, 0)');
+    spriteCtx.fillStyle = gradient;
+    spriteCtx.beginPath();
+    spriteCtx.arc(center, center, spriteRadius, 0, Math.PI * 2);
+    spriteCtx.fill();
+
+    this.rescueHaloCache.set(scale, sprite);
+    return sprite;
+  }
+
   private drawRescueHalo(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -402,16 +441,23 @@ export class CanvasRenderer {
   ): void {
     const pulse = 0.94 + Math.sin(time * 4.4 + phase) * 0.06;
     const radius = 32 * scale * pulse;
-    const gradient = ctx.createRadialGradient(x, y, radius * 0.08, x, y, radius);
-    gradient.addColorStop(0, 'rgba(255, 255, 220, 0.62)');
-    gradient.addColorStop(0.42, 'rgba(255, 225, 105, 0.26)');
-    gradient.addColorStop(1, 'rgba(255, 210, 80, 0)');
+    const sprite = this.getRescueHaloSprite(scale);
+
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fill();
+    if (sprite) {
+      ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
+    } else {
+      // Keep a rendering fallback for non-DOM canvas environments.
+      const gradient = ctx.createRadialGradient(x, y, radius * 0.08, x, y, radius);
+      gradient.addColorStop(0, 'rgba(255, 255, 220, 0.62)');
+      gradient.addColorStop(0.42, 'rgba(255, 225, 105, 0.26)');
+      gradient.addColorStop(1, 'rgba(255, 210, 80, 0)');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.globalAlpha = 0.48 + Math.sin(time * 5.2 + phase) * 0.12;
     ctx.strokeStyle = '#FFF2A6';
