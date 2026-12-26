@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { AudioManager } from './audio-manager';
 import {
   applyClearToCells,
   calculateShotScore,
@@ -314,4 +315,72 @@ test('power-ups start locked until unlocked via rewarded ad and obey AdMob rules
   monetizationService.markRewardedCompleted(10000);
   assert.equal(monetizationService.canShowRewardedNow(10500), false);
   assert.equal(monetizationService.canShowRewardedNow(12000), true);
+});
+
+test('AudioManager stops music immediately when muted and never restarts while disabled', () => {
+  const manager = new AudioManager();
+  let stoppedCount = 0;
+  let lastMusicGain = 1;
+
+  const mockGain = {
+    gain: {
+      cancelScheduledValues() {},
+      setValueAtTime(v: number) {
+        lastMusicGain = v;
+      },
+      linearRampToValueAtTime() {},
+      exponentialRampToValueAtTime() {},
+    },
+    connect() {},
+    disconnect() {},
+  };
+
+  const mockOsc = {
+    type: 'sine' as OscillatorType,
+    onended: null as (() => void) | null,
+    frequency: {
+      setValueAtTime() {},
+      exponentialRampToValueAtTime() {},
+    },
+    connect() {},
+    disconnect() {},
+    start() {},
+    stop() {
+      stoppedCount++;
+    },
+  };
+
+  const mockCtx = {
+    currentTime: 0,
+    state: 'running',
+    destination: {},
+    createGain: () => mockGain,
+    createOscillator: () => mockOsc,
+    resume: () => Promise.resolve(),
+    close: () => Promise.resolve(),
+  };
+
+  const internal = manager as unknown as {
+    ctx: typeof mockCtx;
+    musicGain: typeof mockGain | null;
+    activeMusicOscs: Set<typeof mockOsc>;
+    isPlayingMusic: boolean;
+  };
+  internal.ctx = mockCtx;
+  internal.musicGain = mockGain;
+  internal.isPlayingMusic = true;
+  internal.activeMusicOscs.add(mockOsc);
+
+  // Turning music off must silence gain to 0 and immediately stop active oscillators
+  manager.setPreferences(true, false);
+  assert.equal(manager.isMusicActive(), false);
+  assert.equal(lastMusicGain, 0);
+  assert.equal(stoppedCount, 1);
+  assert.equal(internal.activeMusicOscs.size, 0);
+
+  // Calling startMusic while disabled must keep music inactive and muted
+  manager.startMusic();
+  assert.equal(manager.isMusicActive(), false);
+  assert.equal(lastMusicGain, 0);
+  manager.dispose();
 });

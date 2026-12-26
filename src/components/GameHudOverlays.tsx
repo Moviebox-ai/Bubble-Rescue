@@ -1,6 +1,7 @@
 import {
   Coins,
   Home,
+  Music,
   Pause,
   Play,
   RefreshCw,
@@ -268,6 +269,10 @@ export function GameplayHud({
 interface PauseModalProps {
   levelNumber: number;
   score: number;
+  soundEnabled: boolean;
+  musicEnabled: boolean;
+  onToggleSound: () => void;
+  onToggleMusic: () => void;
   onResume: () => void;
   onRestart: () => void;
   onOpenWorlds: () => void;
@@ -277,6 +282,10 @@ interface PauseModalProps {
 export function PauseModal({
   levelNumber,
   score,
+  soundEnabled,
+  musicEnabled,
+  onToggleSound,
+  onToggleMusic,
   onResume,
   onRestart,
   onOpenWorlds,
@@ -295,6 +304,30 @@ export function PauseModal({
         </h2>
         <div className="text-sm font-bold text-amber-900/75 tabular-nums">
           Level {levelNumber} · Score {score}
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
+            className={`btn-toy py-2 text-xs ${
+              soundEnabled ? 'btn-primary-green' : 'btn-cream'
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            SFX {soundEnabled ? 'On' : 'Off'}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleMusic}
+            aria-label={musicEnabled ? 'Mute background music' : 'Unmute background music'}
+            className={`btn-toy py-2 text-xs ${
+              musicEnabled ? 'btn-primary-sky' : 'btn-primary-coral'
+            }`}
+          >
+            <Music className="w-4 h-4" />
+            Music {musicEnabled ? 'On' : 'Off'}
+          </button>
         </div>
         <div className="flex flex-col gap-2.5">
           <button

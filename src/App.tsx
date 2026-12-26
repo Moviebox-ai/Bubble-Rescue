@@ -116,6 +116,14 @@ export default function App() {
     };
   }, []);
 
+  // Keep AudioManager strictly in sync with saved SFX/Music toggles
+  useEffect(() => {
+    audioRef.current?.setPreferences(save.settings.soundEnabled, save.settings.musicEnabled);
+    if (!save.settings.musicEnabled) {
+      audioRef.current?.stopMusic();
+    }
+  }, [save.settings.soundEnabled, save.settings.musicEnabled]);
+
   // Splash loading bar -> Home screen transition
   useEffect(() => {
     if (screen !== 'splash') return;
@@ -239,6 +247,7 @@ export default function App() {
     }
 
     return () => {
+      audioRef.current?.stopMusic();
       controller.dispose();
       controllerRef.current = null;
     };
@@ -271,18 +280,18 @@ export default function App() {
         return;
       }
       if (k === 'm') {
-        setSave((prev) => {
-          const next: SaveData = {
-            ...prev,
-            settings: {
-              ...prev.settings,
-              soundEnabled: !prev.settings.soundEnabled,
-            },
-          };
-          persistSave(next);
-          audioRef.current?.setPreferences(next.settings.soundEnabled, next.settings.musicEnabled);
-          return next;
-        });
+        const prev = saveRef.current;
+        const next: SaveData = {
+          ...prev,
+          settings: {
+            ...prev.settings,
+            soundEnabled: !prev.settings.soundEnabled,
+          },
+        };
+        saveRef.current = next;
+        persistSave(next);
+        setSave(next);
+        audioRef.current?.setPreferences(next.settings.soundEnabled, next.settings.musicEnabled);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -402,31 +411,38 @@ export default function App() {
   }, [requestRewardedAd]);
 
   const handleToggleSound = useCallback(() => {
-    setSave((prev) => {
-      const next: SaveData = {
-        ...prev,
-        settings: { ...prev.settings, soundEnabled: !prev.settings.soundEnabled },
-      };
-      persistSave(next);
-      audioRef.current?.setPreferences(next.settings.soundEnabled, next.settings.musicEnabled);
-      if (next.settings.soundEnabled) audioRef.current?.playClick();
-      return next;
-    });
+    const prev = saveRef.current;
+    const next: SaveData = {
+      ...prev,
+      settings: { ...prev.settings, soundEnabled: !prev.settings.soundEnabled },
+    };
+    saveRef.current = next;
+    persistSave(next);
+    setSave(next);
+    audioRef.current?.setPreferences(next.settings.soundEnabled, next.settings.musicEnabled);
+    if (next.settings.soundEnabled) audioRef.current?.playClick();
   }, []);
 
   const handleToggleMusic = useCallback(() => {
-    setSave((prev) => {
-      const next: SaveData = {
-        ...prev,
-        settings: { ...prev.settings, musicEnabled: !prev.settings.musicEnabled },
-      };
-      persistSave(next);
-      audioRef.current?.unlock();
-      audioRef.current?.setPreferences(next.settings.soundEnabled, next.settings.musicEnabled);
-      if (next.settings.musicEnabled) audioRef.current?.startMusic();
-      return next;
-    });
-  }, []);
+    const prev = saveRef.current;
+    const nextMusic = !prev.settings.musicEnabled;
+    const next: SaveData = {
+      ...prev,
+      settings: { ...prev.settings, musicEnabled: nextMusic },
+    };
+    saveRef.current = next;
+    persistSave(next);
+    setSave(next);
+    audioRef.current?.setPreferences(next.settings.soundEnabled, nextMusic);
+    if (!nextMusic) {
+      audioRef.current?.stopMusic();
+      return;
+    }
+    audioRef.current?.unlock();
+    if (screen === 'playing') {
+      audioRef.current?.startMusic();
+    }
+  }, [screen]);
 
   const handleToggleSymbols = useCallback(() => {
     setSave((prev) => {
@@ -650,6 +666,10 @@ export default function App() {
             <PauseModal
               levelNumber={hud.levelNumber}
               score={hud.score}
+              soundEnabled={save.settings.soundEnabled}
+              musicEnabled={save.settings.musicEnabled}
+              onToggleSound={handleToggleSound}
+              onToggleMusic={handleToggleMusic}
               onResume={() => controllerRef.current?.setPhase('playing')}
               onRestart={handleRestartLevel}
               onOpenWorlds={() => {

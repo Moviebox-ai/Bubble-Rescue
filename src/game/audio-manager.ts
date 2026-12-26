@@ -1,9 +1,12 @@
 /**
  * Procedural Web Audio API sound effects and gentle background music loop.
- * Unlocks cleanly on first user gesture and respects separate SFX/Music toggles.
+ * Routes music through a dedicated GainNode and tracks active oscillators so
+ * muting or stopping music silences playback instantaneously.
  */
 export class AudioManager {
   private ctx: AudioContext | null = null;
+  private musicGain: GainNode | null = null;
+  private activeMusicOscs = new Set<OscillatorNode>();
   private soundEnabled = true;
   private musicEnabled = true;
   private musicTimer: number | null = null;
@@ -19,23 +22,70 @@ export class AudioManager {
     261.63, 261.63, 196.0, 196.0, 220.0, 220.0, 196.0, 196.0,
   ];
 
+  public isMusicActive(): boolean {
+    return this.isPlayingMusic && this.musicEnabled && this.musicTimer !== null;
+  }
+
   public setPreferences(soundEnabled: boolean, musicEnabled: boolean): void {
     this.soundEnabled = soundEnabled;
     this.musicEnabled = musicEnabled;
     if (!musicEnabled) {
       this.stopMusic();
-    } else if (this.isPlayingMusic) {
-      this.startMusic();
+    } else {
+      this.setMusicGainValue(1);
     }
+  }
+
+  private ensureMusicBus(): GainNode | null {
+    if (!this.ctx) return null;
+    if (!this.musicGain) {
+      try {
+        const bus = this.ctx.createGain();
+        bus.gain.setValueAtTime(this.musicEnabled ? 1 : 0, this.ctx.currentTime);
+        bus.connect(this.ctx.destination);
+        this.musicGain = bus;
+      } catch {
+        this.musicGain = null;
+      }
+    }
+    return this.musicGain;
+  }
+
+  private setMusicGainValue(value: number): void {
+    if (!this.ctx || !this.musicGain) return;
+    try {
+      const now = this.ctx.currentTime;
+      this.musicGain.gain.cancelScheduledValues(now);
+      this.musicGain.gain.setValueAtTime(value, now);
+    } catch {
+      // Safe fallback for restricted audio contexts
+    }
+  }
+
+  private silenceActiveMusicNodes(): void {
+    this.setMusicGainValue(0);
+    for (const osc of this.activeMusicOscs) {
+      try {
+        osc.onended = null;
+        osc.stop();
+        osc.disconnect();
+      } catch {
+        // Oscillator may already be stopped
+      }
+    }
+    this.activeMusicOscs.clear();
   }
 
   public unlock(): void {
     if (typeof window === 'undefined') return;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         try {
           this.ctx = new AudioCtx();
+          this.ensureMusicBus();
         } catch {
           this.ctx = null;
         }
@@ -47,17 +97,24 @@ export class AudioManager {
   }
 
   public startMusic(): void {
+    if (!this.musicEnabled) {
+      this.stopMusic();
+      return;
+    }
     this.isPlayingMusic = true;
-    if (!this.musicEnabled || this.musicTimer !== null || typeof window === 'undefined') return;
+    this.setMusicGainValue(1);
+    if (this.musicTimer !== null || typeof window === 'undefined') return;
     this.musicTimer = window.setInterval(() => {
-      if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      if (!this.musicEnabled || !this.isPlayingMusic || !this.ctx || this.ctx.state !== 'running') {
+        return;
+      }
       const now = this.ctx.currentTime;
       const note = this.melody[this.musicStep % this.melody.length];
-      this.playTone(note, 'sine', 0.24, 0.025, now, note * 0.996);
+      this.playTone(note, 'sine', 0.24, 0.025, now, note * 0.996, 'music');
 
       if (this.musicStep % 2 === 0) {
         const b = this.bass[(this.musicStep / 2) % this.bass.length];
-        this.playTone(b, 'triangle', 0.36, 0.018, now, b);
+        this.playTone(b, 'triangle', 0.36, 0.018, now, b, 'music');
       }
       this.musicStep++;
     }, 390);
@@ -69,6 +126,7 @@ export class AudioManager {
       window.clearInterval(this.musicTimer);
       this.musicTimer = null;
     }
+    this.silenceActiveMusicNodes();
   }
 
   private playTone(
@@ -77,9 +135,11 @@ export class AudioManager {
     duration: number,
     gainPeak: number,
     startTime: number,
-    endFreq?: number
+    endFreq?: number,
+    channel: 'sfx' | 'music' = 'sfx'
   ): void {
     if (!this.ctx) return;
+    if (channel === 'music' && (!this.musicEnabled || !this.isPlayingMusic)) return;
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -92,7 +152,25 @@ export class AudioManager {
       gain.gain.linearRampToValueAtTime(gainPeak, startTime + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+
+      if (channel === 'music') {
+        const bus = this.ensureMusicBus();
+        if (!bus) return;
+        gain.connect(bus);
+        this.activeMusicOscs.add(osc);
+        osc.onended = () => {
+          this.activeMusicOscs.delete(osc);
+          try {
+            osc.disconnect();
+            gain.disconnect();
+          } catch {
+            // Safe cleanup
+          }
+        };
+      } else {
+        gain.connect(this.ctx.destination);
+      }
+
       osc.start(startTime);
       osc.stop(startTime + duration + 0.02);
     } catch {
@@ -195,6 +273,14 @@ export class AudioManager {
 
   public dispose(): void {
     this.stopMusic();
+    if (this.musicGain) {
+      try {
+        this.musicGain.disconnect();
+      } catch {
+        // Safe cleanup
+      }
+      this.musicGain = null;
+    }
     if (this.ctx) {
       this.ctx.close().catch(() => {});
       this.ctx = null;
