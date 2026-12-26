@@ -22,6 +22,7 @@ import {
   claimDailyLoginReward,
   createDefaultSave,
   recordLevelVictory,
+  sanitizeSaveData,
   unlockPowerUpWithRewardedAd,
 } from './save-manager';
 import { BubbleCell } from './types';
@@ -276,6 +277,54 @@ test('all 100 level configs are valid, balanced, and contain reachable rescue ta
       `Level ${lvl.levelNumber} missing row 0 anchor bubbles`
     );
   }
+});
+
+test('save sanitizer rejects malformed and tampered persisted values while preserving valid progress', () => {
+  const clean = sanitizeSaveData({
+    coins: -999,
+    highestUnlockedLevel: 999,
+    levelStars: { '1': 9, '101': 3 },
+    levelBestScores: { '2': Number.POSITIVE_INFINITY },
+    animalRescueCounts: { panda: -1, rabbit: 8_000_000_000, unknown: 99 },
+    unlockedAnimals: ['panda', 'not-an-animal'],
+    powerUps: { bomb: 100_000, rainbow: -2 },
+    unlockedPowerUps: ['bomb', 'not-a-power-up'],
+    unlockedSkins: ['classic', 'https://attacker.invalid/skin'],
+    equippedSkin: 'https://attacker.invalid/skin',
+    claimedAchievements: ['first_rescue', 'admin'],
+    dailyLogin: { lastClaimDate: '2026-99-99', streak: 999 },
+    dailyMission: { dateKey: '2026-12-26', targetRescues: 2, progressRescues: 999, rewardCoins: 9_999_999, claimed: false },
+    leaderboard: [{ level: 999, score: -1, stars: 99, date: '2026-12-26' }, { level: 1, score: 50, stars: 2, date: 'invalid' }],
+    settings: { soundEnabled: 'yes', musicEnabled: false, colorblindSymbols: true },
+    monetization: { adsRemoved: 'yes', premiumPackOwned: false },
+  }, '2026-12-26');
+  assert.equal(clean.coins, 0);
+  assert.equal(clean.highestUnlockedLevel, 100);
+  assert.deepEqual(clean.levelStars, { 1: 3 });
+  assert.deepEqual(clean.levelBestScores, {});
+  assert.equal(clean.animalRescueCounts.panda, 0);
+  assert.equal(clean.animalRescueCounts.rabbit, 1_000_000_000);
+  assert.deepEqual([...clean.unlockedAnimals].sort(), ANIMALS.map((a) => a.id).sort());
+  assert.equal(clean.powerUps.bomb, 999);
+  assert.equal(clean.powerUps.rainbow, 0);
+  assert.deepEqual(clean.unlockedPowerUps, ['bomb']);
+  assert.deepEqual(clean.unlockedSkins, ['classic']);
+  assert.equal(clean.equippedSkin, 'classic');
+  assert.deepEqual(clean.claimedAchievements, ['first_rescue']);
+  assert.equal(clean.dailyLogin.lastClaimDate, null);
+  assert.equal(clean.dailyLogin.streak, 7);
+  assert.equal(clean.dailyMission.progressRescues, 2);
+  assert.equal(clean.dailyMission.rewardCoins, 10_000);
+  assert.deepEqual(clean.leaderboard, [{ level: 100, score: 0, stars: 3, date: '2026-12-26' }]);
+  assert.equal(clean.settings.soundEnabled, true);
+  assert.equal(clean.settings.musicEnabled, false);
+  assert.equal(clean.monetization.adsRemoved, false);
+  assert.equal(clean.monetization.premiumPackOwned, false);
+});
+
+test('save sanitizer accepts non-object data as a fresh save', () => {
+  assert.deepEqual(sanitizeSaveData(null, '2026-12-26'), createDefaultSave('2026-12-26'));
+  assert.deepEqual(sanitizeSaveData('invalid', '2026-12-26'), createDefaultSave('2026-12-26'));
 });
 
 test('progression save helpers update daily rewards, victories, and achievements', () => {
