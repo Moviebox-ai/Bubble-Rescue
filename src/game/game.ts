@@ -540,8 +540,23 @@ export class GameController {
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     if (this.phase !== 'playing') return;
+
+    // Let focused HUD controls and form fields handle their own keyboard input.
+    // Otherwise Enter/Space could trigger both a native button click and a shot.
+    const target = e.target;
+    if (
+      target instanceof HTMLElement &&
+      target.closest('button, a, input, select, textarea, [contenteditable="true"], [role="button"]')
+    ) {
+      return;
+    }
+
     const key = e.key.toLowerCase();
     this.keysHeld.add(key);
+
+    // Ignore auto-repeat for one-shot actions so holding a key cannot rapidly
+    // consume multiple moves or toggle/activate power-ups repeatedly.
+    if (e.repeat) return;
 
     if (key === ' ' || key === 'enter') {
       e.preventDefault();
