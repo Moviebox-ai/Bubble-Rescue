@@ -66,6 +66,7 @@ import {
 
 const PARTICLE_POOL_SIZE = 220;
 const SHOCKWAVE_POOL_SIZE = 10;
+const POP_ANIMATION_DURATION = 0.2;
 
 export interface GameControllerCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
@@ -144,6 +145,7 @@ export class GameController {
 
   private projectile: FlyingProjectile | null = null;
   private fallingBubbles: FallingBubble[] = [];
+  private popAnimations: Array<{ x: number; y: number; color: BubbleColor; age: number }> = [];
   private rescuedAnims: RescuedAnimalAnim[] = [];
   private popups: FloatingPopup[] = [];
   private particles: PooledParticle[] = [];
@@ -264,6 +266,7 @@ export class GameController {
     this.aimAngle = -Math.PI / 2;
     this.projectile = null;
     this.fallingBubbles = [];
+    this.popAnimations = [];
     this.rescuedAnims = [];
     this.popups = [];
     this.isResolving = false;
@@ -625,6 +628,7 @@ export class GameController {
 
     // Visual effects always animate cleanly
     this.updateParticles(dt);
+    this.updatePopAnimations(dt);
     this.updateShockwaves(dt);
     this.updateFallingBubbles(dt);
     this.updateRescuedAnims(dt);
@@ -784,6 +788,7 @@ export class GameController {
     // Visual bursts for popped & cracked frost bubbles (with expanding soap-ring FX!)
     for (const c of poppedCells) {
       const p = gridToPixel(c.row, c.col);
+      this.popAnimations.push({ x: p.x, y: p.y, color: c.color, age: 0 });
       this.spawnParticles(p.x, p.y, BUBBLE_PALETTE[c.color].light, 7, 195, 'circle');
       this.spawnParticles(p.x, p.y, BUBBLE_PALETTE[c.color].main, 4, 165, 'star');
       this.spawnParticles(p.x, p.y, '#FFFFFF', 1, 20, 'ring');
@@ -1012,6 +1017,16 @@ export class GameController {
     }
   }
 
+  private updatePopAnimations(dt: number): void {
+    for (let i = this.popAnimations.length - 1; i >= 0; i--) {
+      const animation = this.popAnimations[i];
+      animation.age += dt;
+      if (animation.age >= POP_ANIMATION_DURATION) {
+        this.popAnimations.splice(i, 1);
+      }
+    }
+  }
+
   private updateShockwaves(dt: number): void {
     for (const r of this.shockwaves) {
       if (!r.active) continue;
@@ -1097,6 +1112,7 @@ export class GameController {
         grid: this.grid,
         projectile: this.projectile,
         fallingBubbles: this.fallingBubbles,
+        popAnimations: this.popAnimations,
         rescuedAnims: this.rescuedAnims,
         popups: this.popups,
         particles: this.particles,
