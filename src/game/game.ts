@@ -18,6 +18,7 @@ import {
   ShockwaveRing,
 } from './canvas-renderer';
 import {
+  BUBBLE_COLLISION_FACTOR,
   cellKey,
   clampAimAngle,
   computeAimTrajectory,
@@ -101,6 +102,7 @@ export class GameController {
   private launcherRecoil = 0;
   private resizeObserver: ResizeObserver | null = null;
   private lastTransform = { scale: 1, offsetX: 0, offsetY: 0 };
+  private previousTouchAction = '';
 
   private phase: ActiveGamePhase = 'playing';
   private level: LevelConfig = getLevelConfig(1);
@@ -156,6 +158,8 @@ export class GameController {
     callbacks: GameControllerCallbacks
   ) {
     this.canvas = canvas;
+    this.previousTouchAction = canvas.style.touchAction;
+    canvas.style.touchAction = 'none';
     const context = canvas.getContext('2d');
     if (!context) {
       throw new Error('Could not initialize 2D canvas context');
@@ -483,6 +487,7 @@ export class GameController {
 
   private handlePointerDown = (e: PointerEvent): void => {
     if (this.phase !== 'playing' || e.button !== 0) return;
+    e.preventDefault();
     const pt = this.screenToWorld(e.clientX, e.clientY);
 
     // Check click on SWAP pedestal (left of launcher)
@@ -496,6 +501,12 @@ export class GameController {
     if (pt.y < LAUNCHER_Y + 20) {
       this.aimAngle = clampAimAngle(pt.x, pt.y);
       this.isPointerAiming = true;
+      // Keep receiving aim updates if a finger or mouse moves beyond the canvas edge.
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Pointer capture is optional; window-level pointerup remains the fallback.
+      }
     }
   };
 
@@ -672,7 +683,7 @@ export class GameController {
         this.spawnParticles(maxX, proj.y, '#FFFFFF', 4, 90, 'circle');
       }
 
-      const hit = findBubbleCollision(proj.x, proj.y, this.grid, 0.86);
+      const hit = findBubbleCollision(proj.x, proj.y, this.grid, BUBBLE_COLLISION_FACTOR);
       if (hit || proj.y <= ceilingY) {
         if (proj.y <= ceilingY) proj.y = ceilingY;
         this.resolveShotLanding(proj.x, proj.y, proj.color, proj.special);
@@ -1109,6 +1120,7 @@ export class GameController {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.canvas.style.touchAction = this.previousTouchAction;
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     window.removeEventListener('pointerup', this.handlePointerUp);
