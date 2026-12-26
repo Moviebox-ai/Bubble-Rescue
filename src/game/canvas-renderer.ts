@@ -57,6 +57,13 @@ export interface LightningBeam {
   maxLife: number;
 }
 
+export interface BubblePopAnimation {
+  x: number;
+  y: number;
+  color: BubbleColor;
+  age: number;
+}
+
 export interface RenderSceneState {
   world: WorldDef;
   skin: BubbleSkinId;
@@ -65,6 +72,7 @@ export interface RenderSceneState {
   grid: Map<string, BubbleCell>;
   projectile: FlyingProjectile | null;
   fallingBubbles: FallingBubble[];
+  popAnimations: BubblePopAnimation[];
   rescuedAnims: RescuedAnimalAnim[];
   popups: FloatingPopup[];
   particles: PooledParticle[];
@@ -216,6 +224,44 @@ export class CanvasRenderer {
         cell.frost,
         cell.special
       );
+    }
+
+    // 5c. Short squash-and-burst animation keeps cleared bubbles visible during impact.
+    for (const pop of state.popAnimations) {
+      const progress = Math.min(1, pop.age / 0.2);
+      const fade = 1 - progress;
+      const radius = BUBBLE_RADIUS * (0.52 + progress * 0.72);
+
+      ctx.save();
+      ctx.globalAlpha = fade * 0.72;
+      ctx.strokeStyle = BUBBLE_PALETTE[pop.color].light;
+      ctx.lineWidth = 2.5 * fade + 0.5;
+      ctx.beginPath();
+      ctx.arc(pop.x, pop.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const squash = Math.max(0.12, 1 - progress * 0.82);
+      ctx.translate(pop.x, pop.y);
+      ctx.scale(squash, squash);
+      ctx.globalAlpha = fade;
+      const bubbleGlow = ctx.createRadialGradient(
+        -BUBBLE_RADIUS * 0.28,
+        -BUBBLE_RADIUS * 0.34,
+        2,
+        0,
+        0,
+        BUBBLE_RADIUS
+      );
+      bubbleGlow.addColorStop(0, BUBBLE_PALETTE[pop.color].light);
+      bubbleGlow.addColorStop(1, BUBBLE_PALETTE[pop.color].main);
+      ctx.fillStyle = bubbleGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, BUBBLE_RADIUS - 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
     }
 
     // 6. Vertical Lightning Beam FX
