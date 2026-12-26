@@ -66,6 +66,11 @@ function createInitialHud(save: SaveData): HudSnapshot {
     rescuedThisLevel: [],
     mutedSfx: !save.settings.soundEnabled,
     mutedMusic: !save.settings.musicEnabled,
+    bossName: null,
+    bossIcon: null,
+    bossHealth: 0,
+    bossMaxHealth: 0,
+    bossAttacks: 0,
   };
 }
 

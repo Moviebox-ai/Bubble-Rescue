@@ -38,6 +38,7 @@ import {
   WORLDS,
 } from './constants';
 import { getLevelConfig } from './level-manager';
+import { calculateBossDamage, isBossAttackDue } from './boss-system';
 import {
   AIM_BOOSTER_MAX_BOUNCES,
   AIM_BOOSTER_MAX_STEPS,
@@ -131,6 +132,9 @@ export class GameController {
   private extraMovesAdUsed = false;
   private starsEarned = 0;
   private rewardCoinsEarned = 0;
+  private bossHealth = 0;
+  private bossAttacks = 0;
+  private bossShotsSinceAttack = 0;
 
   private currentColor: BubbleColor = 'red';
   private nextColor: BubbleColor = 'blue';
@@ -262,6 +266,9 @@ export class GameController {
     this.extraMovesAdUsed = false;
     this.starsEarned = 0;
     this.rewardCoinsEarned = 0;
+    this.bossHealth = this.level.boss?.health ?? 0;
+    this.bossAttacks = 0;
+    this.bossShotsSinceAttack = 0;
     this.activeSpecial = null;
     this.aimBoosterShots = 0;
     this.aimAngle = -Math.PI / 2;
@@ -456,6 +463,11 @@ export class GameController {
       rescuedThisLevel: [...this.rescuedThisLevel],
       mutedSfx: false,
       mutedMusic: false,
+      bossName: this.level.boss?.name ?? null,
+      bossIcon: this.level.boss?.icon ?? null,
+      bossHealth: this.bossHealth,
+      bossMaxHealth: this.level.boss?.health ?? 0,
+      bossAttacks: this.bossAttacks,
     };
   }
 
@@ -766,6 +778,7 @@ export class GameController {
     this.projectile = null;
     const snap = findBestSnapCell(x, y, this.grid);
     if (!snap) {
+      this.resolveBossTurn(0, undefined, false);
       this.advanceTurnAfterResolution(false);
       return;
     }
@@ -955,13 +968,58 @@ export class GameController {
       }
     }
 
+    this.resolveBossTurn(poppedCells.length + floating.length, snapPos, Boolean(special));
     this.advanceTurnAfterResolution(didClear);
+  }
+
+  private resolveBossTurn(
+    clearedBubbleCount: number,
+    impact?: { x: number; y: number },
+    isSpecialShot = false
+  ): void {
+    const boss = this.level.boss;
+    if (!boss || this.bossHealth <= 0) return;
+
+    if (clearedBubbleCount > 0) {
+      const damage = calculateBossDamage(clearedBubbleCount, isSpecialShot);
+      this.bossHealth = Math.max(0, this.bossHealth - damage);
+      const x = impact?.x ?? LAUNCHER_X;
+      const y = impact?.y ?? LAUNCHER_Y - 120;
+      this.spawnPopup(`-${damage} BOSS HP`, x, Math.max(88, y - 48), '#FFE46B', 1.18);
+      this.spawnShockwave(x, y, 86, '#FFE46B');
+      this.spawnParticles(x, y, '#FFE46B', 14, 220, 'star');
+      if (this.bossHealth === 0) {
+        this.spawnPopup(`${boss.name.toUpperCase()} DEFEATED!`, LAUNCHER_X, 112, '#8AFFB8', 1.45);
+        this.spawnShockwave(LAUNCHER_X, 180, 150, '#8AFFB8');
+        this.spawnParticles(LAUNCHER_X, 180, '#8AFFB8', 34, 320, 'star');
+        this.audio.playReward();
+      }
+    }
+
+    if (this.bossHealth <= 0) return;
+    this.bossShotsSinceAttack++;
+    if (!isBossAttackDue(this.bossShotsSinceAttack, boss.attackEveryShots)) return;
+    this.bossShotsSinceAttack = 0;
+    this.bossAttacks++;
+
+    const target = [...this.grid.values()]
+      .filter((cell) => !cell.frost)
+      .sort((a, b) => b.row - a.row || a.col - b.col)[0];
+    if (target) {
+      target.frost = true;
+      target.wobble = 1;
+      const point = gridToPixel(target.row, target.col);
+      this.spawnShockwave(point.x, point.y, 66, '#9CE8FF');
+      this.spawnParticles(point.x, point.y, '#B8F0FF', 12, 180, 'spark');
+    }
+    this.spawnPopup('WARNING! BOSS FROST CURSE', LAUNCHER_X, 108, '#A8EFFF', 1.2);
+    this.audio.playLightning();
   }
 
   private advanceTurnAfterResolution(_didClear: boolean): void {
     const remaining = getRemainingAnimals(this.grid);
     const outcome = evaluateBoardOutcome({
-      remainingRescueCount: remaining.length,
+      remainingRescueCount: Math.max(remaining.length, this.bossHealth),
       movesLeft: this.movesLeft,
       dangerLineCrossed: hasBubbleCrossedDangerLine(this.grid),
       totalRemainingBubbles: this.grid.size,
