@@ -11,7 +11,7 @@ import { RewardsScreen } from './components/RewardsScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { HomeScreen, SplashScreen } from './components/SplashAndHome';
 import { WorldMapScreen } from './components/WorldMapScreen';
-import { AudioManager } from './game/audio-manager';
+import { AudioManager, shouldPlayBackgroundMusic } from './game/audio-manager';
 import { ANIMALS, BUBBLE_SKINS, POWER_UPS } from './game/constants';
 import { GameController } from './game/game';
 import { monetizationService, RewardedPlacement } from './game/monetization';
@@ -124,31 +124,31 @@ export default function App() {
     }
   }, [save.settings.soundEnabled, save.settings.musicEnabled]);
 
-  // Stop background music when the app is backgrounded and resume it only
-  // when gameplay is still mounted and the player's music preference allows it.
+  // Keep background music aligned with both app visibility and game phase.
+  // In particular, returning from the background must not restart music over
+  // the pause, victory, or game-over dialog.
   useEffect(() => {
-    const resumeMusicIfAllowed = () => {
-      if (
-        document.visibilityState === 'visible' &&
-        screen === 'playing' &&
-        save.settings.musicEnabled
-      ) {
+    const syncBackgroundMusic = () => {
+      const shouldPlay = shouldPlayBackgroundMusic({
+        screen,
+        phase: hud.phase,
+        musicEnabled: save.settings.musicEnabled,
+        visibilityState: document.visibilityState,
+      });
+
+      if (shouldPlay) {
         audioRef.current?.unlock();
         audioRef.current?.startMusic();
-      }
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        audioRef.current?.stopMusic();
       } else {
-        resumeMusicIfAllowed();
+        audioRef.current?.stopMusic();
       }
     };
 
+    const handleVisibilityChange = () => syncBackgroundMusic();
     const handlePageHide = () => audioRef.current?.stopMusic();
-    const handlePageShow = () => resumeMusicIfAllowed();
+    const handlePageShow = () => syncBackgroundMusic();
 
+    syncBackgroundMusic();
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('pageshow', handlePageShow);
@@ -158,7 +158,7 @@ export default function App() {
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [screen, save.settings.musicEnabled]);
+  }, [screen, hud.phase, save.settings.musicEnabled]);
 
   // Splash loading bar -> Home screen transition
   useEffect(() => {

@@ -1,3 +1,15 @@
+import type { ActiveGamePhase, ScreenName } from './types';
+
+export function shouldPlayBackgroundMusic(state: {
+  screen: ScreenName;
+  phase: ActiveGamePhase;
+  musicEnabled: boolean;
+  visibilityState: DocumentVisibility;
+}): boolean {
+  return state.screen === 'playing' && state.phase === 'playing' &&
+    state.musicEnabled && state.visibilityState === 'visible';
+}
+
 /**
  * Procedural Web Audio API sound effects and gentle background music loop.
  * Routes music through a dedicated GainNode and tracks active oscillators so

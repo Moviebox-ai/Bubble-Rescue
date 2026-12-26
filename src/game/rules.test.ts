@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AudioManager } from './audio-manager';
+import { AudioManager, shouldPlayBackgroundMusic } from './audio-manager';
 import {
   applyClearToCells,
   calculateShotScore,
@@ -39,6 +39,24 @@ function makeCell(
     ...extra,
   };
 }
+
+
+test('background music follows visibility, screen, preference, and active game phase', () => {
+  const base = {
+    screen: 'playing' as const,
+    phase: 'playing' as const,
+    musicEnabled: true,
+    visibilityState: 'visible' as DocumentVisibility,
+  };
+
+  assert.equal(shouldPlayBackgroundMusic(base), true);
+  assert.equal(shouldPlayBackgroundMusic({ ...base, phase: 'paused' }), false);
+  assert.equal(shouldPlayBackgroundMusic({ ...base, phase: 'victory' }), false);
+  assert.equal(shouldPlayBackgroundMusic({ ...base, phase: 'gameover' }), false);
+  assert.equal(shouldPlayBackgroundMusic({ ...base, visibilityState: 'hidden' }), false);
+  assert.equal(shouldPlayBackgroundMusic({ ...base, musicEnabled: false }), false);
+  assert.equal(shouldPlayBackgroundMusic({ ...base, screen: 'home' }), false);
+});
 
 test('hex neighbor symmetry holds across even and odd rows', () => {
   const nEven = getNeighbors(2, 4);
