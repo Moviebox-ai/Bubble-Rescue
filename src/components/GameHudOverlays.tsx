@@ -129,9 +129,7 @@ export function GameplayHud({
         <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
-            tabIndex={-1}
             onClick={(e) => {
-              e.currentTarget.blur();
               onToggleSound();
             }}
             aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
@@ -145,9 +143,7 @@ export function GameplayHud({
           </button>
           <button
             type="button"
-            tabIndex={-1}
             onClick={(e) => {
-              e.currentTarget.blur();
               onRestart();
             }}
             aria-label="Restart level"
@@ -157,9 +153,7 @@ export function GameplayHud({
           </button>
           <button
             type="button"
-            tabIndex={-1}
             onClick={(e) => {
-              e.currentTarget.blur();
               onPause();
             }}
             aria-label="Pause game"
@@ -176,9 +170,7 @@ export function GameplayHud({
           <div role="group" aria-label="Bubble swap and power-ups" className="game-hud-plate rounded-2xl px-1.5 sm:px-2 py-1.5 flex items-center gap-1 sm:gap-2 w-max min-w-max">
           <button
             type="button"
-            tabIndex={-1}
             onClick={(e) => {
-              e.currentTarget.blur();
               onSwap();
             }}
             aria-label="Swap bubble"
@@ -208,9 +200,7 @@ export function GameplayHud({
               <button
                 key={pu.id}
                 type="button"
-                tabIndex={-1}
                 onClick={(e) => {
-                  e.currentTarget.blur();
                   onUsePowerUp(pu.id);
                 }}
                 title={
@@ -219,6 +209,11 @@ export function GameplayHud({
                     : stock > 0
                     ? `${pu.name}: ${pu.shortDesc} [${pu.keyHint}]`
                     : `${pu.name}: Watch a rewarded ad for +1 free${canBuy ? ` (or ${pu.coinCost} coins)` : ''}`
+                }
+                aria-pressed={
+                  pu.id === 'rainbow' || pu.id === 'bomb' || pu.id === 'lightning' || pu.id === 'fire'
+                    ? isSelected
+                    : undefined
                 }
                 aria-label={
                   !isUnlocked
