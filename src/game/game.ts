@@ -510,6 +510,12 @@ export class GameController {
     }
   };
 
+  private handlePointerCancel = (): void => {
+    // A browser may cancel a touch gesture (for example, when the OS takes over).
+    // Always release the aiming state so the next gesture starts cleanly.
+    this.isPointerAiming = false;
+  };
+
   private handlePointerUp = (e: PointerEvent): void => {
     if (!this.isPointerAiming) return;
     this.isPointerAiming = false;
@@ -558,6 +564,7 @@ export class GameController {
   private attachEvents(): void {
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.addEventListener('pointercancel', this.handlePointerCancel);
     window.addEventListener('pointerup', this.handlePointerUp);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
@@ -1123,6 +1130,7 @@ export class GameController {
     this.canvas.style.touchAction = this.previousTouchAction;
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.removeEventListener('pointercancel', this.handlePointerCancel);
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
