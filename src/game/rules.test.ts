@@ -11,7 +11,7 @@ import {
   findRainbowMatches,
 } from './bubble-engine';
 import { BUBBLE_COLLISION_FACTOR, cellKey, clampAimAngle, computeAimTrajectory, findBubbleCollision, getNeighbors, gridToPixel } from './collision';
-import { ANIMALS, BUBBLE_DIAMETER } from './constants';
+import { ANIMALS, BUBBLE_DIAMETER, resolveAssetUrl } from './constants';
 import { createLevelAttempt, getAllLevels, getBossConfig } from './level-manager';
 import { calculateBossDamage, getBossAttackProfile, getBossPhase, isBossAttackDue } from './boss-system';
 import {
@@ -641,5 +641,20 @@ test('Bubble King animation stepper wraps looping sheets and stops on death fina
   const deathEnd = advanceAnimationTime('death', 0.85, 0.5, 6);
   assert.equal(deathEnd.finished, true);
   assert.equal(deathEnd.frameIndex, 5);
+});
+
+test('resolveAssetUrl builds valid root and GitHub Pages subpath URLs', () => {
+  assert.equal(resolveAssetUrl('src/assets/sprites/bubble-king-idle.png', '/'), '/src/assets/sprites/bubble-king-idle.png');
+  assert.equal(
+    resolveAssetUrl('src/assets/sprites/bubble-king-idle.png', '/Bubble-Rescue/'),
+    '/Bubble-Rescue/src/assets/sprites/bubble-king-idle.png'
+  );
+  assert.equal(
+    resolveAssetUrl('/src/assets/sprites/boss-ocean-kraken.png', '/Bubble-Rescue'),
+    '/Bubble-Rescue/src/assets/sprites/boss-ocean-kraken.png'
+  );
+  for (const sheet of BUBBLE_KING_SHEETS) {
+    assert.ok(sheet.fileUrl.endsWith(`src/assets/sprites/${sheet.fileName}`));
+  }
 });
 

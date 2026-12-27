@@ -100,8 +100,18 @@ export const BUBBLE_PALETTE: Record<BubbleColor, BubblePaletteEntry> = {
 
 const ASSET_BASE =
   (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+
+export function resolveAssetUrl(relativePath: string, base: string = ASSET_BASE): string {
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  const normalizedPath = relativePath.replace(/^\/+/, '');
+  return `${normalizedBase}${normalizedPath}`;
+}
+
+export const spriteAssetUrl = (file: string): string =>
+  resolveAssetUrl(`src/assets/sprites/${file}`);
+
 const worldBg = (file: string): string =>
-  `${ASSET_BASE.endsWith('/') ? ASSET_BASE : `${ASSET_BASE}/`}src/assets/images/${file}`;
+  resolveAssetUrl(`src/assets/images/${file}`);
 
 export const WORLDS: WorldDef[] = [
   {

@@ -13,7 +13,7 @@ import {
   ArrowRight,
   Video,
 } from 'lucide-react';
-import { ANIMALS, POWER_UPS } from '../game/constants';
+import { ANIMALS, POWER_UPS, spriteAssetUrl } from '../game/constants';
 import { AnimalId, HudSnapshot, PowerUpType } from '../game/types';
 import { AnimalSvg } from './AnimalSvg';
 import { PowerUpIcon } from './PowerUpIcons';
@@ -228,7 +228,7 @@ export function GameplayHud({
           aria-label={`${hud.bossName}: ${hud.bossHealth} of ${hud.bossMaxHealth} health remaining`}
         >
           <img
-            src={hud.bossPortraitUrl ?? '/src/assets/sprites/bubble-king-hero.png'}
+            src={hud.bossPortraitUrl ?? spriteAssetUrl('bubble-king-hero.png')}
             alt={hud.bossName}
             referrerPolicy="no-referrer"
             className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain bg-black/30 border border-amber-300/70 shrink-0"

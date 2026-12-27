@@ -1,3 +1,5 @@
+import { spriteAssetUrl } from './constants';
+
 export type BubbleKingAnimationId = 'idle' | 'attack' | 'damage' | 'special' | 'death';
 
 export interface BubbleKingFrameRect {
@@ -33,15 +35,15 @@ export interface BubbleKingSheetSpec {
   frameNotes: string[];
 }
 
-export const BUBBLE_KING_HERO_URL = '/src/assets/sprites/bubble-king-hero.png';
-export const BUBBLE_KING_ATLAS_JSON_URL = '/src/assets/sprites/bubble-king-atlas.json';
+export const BUBBLE_KING_HERO_URL = spriteAssetUrl('bubble-king-hero.png');
+export const BUBBLE_KING_ATLAS_JSON_URL = spriteAssetUrl('bubble-king-atlas.json');
 
 export const BUBBLE_KING_SHEETS: BubbleKingSheetSpec[] = [
   {
     id: 'idle',
     label: 'Sprite Sheet 1 – Idle',
     shortLabel: 'Idle',
-    fileUrl: '/src/assets/sprites/bubble-king-idle.png',
+    fileUrl: spriteAssetUrl('bubble-king-idle.png'),
     fileName: 'bubble-king-idle.png',
     sheetWidth: 1536,
     sheetHeight: 1024,
@@ -68,7 +70,7 @@ export const BUBBLE_KING_SHEETS: BubbleKingSheetSpec[] = [
     id: 'attack',
     label: 'Sprite Sheet 2 – Attack',
     shortLabel: 'Attack',
-    fileUrl: '/src/assets/sprites/bubble-king-attack.png',
+    fileUrl: spriteAssetUrl('bubble-king-attack.png'),
     fileName: 'bubble-king-attack.png',
     sheetWidth: 1536,
     sheetHeight: 1024,
@@ -95,7 +97,7 @@ export const BUBBLE_KING_SHEETS: BubbleKingSheetSpec[] = [
     id: 'damage',
     label: 'Sprite Sheet 3 – Damage',
     shortLabel: 'Damage',
-    fileUrl: '/src/assets/sprites/bubble-king-damage.png',
+    fileUrl: spriteAssetUrl('bubble-king-damage.png'),
     fileName: 'bubble-king-damage.png',
     sheetWidth: 1536,
     sheetHeight: 1024,
@@ -122,7 +124,7 @@ export const BUBBLE_KING_SHEETS: BubbleKingSheetSpec[] = [
     id: 'special',
     label: 'Sprite Sheet 4 – Special Attack',
     shortLabel: 'Special',
-    fileUrl: '/src/assets/sprites/bubble-king-special.png',
+    fileUrl: spriteAssetUrl('bubble-king-special.png'),
     fileName: 'bubble-king-special.png',
     sheetWidth: 1536,
     sheetHeight: 1024,
@@ -149,7 +151,7 @@ export const BUBBLE_KING_SHEETS: BubbleKingSheetSpec[] = [
     id: 'death',
     label: 'Sprite Sheet 5 – Death',
     shortLabel: 'Death',
-    fileUrl: '/src/assets/sprites/bubble-king-death.png',
+    fileUrl: spriteAssetUrl('bubble-king-death.png'),
     fileName: 'bubble-king-death.png',
     sheetWidth: 1536,
     sheetHeight: 1024,

@@ -12,6 +12,7 @@ import {
   DANGER_LINE_Y,
   LAUNCHER_X,
   LAUNCHER_Y,
+  spriteAssetUrl,
 } from './constants';
 import {
   BubbleCell,
@@ -163,10 +164,10 @@ export class CanvasRenderer {
       this.bossSheets.set(sheet.id, img);
     }
     const worldBossUrls = [
-      '/src/assets/sprites/boss-ocean-kraken.png',
-      '/src/assets/sprites/boss-snow-colossus.png',
-      '/src/assets/sprites/boss-candy-monarch.png',
-      '/src/assets/sprites/boss-galaxy-sentinel.png',
+      spriteAssetUrl('boss-ocean-kraken.png'),
+      spriteAssetUrl('boss-snow-colossus.png'),
+      spriteAssetUrl('boss-candy-monarch.png'),
+      spriteAssetUrl('boss-galaxy-sentinel.png'),
     ];
     for (const url of worldBossUrls) {
       if (this.bossPortraits.has(url)) continue;
