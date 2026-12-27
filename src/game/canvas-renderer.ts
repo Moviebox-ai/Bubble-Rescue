@@ -27,7 +27,12 @@ import {
   WorldDef,
   WorldId,
 } from './types';
-import type { BossPhase } from './boss-system';
+import {
+  BOSS_SHIELD_RING_RADIUS,
+  BossPhase,
+  BossShieldBubble,
+  getBossShieldBubblePos,
+} from './boss-system';
 import {
   BOSS_PERSONALITIES,
   BossAnimationSnapshot,
@@ -124,6 +129,8 @@ export interface RenderSceneState {
     animTime: number;
     animSnapshot?: BossAnimationSnapshot;
     gaze?: { x: number; y: number };
+    shieldBubbles?: BossShieldBubble[];
+    shieldRotation?: number;
   } | null;
   ambientOnly?: boolean; // For decorative floating title background if needed
 }
@@ -270,7 +277,20 @@ export class CanvasRenderer {
     this.drawBoardFrame(ctx, state.world, state.dangerActive, state.time, !state.boss);
 
     // 3b. A visible, animated boss anchors every finale encounter.
-    if (state.boss) this.drawBoss(ctx, state.boss, state.time);
+    if (state.boss) {
+      this.drawBoss(ctx, state.boss, state.time);
+      if (!state.boss.defeated && state.boss.shieldBubbles && state.boss.shieldBubbles.length > 0) {
+        this.drawBossShieldRing(
+          ctx,
+          state.boss,
+          state.boss.shieldBubbles,
+          state.boss.shieldRotation ?? 0,
+          state.skin,
+          state.showSymbols,
+          state.time
+        );
+      }
+    }
 
     // 4. Aiming trajectory preview & ghost snap circle
     if (state.canShoot && !state.projectile && state.trajectory.length > 1) {
@@ -1176,6 +1196,114 @@ export class CanvasRenderer {
     drawWeakOrbitOrbs(true);
 
     ctx.restore();
+  }
+
+  private drawBossShieldRing(
+    ctx: CanvasRenderingContext2D,
+    boss: NonNullable<RenderSceneState['boss']>,
+    shieldBubbles: BossShieldBubble[],
+    ringRotation: number,
+    skin: BubbleSkinId,
+    showSymbols: boolean,
+    time: number
+  ): void {
+    // 1. Subtle shimmering energy track showing the protective bubble shield orbit
+    ctx.save();
+    ctx.strokeStyle = `${boss.accentHex}66`;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 10]);
+    ctx.lineDashOffset = -time * 18;
+    ctx.beginPath();
+    ctx.ellipse(
+      boss.x,
+      boss.y,
+      BOSS_SHIELD_RING_RADIUS,
+      BOSS_SHIELD_RING_RADIUS * 0.9,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Soft glowing outer barrier arcs connecting the protective shield bubbles
+    const sorted = [...shieldBubbles].sort((a, b) => a.angle - b.angle);
+    ctx.strokeStyle = 'rgba(220, 245, 255, 0.36)';
+    ctx.lineWidth = 2.4;
+    for (let i = 0; i < sorted.length; i++) {
+      const a = sorted[i];
+      const b = sorted[(i + 1) % sorted.length];
+      const pa = getBossShieldBubblePos(boss.x, boss.y, a, ringRotation);
+      const pb = getBossShieldBubblePos(boss.x, boss.y, b, ringRotation);
+      if (Math.hypot(pb.x - pa.x, pb.y - pa.y) <= BOSS_SHIELD_RING_RADIUS * 1.2) {
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // 2. Render each protective bubble with glossy 3D shading, shield halo, wobble, & cracks
+    for (const bubble of shieldBubbles) {
+      const pos = getBossShieldBubblePos(boss.x, boss.y, bubble, ringRotation);
+      const wobblePhase = bubble.wobble > 0 ? Math.sin(time * 38 + bubble.id) * bubble.wobble : 0;
+      const sx = 1 + wobblePhase * 0.16;
+      const sy = 1 - wobblePhase * 0.14;
+      const r = bubble.radius;
+
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.scale(sx, sy);
+
+      // Soft drop shadow so each shield bubble floats clearly in front of the boss
+      ctx.fillStyle = 'rgba(12, 10, 28, 0.34)';
+      ctx.beginPath();
+      ctx.arc(2, 5, r + 1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Protective cyan-gold shield aura rim
+      const shieldRim = ctx.createRadialGradient(0, 0, r * 0.72, 0, 0, r + 5);
+      shieldRim.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      shieldRim.addColorStop(0.75, bubble.cracked ? 'rgba(255, 190, 120, 0.55)' : 'rgba(180, 240, 255, 0.58)');
+      shieldRim.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = shieldRim;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Reuse the game's high-gloss 3D bubble renderer at exact shield radius
+      this.drawGlossyBubble(ctx, 0, 0, r, bubble.color, skin, showSymbols, time, undefined, bubble.cracked);
+
+      // Clear fracture lines when cracked so players see it breaks on the next hit
+      if (bubble.cracked) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 252, 235, 0.95)';
+        ctx.lineWidth = 1.9;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.55, -r * 0.25);
+        ctx.lineTo(-r * 0.12, r * 0.05);
+        ctx.lineTo(r * 0.18, -r * 0.18);
+        ctx.lineTo(r * 0.52, r * 0.22);
+        ctx.moveTo(-r * 0.12, r * 0.05);
+        ctx.lineTo(-r * 0.28, r * 0.52);
+        ctx.moveTo(r * 0.18, -r * 0.18);
+        ctx.lineTo(r * 0.05, -r * 0.58);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Extra crisp glassy protective outer ring
+      ctx.strokeStyle = bubble.cracked ? 'rgba(255, 240, 180, 0.92)' : 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = bubble.cracked ? 2.1 : 1.7;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 1.4, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
   }
 
   private drawBossPlaceholder(ctx: CanvasRenderingContext2D, accentHex: string): void {

@@ -17,12 +17,16 @@ import {
   BOSS_ARENA_X,
   BOSS_ARENA_Y,
   BOSS_HIT_RADIUS,
+  buildBossShieldBubbles,
   calculateBossDamage,
   computeBossArenaDamage,
   computeBossArenaTrajectory,
   computeExpectedRescuedFromBoss,
+  findBossShieldHit,
   getBossAttackProfile,
   getBossPhase,
+  getBossShieldBubblePos,
+  getBossShieldCount,
   isBossAttackDue,
 } from './boss-system';
 import {
@@ -836,4 +840,39 @@ test('BossAnimationController tracks health stage transitions, attacks, and term
   assert.equal(ctrl.snapshot.alpha, 0);
 });
 
+test('every boss receives protective orbiting shield bubbles with accurate collision and aim locking', () => {
+  for (const level of [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]) {
+    const shield = buildBossShieldBubbles(level, ['red', 'blue', 'yellow', 'green']);
+    assert.equal(shield.length, getBossShieldCount(level));
+    assert.ok(shield.length >= 6 && shield.length <= 8);
+    assert.ok(shield.every((b) => !b.cracked && b.radius > 0));
+  }
 
+  const shield = buildBossShieldBubbles(100, ['red', 'blue', 'yellow', 'green']);
+  const firstPos = getBossShieldBubblePos(BOSS_ARENA_X, BOSS_ARENA_Y, shield[0], Math.PI / 2);
+  const directHit = findBossShieldHit(
+    firstPos.x,
+    firstPos.y,
+    18,
+    BOSS_ARENA_X,
+    BOSS_ARENA_Y,
+    Math.PI / 2,
+    shield
+  );
+  assert.ok(directHit);
+  assert.equal(directHit.bubble.id, shield[0].id);
+
+  // Aiming straight up into the bottom-facing shield bubble locks onto the shield bubble center
+  const traj = computeBossArenaTrajectory(
+    -Math.PI / 2,
+    BOSS_ARENA_X,
+    BOSS_ARENA_Y,
+    BOSS_HIT_RADIUS,
+    2,
+    180,
+    [{ x: firstPos.x, y: firstPos.y, radius: shield[0].radius }]
+  );
+  assert.ok(traj.hitPoint);
+  assert.equal(Math.round(traj.hitPoint.x), Math.round(firstPos.x));
+  assert.equal(Math.round(traj.hitPoint.y), Math.round(firstPos.y));
+});

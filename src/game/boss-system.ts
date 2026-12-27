@@ -5,6 +5,88 @@ export const BOSS_ARENA_X = LAUNCHER_X;
 export const BOSS_ARENA_Y = 236;
 export const BOSS_HIT_RADIUS = 94;
 export const BOSS_DRAW_SIZE = 286;
+export const BOSS_SHIELD_RING_RADIUS = BOSS_HIT_RADIUS + 34;
+export const BOSS_SHIELD_BUBBLE_RADIUS = 19;
+
+export interface BossShieldBubble {
+  id: number;
+  /** Slot angle around the boss center in radians (relative to ring rotation). */
+  angle: number;
+  color: BubbleColor;
+  /** 1..maxSlots slot index so popped bubbles regenerate into open gaps. */
+  slot: number;
+  radius: number;
+  /** 0..1 jiggle animation amplitude after hit or spawn. */
+  wobble: number;
+  /** True after absorbing a non-matching shot; next hit pops it cleanly. */
+  cracked: boolean;
+}
+
+/** Number of protective shield bubbles orbiting each boss across levels 10..100. */
+export function getBossShieldCount(levelNumber: number): number {
+  if (!Number.isFinite(levelNumber) || levelNumber <= 30) return 6;
+  if (levelNumber <= 70) return 7;
+  return 8;
+}
+
+/** Create evenly spaced protective colored bubbles orbiting a boss. */
+export function buildBossShieldBubbles(
+  levelNumber: number,
+  colors: BubbleColor[],
+  startId = 1
+): BossShieldBubble[] {
+  const count = getBossShieldCount(levelNumber);
+  const safeColors: BubbleColor[] = colors.length > 0 ? colors : ['red', 'blue', 'yellow', 'green'];
+  const bubbles: BossShieldBubble[] = [];
+  for (let i = 0; i < count; i++) {
+    bubbles.push({
+      id: startId + i,
+      slot: i,
+      angle: (i * Math.PI * 2) / count,
+      color: safeColors[i % safeColors.length],
+      radius: BOSS_SHIELD_BUBBLE_RADIUS,
+      wobble: 0.35,
+      cracked: false,
+    });
+  }
+  return bubbles;
+}
+
+/** World position of a protective shield bubble orbiting around (bossX, bossY). */
+export function getBossShieldBubblePos(
+  bossX: number,
+  bossY: number,
+  bubble: Pick<BossShieldBubble, 'angle'>,
+  ringRotation: number
+): { x: number; y: number } {
+  const a = bubble.angle + ringRotation;
+  return {
+    x: bossX + Math.cos(a) * BOSS_SHIELD_RING_RADIUS,
+    y: bossY + Math.sin(a) * (BOSS_SHIELD_RING_RADIUS * 0.9),
+  };
+}
+
+/** Find the closest protective shield bubble colliding with a point/projectile. */
+export function findBossShieldHit(
+  px: number,
+  py: number,
+  projRadius: number,
+  bossX: number,
+  bossY: number,
+  ringRotation: number,
+  bubbles: BossShieldBubble[]
+): { bubble: BossShieldBubble; x: number; y: number } | null {
+  let best: { bubble: BossShieldBubble; x: number; y: number; dist: number } | null = null;
+  for (const bubble of bubbles) {
+    const pos = getBossShieldBubblePos(bossX, bossY, bubble, ringRotation);
+    const dist = Math.hypot(px - pos.x, py - pos.y);
+    const hitDist = bubble.radius + projRadius * 0.85;
+    if (dist <= hitDist && (!best || dist < best.dist)) {
+      best = { bubble, x: pos.x, y: pos.y, dist };
+    }
+  }
+  return best ? { bubble: best.bubble, x: best.x, y: best.y } : null;
+}
 
 /** Calculate boss damage from a successful bubble clear. */
 export function calculateBossDamage(clearedBubbleCount: number, isSpecialShot: boolean): number {
@@ -42,14 +124,15 @@ export function computeExpectedRescuedFromBoss(
   return Math.min(rescueTarget, Math.floor(progress * rescueTarget));
 }
 
-/** Compute a wall-bouncing aim trajectory that locks onto the giant boss inside the arena. */
+/** Compute a wall-bouncing aim trajectory that locks onto protective shield bubbles or the giant boss. */
 export function computeBossArenaTrajectory(
   aimAngle: number,
   bossX: number = BOSS_ARENA_X,
   bossY: number = BOSS_ARENA_Y,
   bossRadius: number = BOSS_HIT_RADIUS,
   maxBounces = 2,
-  maxSteps = 180
+  maxSteps = 180,
+  shieldCircles?: Array<{ x: number; y: number; radius: number }>
 ): { points: Array<{ x: number; y: number; bounceIndex: number }>; hitPoint: { x: number; y: number } | null } {
   const stepSize = 8;
   const minX = BOARD_LEFT + BUBBLE_RADIUS;
@@ -76,6 +159,14 @@ export function computeBossArenaTrajectory(
       vx = -vx;
       bounceIndex++;
       if (bounceIndex > maxBounces) break;
+    }
+    if (shieldCircles && shieldCircles.length > 0) {
+      for (const sc of shieldCircles) {
+        if (Math.hypot(x - sc.x, y - sc.y) <= sc.radius + BUBBLE_RADIUS * 0.85) {
+          points.push({ x, y, bounceIndex });
+          return { points, hitPoint: { x: sc.x, y: sc.y } };
+        }
+      }
     }
     if (Math.hypot(x - bossX, y - bossY) <= bossRadius + BUBBLE_RADIUS * 0.65) {
       points.push({ x, y, bounceIndex });

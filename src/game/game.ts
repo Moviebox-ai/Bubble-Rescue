@@ -43,13 +43,18 @@ import {
   BOSS_ARENA_Y,
   BOSS_DRAW_SIZE,
   BOSS_HIT_RADIUS,
+  BossShieldBubble,
+  buildBossShieldBubbles,
   calculateBossDamage,
   computeBossArenaDamage,
   computeBossArenaTrajectory,
   computeExpectedRescuedFromBoss,
+  findBossShieldHit,
   getBossAttackProfile,
   getBossAbilityProfile,
   getBossPhase,
+  getBossShieldBubblePos,
+  getBossShieldCount,
   isBossAttackDue,
 } from './boss-system';
 import { BossAnimationController, BossHealthStage } from './boss-animation';
@@ -163,6 +168,9 @@ export class GameController {
   private bossDodgeHold = 0;
   private bossWeakColor: BubbleColor = 'red';
   private bossArenaAnimals: AnimalId[] = [];
+  private bossShield: BossShieldBubble[] = [];
+  private bossShieldAngle = 0;
+  private bossShieldNextId = 1;
 
   private currentColor: BubbleColor = 'red';
   private nextColor: BubbleColor = 'blue';
@@ -323,6 +331,18 @@ export class GameController {
     this.bossDodgeCooldown = 0;
     this.bossDodgeHold = 0;
     this.bossWeakColor = pickRandomColor(this.level.colors);
+    this.bossShieldAngle = 0;
+    this.bossShieldNextId = 1;
+    if (this.level.boss) {
+      this.bossShield = buildBossShieldBubbles(
+        this.level.levelNumber,
+        this.level.colors,
+        this.bossShieldNextId
+      );
+      this.bossShieldNextId += this.bossShield.length + 1;
+    } else {
+      this.bossShield = [];
+    }
     this.activeSpecial = null;
     this.aimBoosterShots = 0;
     this.aimAngle = -Math.PI / 2;
@@ -829,6 +849,12 @@ export class GameController {
         }
         this.bossDodgeOffset += (this.bossDodgeTarget - this.bossDodgeOffset) * Math.min(1, dt * 11);
         this.bossX = Math.max(BOARD_LEFT + BOSS_HIT_RADIUS, Math.min(BOARD_RIGHT - BOSS_HIT_RADIUS, patrolX + this.bossDodgeOffset));
+        // Smoothly orbit the boss's protective bubble shield ring (faster in later phases)
+        const shieldSpeed = (0.58 + phase * 0.18) * stageBoost;
+        this.bossShieldAngle += dt * shieldSpeed;
+        for (const sb of this.bossShield) {
+          if (sb.wobble > 0) sb.wobble = Math.max(0, sb.wobble - dt * 2.8);
+        }
       }
 
       // Fire any queued boss counterattack right AFTER the hit reaction visibly lands
@@ -905,8 +931,23 @@ export class GameController {
         this.spawnParticles(maxX, proj.y, '#FFFFFF', 4, 90, 'circle');
       }
 
-      // In pure Boss Arena mode, detect direct projectile impacts against the giant boss hitbox
+      // In Boss Arena mode, check protective shield bubbles first, then the boss hitbox
       if (this.level.boss && this.bossHealth > 0) {
+        if (this.bossShield.length > 0) {
+          const shieldHit = findBossShieldHit(
+            proj.x,
+            proj.y,
+            proj.radius,
+            this.bossX,
+            this.bossY,
+            this.bossShieldAngle,
+            this.bossShield
+          );
+          if (shieldHit) {
+            this.resolveBossShieldHit(shieldHit.bubble, shieldHit.x, shieldHit.y, proj.color, proj.special);
+            return;
+          }
+        }
         const distToBoss = Math.hypot(proj.x - this.bossX, proj.y - this.bossY);
         if (distToBoss <= BOSS_HIT_RADIUS + proj.radius * 0.65) {
           this.resolveBossArenaHit(proj.x, proj.y, proj.color, proj.special);
@@ -1249,7 +1290,196 @@ export class GameController {
       phase === 3 ? '#FF9BAE' : '#A8EFFF',
       1.18
     );
+    this.regenerateBossShieldBubbles(phase === 3 ? 2 : 1);
     this.audio.playLightning();
+  }
+
+  private regenerateBossShieldBubbles(amount: number): void {
+    const maxCount = getBossShieldCount(this.level.levelNumber);
+    const usedSlots = new Set(this.bossShield.map((b) => b.slot));
+    const openSlots: number[] = [];
+    for (let s = 0; s < maxCount; s++) {
+      if (!usedSlots.has(s)) openSlots.push(s);
+    }
+    if (openSlots.length === 0) return;
+
+    const toAdd = Math.min(amount, openSlots.length);
+    for (let i = 0; i < toAdd; i++) {
+      const slot = openSlots[i];
+      const angle = (slot * Math.PI * 2) / maxCount;
+      const newBubble: BossShieldBubble = {
+        id: this.bossShieldNextId++,
+        slot,
+        angle,
+        color: pickRandomColor(this.level.colors),
+        radius: 19,
+        wobble: 1,
+        cracked: false,
+      };
+      this.bossShield.push(newBubble);
+      const pos = getBossShieldBubblePos(this.bossX, this.bossY, newBubble, this.bossShieldAngle);
+      this.spawnShockwave(pos.x, pos.y, 44, BUBBLE_PALETTE[newBubble.color].light);
+      this.spawnParticles(pos.x, pos.y, BUBBLE_PALETTE[newBubble.color].light, 7, 130, 'spark');
+    }
+    this.spawnPopup('SHIELD UP!', this.bossX, Math.max(88, this.bossY - 102), '#9CE8FF', 1.02);
+  }
+
+  private resolveBossShieldHit(
+    target: BossShieldBubble,
+    hitX: number,
+    hitY: number,
+    color: BubbleColor,
+    special?: SpecialBubbleType
+  ): void {
+    const boss = this.level.boss;
+    if (!boss) return;
+    this.projectile = null;
+
+    const isMatch = color === target.color;
+    const isSpecial = Boolean(special);
+    const shouldPop = isSpecial || isMatch || target.cracked;
+
+    if (!shouldPop) {
+      // First wrong-color hit cracks & wobbles the shield bubble (next hit shatters it cleanly!)
+      target.cracked = true;
+      target.wobble = 1;
+      this.combo = 0;
+      this.audio.playBounce();
+      this.trauma = Math.min(1, this.trauma + 0.12);
+      this.spawnShockwave(hitX, hitY, 52, '#FFE0B2');
+      this.spawnParticles(hitX, hitY, '#E0F7FF', 10, 165, 'spark');
+      this.spawnPopup('SHIELD!', hitX, Math.max(82, hitY - 24), '#FFE0B2', 1.02);
+      this.bossShotsSinceAttack++;
+      const phase = getBossPhase(this.bossHealth, boss.health);
+      const attack = getBossAttackProfile(phase, boss.attackEveryShots);
+      if (isBossAttackDue(this.bossShotsSinceAttack, attack.shotsRequired)) {
+        this.bossShotsSinceAttack = 0;
+        this.bossAttacks++;
+        this.pendingBossAttackSpecial = phase >= 2;
+        this.pendingBossAttackTimer = 0.36;
+      }
+      this.advanceTurnAfterResolution(false);
+      return;
+    }
+
+    // Determine which protective bubbles shatter on this hit
+    const toPopIds = new Set<number>([target.id]);
+    if (special === 'rainbow') {
+      for (const b of this.bossShield) {
+        if (b.color === target.color) toPopIds.add(b.id);
+      }
+    } else if (special === 'bomb' || special === 'fire') {
+      const sorted = [...this.bossShield]
+        .filter((b) => b.id !== target.id)
+        .map((b) => {
+          const p = getBossShieldBubblePos(this.bossX, this.bossY, b, this.bossShieldAngle);
+          return { b, d: Math.hypot(p.x - hitX, p.y - hitY) };
+        })
+        .sort((a, b) => a.d - b.d)
+        .slice(0, special === 'fire' ? 3 : 2);
+      for (const item of sorted) toPopIds.add(item.b.id);
+    } else if (special === 'lightning') {
+      const sorted = [...this.bossShield]
+        .filter((b) => b.id !== target.id)
+        .slice(0, 3);
+      for (const b of sorted) toPopIds.add(b.id);
+    } else if (isMatch) {
+      // Bonus pop any immediately neighboring shield bubble of the same color
+      for (const b of this.bossShield) {
+        if (b.id === target.id || b.color !== target.color) continue;
+        const p = getBossShieldBubblePos(this.bossX, this.bossY, b, this.bossShieldAngle);
+        if (Math.hypot(p.x - hitX, p.y - hitY) <= 135) {
+          toPopIds.add(b.id);
+        }
+      }
+    }
+
+    const popped: BossShieldBubble[] = [];
+    this.bossShield = this.bossShield.filter((b) => {
+      if (toPopIds.has(b.id)) {
+        popped.push(b);
+        return false;
+      }
+      return true;
+    });
+
+    for (const pb of popped) {
+      const p = getBossShieldBubblePos(this.bossX, this.bossY, pb, this.bossShieldAngle);
+      this.popAnimations.push({ x: p.x, y: p.y, color: pb.color, age: 0 });
+      this.spawnParticles(p.x, p.y, BUBBLE_PALETTE[pb.color].light, 10, 210, 'circle');
+      this.spawnParticles(p.x, p.y, '#FFFFFF', 4, 150, 'star');
+      this.spawnShockwave(p.x, p.y, 58, BUBBLE_PALETTE[pb.color].light);
+    }
+
+    // Wobble remaining protective bubbles for tactile feedback
+    for (const rem of this.bossShield) rem.wobble = Math.max(rem.wobble, 0.55);
+
+    // Reward shield break with score + shockwave chip damage to keep boss fights snappy & fair!
+    const prevStage = this.bossAnim.snapshot.healthStage;
+    const chipDamage = isSpecial ? 2 : 1;
+    this.bossHealth = Math.max(0, this.bossHealth - chipDamage);
+    this.combo++;
+    this.maxCombo = Math.max(this.maxCombo, this.combo);
+    this.score += popped.length * 140 + chipDamage * 180;
+
+    this.audio.playPop(Math.max(2, this.combo));
+    if (special === 'bomb' || special === 'fire') this.audio.playExplosion();
+    else if (special === 'lightning') {
+      this.audio.playLightning();
+      this.lightningBeam = { active: true, x: hitX, life: 0.34, maxLife: 0.34 };
+    }
+
+    this.hitstopTimer = isSpecial ? 0.055 : 0.032;
+    this.trauma = Math.min(1, this.trauma + (isSpecial ? 0.45 : 0.24));
+    this.spawnPopup(
+      popped.length > 1 ? `SHIELD BREAK x${popped.length}!` : 'SHIELD BREAK!',
+      hitX,
+      Math.max(82, hitY - 24),
+      '#9CE8FF',
+      isSpecial ? 1.24 : 1.1
+    );
+    this.spawnPopup(`-${chipDamage} HP`, this.bossX, Math.max(114, this.bossY - 56), '#FFE66D', 1.1);
+
+    // Release trapped baby friends if HP threshold crossed
+    const expectedRescued = computeExpectedRescuedFromBoss(
+      this.bossHealth,
+      boss.health,
+      this.level.rescueTarget
+    );
+    const newlyFreedCount = Math.max(0, expectedRescued - this.rescuedCount);
+    if (newlyFreedCount > 0) {
+      this.audio.playRescue();
+      const events = [];
+      for (let i = 0; i < newlyFreedCount; i++) {
+        const animal = this.bossArenaAnimals[this.rescuedCount + i] ?? 'panda';
+        this.rescuedThisLevel.push(animal);
+        events.push({
+          animal,
+          x: this.bossX + (i - (newlyFreedCount - 1) / 2) * 28,
+          y: this.bossY + 18,
+          color: this.bossWeakColor,
+        });
+      }
+      this.rescuedCount += newlyFreedCount;
+      this.rescuedAnims.push(...createRescueAnimations(events, LAUNCHER_X, 24));
+    }
+
+    if (this.bossHealth === 0) {
+      this.pendingBossAttackTimer = 0;
+      this.bossShield = [];
+      this.bossAnim.onBossDefeated();
+      this.spawnPopup(`${boss.name.toUpperCase()} DEFEATED!`, this.bossX, Math.max(108, this.bossY - 40), '#8AFFB8', 1.48);
+      this.spawnShockwave(this.bossX, this.bossY, 190, '#FFE66D');
+      this.spawnParticles(this.bossX, this.bossY, '#8AFFB8', 28, 340, 'star');
+      this.audio.playReward();
+    } else {
+      this.bossAnim.onBubbleHit(this.bossX - hitX, this.bossY - hitY);
+      this.bossAnim.onBossHealthChanged(this.bossHealth, boss.health);
+      const nextStage = this.bossAnim.snapshot.healthStage;
+      if (nextStage !== prevStage) this.spawnHealthStagePopup(nextStage);
+    }
+
+    this.advanceTurnAfterResolution(true);
   }
 
   private spawnHealthStagePopup(stage: BossHealthStage): void {
@@ -1362,6 +1592,7 @@ export class GameController {
     // Event-driven Boss Animation reaction strictly tied to this actual collision!
     if (this.bossHealth === 0) {
       this.pendingBossAttackTimer = 0;
+      this.bossShield = [];
       this.bossAnim.onBossDefeated();
       this.spawnPopup(`${boss.name.toUpperCase()} DEFEATED!`, this.bossX, Math.max(108, this.bossY - 40), '#8AFFB8', 1.48);
       this.spawnShockwave(this.bossX, this.bossY, 190, '#FFE66D');
@@ -1623,13 +1854,18 @@ export class GameController {
     let trajectoryPoints: Array<{ x: number; y: number }>;
     let snapPreview: { x: number; y: number } | null;
     if (this.level.boss) {
+      const shieldCircles = this.bossShield.map((b) => {
+        const pos = getBossShieldBubblePos(this.bossX, this.bossY, b, this.bossShieldAngle);
+        return { x: pos.x, y: pos.y, radius: b.radius };
+      });
       const bossTraj = computeBossArenaTrajectory(
         this.aimAngle,
         this.bossX,
         this.bossY,
         BOSS_HIT_RADIUS,
         boosted ? AIM_BOOSTER_MAX_BOUNCES : DEFAULT_AIM_MAX_BOUNCES,
-        boosted ? AIM_BOOSTER_MAX_STEPS : DEFAULT_AIM_MAX_STEPS
+        boosted ? AIM_BOOSTER_MAX_STEPS : DEFAULT_AIM_MAX_STEPS,
+        shieldCircles
       );
       trajectoryPoints = bossTraj.points;
       snapPreview = bossTraj.hitPoint;
@@ -1702,6 +1938,8 @@ export class GameController {
             x: (this.projectile.x - this.bossX) / Math.max(1, Math.hypot(this.projectile.x - this.bossX, this.projectile.y - this.bossY)),
             y: (this.projectile.y - this.bossY) / Math.max(1, Math.hypot(this.projectile.x - this.bossX, this.projectile.y - this.bossY)),
           } : undefined,
+          shieldBubbles: this.bossShield,
+          shieldRotation: this.bossShieldAngle,
         } : null,
       },
       {
