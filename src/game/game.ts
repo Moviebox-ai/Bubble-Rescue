@@ -37,7 +37,7 @@ import {
   PROJECTILE_SPEED,
   WORLDS,
 } from './constants';
-import { createLevelAttempt } from './level-manager';
+import { createLevelAttempt, getLevelConfig } from './level-manager';
 import { calculateBossDamage, getBossAttackProfile, getBossPhase, isBossAttackDue } from './boss-system';
 import {
   AIM_BOOSTER_MAX_BOUNCES,
