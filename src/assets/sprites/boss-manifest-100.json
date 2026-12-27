@@ -23,212 +23,596 @@
       "id": "boss-01",
       "name": "BUBBLE KING",
       "level": 10,
-      "zone": "Levels 1–10",
+      "zone": "Levels 1\u201310",
       "theme": "Crystal Jelly Monarch",
       "colorPalette": "Royal Purple and Gold",
       "characterImage": "src/assets/sprites/bubble-king-hero.png",
-      "specialAttack": "Rainbow Bubble Explosion",
-      "hitReactionType": "Jelly Squash & Bubble Burst",
-      "healthConfiguration": { "baseHealth": 10, "attackEveryShots": 3, "phaseThresholds": [0.7, 0.4], "criticalThreshold": 0.2 },
+      "specialAttack": "Rainbow Bubble Burst",
+      "hitReactionType": "Jelly squash, rebound and rainbow droplets",
+      "healthConfiguration": {
+        "baseHealth": 10,
+        "attackEveryShots": 3,
+        "phaseThresholds": [
+          0.7,
+          0.4
+        ],
+        "criticalThreshold": 0.2
+      },
       "animationFiles": {
-        "IDLE": { "file": "src/assets/sprites/bubble-king-idle.png", "frames": 8, "mode": "sprite-sheet" },
-        "HIT": { "file": "src/assets/sprites/bubble-king-damage.png", "frames": 6, "mode": "sprite-sheet" },
-        "HEAVY_HIT": { "file": "src/assets/sprites/bubble-king-damage.png", "frames": 6, "mode": "sprite-sheet" },
-        "ATTACK": { "file": "src/assets/sprites/bubble-king-attack.png", "frames": 8, "mode": "sprite-sheet" },
-        "SPECIAL_ATTACK": { "file": "src/assets/sprites/bubble-king-special.png", "frames": 8, "mode": "sprite-sheet" },
-        "CRITICAL_DAMAGE": { "file": "src/assets/sprites/bubble-king-damage.png", "frames": 6, "mode": "sprite-sheet" },
-        "DEATH": { "file": "src/assets/sprites/bubble-king-death.png", "frames": 8, "mode": "sprite-sheet" }
-      }
+        "IDLE": {
+          "file": "src/assets/sprites/bubble-king-idle.png",
+          "frames": 8,
+          "mode": "sprite-sheet"
+        },
+        "HIT": {
+          "file": "src/assets/sprites/bubble-king-damage.png",
+          "frames": 6,
+          "mode": "sprite-sheet"
+        },
+        "HEAVY_HIT": {
+          "file": "src/assets/sprites/bubble-king-damage.png",
+          "frames": 6,
+          "mode": "sprite-sheet"
+        },
+        "ATTACK": {
+          "file": "src/assets/sprites/bubble-king-attack.png",
+          "frames": 8,
+          "mode": "sprite-sheet"
+        },
+        "SPECIAL_ATTACK": {
+          "file": "src/assets/sprites/bubble-king-special.png",
+          "frames": 8,
+          "mode": "sprite-sheet"
+        },
+        "CRITICAL_DAMAGE": {
+          "file": "src/assets/sprites/bubble-king-damage.png",
+          "frames": 6,
+          "mode": "sprite-sheet"
+        },
+        "DEATH": {
+          "file": "src/assets/sprites/bubble-king-death.png",
+          "frames": 8,
+          "mode": "sprite-sheet"
+        }
+      },
+      "uniqueVisualIdentity": "Royal purple translucent jelly body, floating faceted crown, bubble mantle",
+      "abilityProfileId": "bubble_king"
     },
     {
       "id": "boss-02",
       "name": "EMBERJAW",
       "level": 20,
-      "zone": "Levels 11–20",
+      "zone": "Levels 11\u201320",
       "theme": "Molten Lava Beast",
       "colorPalette": "Black, Orange and Red",
       "characterImage": "src/assets/sprites/boss-emberjaw.png",
-      "specialAttack": "Molten Bubble Cannon",
-      "hitReactionType": "Obsidian Recoil & Magma Ember Flare",
-      "healthConfiguration": { "baseHealth": 12, "attackEveryShots": 3, "phaseThresholds": [0.7, 0.4], "criticalThreshold": 0.2 },
+      "specialAttack": "Molten Fan",
+      "hitReactionType": "Rock recoil, glowing magma cracks and ember spray",
+      "healthConfiguration": {
+        "baseHealth": 12,
+        "attackEveryShots": 3,
+        "phaseThresholds": [
+          0.7,
+          0.4
+        ],
+        "criticalThreshold": 0.2
+      },
       "animationFiles": {
-        "IDLE": { "file": "src/assets/sprites/boss-emberjaw.png", "frames": 8, "mode": "procedural-rig" },
-        "HIT": { "file": "src/assets/sprites/boss-emberjaw.png", "frames": 6, "mode": "procedural-rig" },
-        "HEAVY_HIT": { "file": "src/assets/sprites/boss-emberjaw.png", "frames": 6, "mode": "procedural-rig" },
-        "ATTACK": { "file": "src/assets/sprites/boss-emberjaw.png", "frames": 8, "mode": "procedural-rig" },
-        "SPECIAL_ATTACK": { "file": "src/assets/sprites/boss-emberjaw.png", "frames": 8, "mode": "procedural-rig" },
-        "CRITICAL_DAMAGE": { "file": "src/assets/sprites/boss-emberjaw.png", "frames": 6, "mode": "procedural-rig" },
-        "DEATH": { "file": "src/assets/sprites/boss-emberjaw.png", "frames": 8, "mode": "procedural-rig" }
-      }
+        "IDLE": {
+          "file": "src/assets/sprites/boss-emberjaw.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "HIT": {
+          "file": "src/assets/sprites/boss-emberjaw.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "HEAVY_HIT": {
+          "file": "src/assets/sprites/boss-emberjaw.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "ATTACK": {
+          "file": "src/assets/sprites/boss-emberjaw.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "SPECIAL_ATTACK": {
+          "file": "src/assets/sprites/boss-emberjaw.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "CRITICAL_DAMAGE": {
+          "file": "src/assets/sprites/boss-emberjaw.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "DEATH": {
+          "file": "src/assets/sprites/boss-emberjaw.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        }
+      },
+      "uniqueVisualIdentity": "Angular obsidian plates, furnace jaw and molten core",
+      "abilityProfileId": "emberjaw"
     },
     {
       "id": "boss-03",
       "name": "VOLTIX",
       "level": 30,
-      "zone": "Levels 21–30",
+      "zone": "Levels 21\u201330",
       "theme": "Magnetic Energy Machine",
       "colorPalette": "Blue, Silver and Cyan",
       "characterImage": "src/assets/sprites/boss-voltix.png",
-      "specialAttack": "Electric Bubble Storm",
-      "hitReactionType": "Mechanical Recoil, Sparks & Visor Flicker",
-      "healthConfiguration": { "baseHealth": 14, "attackEveryShots": 3, "phaseThresholds": [0.7, 0.4], "criticalThreshold": 0.2 },
+      "specialAttack": "Electric Chain",
+      "hitReactionType": "Mechanical recoil, coil flicker and electric arcs",
+      "healthConfiguration": {
+        "baseHealth": 14,
+        "attackEveryShots": 3,
+        "phaseThresholds": [
+          0.7,
+          0.4
+        ],
+        "criticalThreshold": 0.2
+      },
       "animationFiles": {
-        "IDLE": { "file": "src/assets/sprites/boss-voltix.png", "frames": 8, "mode": "procedural-rig" },
-        "HIT": { "file": "src/assets/sprites/boss-voltix.png", "frames": 6, "mode": "procedural-rig" },
-        "HEAVY_HIT": { "file": "src/assets/sprites/boss-voltix.png", "frames": 6, "mode": "procedural-rig" },
-        "ATTACK": { "file": "src/assets/sprites/boss-voltix.png", "frames": 8, "mode": "procedural-rig" },
-        "SPECIAL_ATTACK": { "file": "src/assets/sprites/boss-voltix.png", "frames": 8, "mode": "procedural-rig" },
-        "CRITICAL_DAMAGE": { "file": "src/assets/sprites/boss-voltix.png", "frames": 6, "mode": "procedural-rig" },
-        "DEATH": { "file": "src/assets/sprites/boss-voltix.png", "frames": 8, "mode": "procedural-rig" }
-      }
+        "IDLE": {
+          "file": "src/assets/sprites/boss-voltix.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "HIT": {
+          "file": "src/assets/sprites/boss-voltix.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "HEAVY_HIT": {
+          "file": "src/assets/sprites/boss-voltix.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "ATTACK": {
+          "file": "src/assets/sprites/boss-voltix.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "SPECIAL_ATTACK": {
+          "file": "src/assets/sprites/boss-voltix.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "CRITICAL_DAMAGE": {
+          "file": "src/assets/sprites/boss-voltix.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "DEATH": {
+          "file": "src/assets/sprites/boss-voltix.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        }
+      },
+      "uniqueVisualIdentity": "Rectangular reactor chassis, magnetic shoulder coils and cyan core",
+      "abilityProfileId": "voltix"
     },
     {
       "id": "boss-04",
       "name": "GLOPZILLA",
       "level": 40,
-      "zone": "Levels 31–40",
+      "zone": "Levels 31\u201340",
       "theme": "Toxic Jelly Creature",
       "colorPalette": "Neon Green and Purple",
       "characterImage": "src/assets/sprites/boss-glopzilla.png",
-      "specialAttack": "Toxic Bubble Rain",
-      "hitReactionType": "Super-Elastic Slime Wobble & Ooze Pop",
-      "healthConfiguration": { "baseHealth": 16, "attackEveryShots": 3, "phaseThresholds": [0.7, 0.4], "criticalThreshold": 0.2 },
+      "specialAttack": "Toxic Cluster",
+      "hitReactionType": "Elastic wobble, ooze droplets and body ripple",
+      "healthConfiguration": {
+        "baseHealth": 16,
+        "attackEveryShots": 3,
+        "phaseThresholds": [
+          0.7,
+          0.4
+        ],
+        "criticalThreshold": 0.2
+      },
       "animationFiles": {
-        "IDLE": { "file": "src/assets/sprites/boss-glopzilla.png", "frames": 8, "mode": "procedural-rig" },
-        "HIT": { "file": "src/assets/sprites/boss-glopzilla.png", "frames": 6, "mode": "procedural-rig" },
-        "HEAVY_HIT": { "file": "src/assets/sprites/boss-glopzilla.png", "frames": 6, "mode": "procedural-rig" },
-        "ATTACK": { "file": "src/assets/sprites/boss-glopzilla.png", "frames": 8, "mode": "procedural-rig" },
-        "SPECIAL_ATTACK": { "file": "src/assets/sprites/boss-glopzilla.png", "frames": 8, "mode": "procedural-rig" },
-        "CRITICAL_DAMAGE": { "file": "src/assets/sprites/boss-glopzilla.png", "frames": 6, "mode": "procedural-rig" },
-        "DEATH": { "file": "src/assets/sprites/boss-glopzilla.png", "frames": 8, "mode": "procedural-rig" }
-      }
+        "IDLE": {
+          "file": "src/assets/sprites/boss-glopzilla.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "HIT": {
+          "file": "src/assets/sprites/boss-glopzilla.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "HEAVY_HIT": {
+          "file": "src/assets/sprites/boss-glopzilla.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "ATTACK": {
+          "file": "src/assets/sprites/boss-glopzilla.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "SPECIAL_ATTACK": {
+          "file": "src/assets/sprites/boss-glopzilla.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "CRITICAL_DAMAGE": {
+          "file": "src/assets/sprites/boss-glopzilla.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "DEATH": {
+          "file": "src/assets/sprites/boss-glopzilla.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        }
+      },
+      "uniqueVisualIdentity": "Asymmetric multi-lobed slime body, dripping lower edge and three eyes",
+      "abilityProfileId": "glopzilla"
     },
     {
       "id": "boss-05",
       "name": "CRYONIX",
       "level": 50,
-      "zone": "Levels 41–50",
+      "zone": "Levels 41\u201350",
       "theme": "Frozen Crystal Titan",
       "colorPalette": "Ice Blue and White",
       "characterImage": "src/assets/sprites/boss-snow-colossus.png",
-      "specialAttack": "Frozen Bubble Prison",
-      "hitReactionType": "Heavy Crystal Recoil & Frost Cracks",
-      "healthConfiguration": { "baseHealth": 18, "attackEveryShots": 3, "phaseThresholds": [0.7, 0.4], "criticalThreshold": 0.2 },
+      "specialAttack": "Frost Line",
+      "hitReactionType": "Crystal fracture lines and ice shard burst",
+      "healthConfiguration": {
+        "baseHealth": 18,
+        "attackEveryShots": 3,
+        "phaseThresholds": [
+          0.7,
+          0.4
+        ],
+        "criticalThreshold": 0.2
+      },
       "animationFiles": {
-        "IDLE": { "file": "src/assets/sprites/boss-snow-colossus.png", "frames": 8, "mode": "procedural-rig" },
-        "HIT": { "file": "src/assets/sprites/boss-snow-colossus.png", "frames": 6, "mode": "procedural-rig" },
-        "HEAVY_HIT": { "file": "src/assets/sprites/boss-snow-colossus.png", "frames": 6, "mode": "procedural-rig" },
-        "ATTACK": { "file": "src/assets/sprites/boss-snow-colossus.png", "frames": 8, "mode": "procedural-rig" },
-        "SPECIAL_ATTACK": { "file": "src/assets/sprites/boss-snow-colossus.png", "frames": 8, "mode": "procedural-rig" },
-        "CRITICAL_DAMAGE": { "file": "src/assets/sprites/boss-snow-colossus.png", "frames": 6, "mode": "procedural-rig" },
-        "DEATH": { "file": "src/assets/sprites/boss-snow-colossus.png", "frames": 8, "mode": "procedural-rig" }
-      }
+        "IDLE": {
+          "file": "src/assets/sprites/boss-snow-colossus.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "HIT": {
+          "file": "src/assets/sprites/boss-snow-colossus.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "HEAVY_HIT": {
+          "file": "src/assets/sprites/boss-snow-colossus.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "ATTACK": {
+          "file": "src/assets/sprites/boss-snow-colossus.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "SPECIAL_ATTACK": {
+          "file": "src/assets/sprites/boss-snow-colossus.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "CRITICAL_DAMAGE": {
+          "file": "src/assets/sprites/boss-snow-colossus.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "DEATH": {
+          "file": "src/assets/sprites/boss-snow-colossus.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        }
+      },
+      "uniqueVisualIdentity": "Faceted ice prism body, sharp crystal shoulders and frozen core",
+      "abilityProfileId": "cryonix"
     },
     {
       "id": "boss-06",
       "name": "VOIDMANCER",
       "level": 60,
-      "zone": "Levels 51–60",
+      "zone": "Levels 51\u201360",
       "theme": "Shadow Energy Entity",
       "colorPalette": "Dark Violet and Magenta",
       "characterImage": "src/assets/sprites/boss-voidmancer.png",
-      "specialAttack": "Void Bubble Portal",
-      "hitReactionType": "Spectral Phase Flicker & Rune Surge",
-      "healthConfiguration": { "baseHealth": 20, "attackEveryShots": 3, "phaseThresholds": [0.7, 0.4], "criticalThreshold": 0.2 },
+      "specialAttack": "Void Rift",
+      "hitReactionType": "Spectral phase flicker and portal ripple",
+      "healthConfiguration": {
+        "baseHealth": 20,
+        "attackEveryShots": 3,
+        "phaseThresholds": [
+          0.7,
+          0.4
+        ],
+        "criticalThreshold": 0.2
+      },
       "animationFiles": {
-        "IDLE": { "file": "src/assets/sprites/boss-voidmancer.png", "frames": 8, "mode": "procedural-rig" },
-        "HIT": { "file": "src/assets/sprites/boss-voidmancer.png", "frames": 6, "mode": "procedural-rig" },
-        "HEAVY_HIT": { "file": "src/assets/sprites/boss-voidmancer.png", "frames": 6, "mode": "procedural-rig" },
-        "ATTACK": { "file": "src/assets/sprites/boss-voidmancer.png", "frames": 8, "mode": "procedural-rig" },
-        "SPECIAL_ATTACK": { "file": "src/assets/sprites/boss-voidmancer.png", "frames": 8, "mode": "procedural-rig" },
-        "CRITICAL_DAMAGE": { "file": "src/assets/sprites/boss-voidmancer.png", "frames": 6, "mode": "procedural-rig" },
-        "DEATH": { "file": "src/assets/sprites/boss-voidmancer.png", "frames": 8, "mode": "procedural-rig" }
-      }
+        "IDLE": {
+          "file": "src/assets/sprites/boss-voidmancer.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "HIT": {
+          "file": "src/assets/sprites/boss-voidmancer.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "HEAVY_HIT": {
+          "file": "src/assets/sprites/boss-voidmancer.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "ATTACK": {
+          "file": "src/assets/sprites/boss-voidmancer.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "SPECIAL_ATTACK": {
+          "file": "src/assets/sprites/boss-voidmancer.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "CRITICAL_DAMAGE": {
+          "file": "src/assets/sprites/boss-voidmancer.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "DEATH": {
+          "file": "src/assets/sprites/boss-voidmancer.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        }
+      },
+      "uniqueVisualIdentity": "Tapered floating cloak, violet core and orbiting rune ring",
+      "abilityProfileId": "voidmancer"
     },
     {
       "id": "boss-07",
       "name": "TENTACLAW",
       "level": 70,
-      "zone": "Levels 61–70",
+      "zone": "Levels 61\u201370",
       "theme": "Deep Ocean Bubble Beast",
       "colorPalette": "Turquoise and Purple",
       "characterImage": "src/assets/sprites/boss-ocean-kraken.png",
-      "specialAttack": "Whirlpool Bubble Attack",
-      "hitReactionType": "Tentacle Lash Recoil & Aqua Splash",
-      "healthConfiguration": { "baseHealth": 22, "attackEveryShots": 3, "phaseThresholds": [0.7, 0.4], "criticalThreshold": 0.2 },
+      "specialAttack": "Tentacle Sweep",
+      "hitReactionType": "Tentacle recoil and aqua splash",
+      "healthConfiguration": {
+        "baseHealth": 22,
+        "attackEveryShots": 3,
+        "phaseThresholds": [
+          0.7,
+          0.4
+        ],
+        "criticalThreshold": 0.2
+      },
       "animationFiles": {
-        "IDLE": { "file": "src/assets/sprites/boss-ocean-kraken.png", "frames": 8, "mode": "procedural-rig" },
-        "HIT": { "file": "src/assets/sprites/boss-ocean-kraken.png", "frames": 6, "mode": "procedural-rig" },
-        "HEAVY_HIT": { "file": "src/assets/sprites/boss-ocean-kraken.png", "frames": 6, "mode": "procedural-rig" },
-        "ATTACK": { "file": "src/assets/sprites/boss-ocean-kraken.png", "frames": 8, "mode": "procedural-rig" },
-        "SPECIAL_ATTACK": { "file": "src/assets/sprites/boss-ocean-kraken.png", "frames": 8, "mode": "procedural-rig" },
-        "CRITICAL_DAMAGE": { "file": "src/assets/sprites/boss-ocean-kraken.png", "frames": 6, "mode": "procedural-rig" },
-        "DEATH": { "file": "src/assets/sprites/boss-ocean-kraken.png", "frames": 8, "mode": "procedural-rig" }
-      }
+        "IDLE": {
+          "file": "src/assets/sprites/boss-ocean-kraken.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "HIT": {
+          "file": "src/assets/sprites/boss-ocean-kraken.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "HEAVY_HIT": {
+          "file": "src/assets/sprites/boss-ocean-kraken.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "ATTACK": {
+          "file": "src/assets/sprites/boss-ocean-kraken.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "SPECIAL_ATTACK": {
+          "file": "src/assets/sprites/boss-ocean-kraken.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "CRITICAL_DAMAGE": {
+          "file": "src/assets/sprites/boss-ocean-kraken.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "DEATH": {
+          "file": "src/assets/sprites/boss-ocean-kraken.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        }
+      },
+      "uniqueVisualIdentity": "Central aquatic mantle with six independently moving tentacles",
+      "abilityProfileId": "tentaclaw"
     },
     {
       "id": "boss-08",
       "name": "GRAVOK",
       "level": 80,
-      "zone": "Levels 71–80",
+      "zone": "Levels 71\u201380",
       "theme": "Ancient Gravity Golem",
       "colorPalette": "Stone Grey and Amber",
       "characterImage": "src/assets/sprites/boss-gravok.png",
-      "specialAttack": "Gravity Bubble Slam",
-      "hitReactionType": "Heavy Monolith Stomp & Amber Shock",
-      "healthConfiguration": { "baseHealth": 24, "attackEveryShots": 3, "phaseThresholds": [0.7, 0.4], "criticalThreshold": 0.2 },
+      "specialAttack": "Gravity Slam",
+      "hitReactionType": "Stone plate separation and ground shock ring",
+      "healthConfiguration": {
+        "baseHealth": 24,
+        "attackEveryShots": 3,
+        "phaseThresholds": [
+          0.7,
+          0.4
+        ],
+        "criticalThreshold": 0.2
+      },
       "animationFiles": {
-        "IDLE": { "file": "src/assets/sprites/boss-gravok.png", "frames": 8, "mode": "procedural-rig" },
-        "HIT": { "file": "src/assets/sprites/boss-gravok.png", "frames": 6, "mode": "procedural-rig" },
-        "HEAVY_HIT": { "file": "src/assets/sprites/boss-gravok.png", "frames": 6, "mode": "procedural-rig" },
-        "ATTACK": { "file": "src/assets/sprites/boss-gravok.png", "frames": 8, "mode": "procedural-rig" },
-        "SPECIAL_ATTACK": { "file": "src/assets/sprites/boss-gravok.png", "frames": 8, "mode": "procedural-rig" },
-        "CRITICAL_DAMAGE": { "file": "src/assets/sprites/boss-gravok.png", "frames": 6, "mode": "procedural-rig" },
-        "DEATH": { "file": "src/assets/sprites/boss-gravok.png", "frames": 8, "mode": "procedural-rig" }
-      }
+        "IDLE": {
+          "file": "src/assets/sprites/boss-gravok.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "HIT": {
+          "file": "src/assets/sprites/boss-gravok.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "HEAVY_HIT": {
+          "file": "src/assets/sprites/boss-gravok.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "ATTACK": {
+          "file": "src/assets/sprites/boss-gravok.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "SPECIAL_ATTACK": {
+          "file": "src/assets/sprites/boss-gravok.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "CRITICAL_DAMAGE": {
+          "file": "src/assets/sprites/boss-gravok.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "DEATH": {
+          "file": "src/assets/sprites/boss-gravok.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        }
+      },
+      "uniqueVisualIdentity": "Segmented levitating stone plates surrounding amber core",
+      "abilityProfileId": "gravok"
     },
     {
       "id": "boss-09",
       "name": "PYROCORE",
       "level": 90,
-      "zone": "Levels 81–90",
+      "zone": "Levels 81\u201390",
       "theme": "Volcanic Energy Monster",
       "colorPalette": "Obsidian Black and Crimson",
       "characterImage": "src/assets/sprites/boss-pyrocore.png",
-      "specialAttack": "Supernova Bubble Explosion",
-      "hitReactionType": "Violent Obsidian Shake & Crimson Arc Flash",
-      "healthConfiguration": { "baseHealth": 26, "attackEveryShots": 3, "phaseThresholds": [0.7, 0.4], "criticalThreshold": 0.2 },
+      "specialAttack": "Reactor Pulse",
+      "hitReactionType": "Core flash, molten shard flare and radial pulse",
+      "healthConfiguration": {
+        "baseHealth": 26,
+        "attackEveryShots": 3,
+        "phaseThresholds": [
+          0.7,
+          0.4
+        ],
+        "criticalThreshold": 0.2
+      },
       "animationFiles": {
-        "IDLE": { "file": "src/assets/sprites/boss-pyrocore.png", "frames": 8, "mode": "procedural-rig" },
-        "HIT": { "file": "src/assets/sprites/boss-pyrocore.png", "frames": 6, "mode": "procedural-rig" },
-        "HEAVY_HIT": { "file": "src/assets/sprites/boss-pyrocore.png", "frames": 6, "mode": "procedural-rig" },
-        "ATTACK": { "file": "src/assets/sprites/boss-pyrocore.png", "frames": 8, "mode": "procedural-rig" },
-        "SPECIAL_ATTACK": { "file": "src/assets/sprites/boss-pyrocore.png", "frames": 8, "mode": "procedural-rig" },
-        "CRITICAL_DAMAGE": { "file": "src/assets/sprites/boss-pyrocore.png", "frames": 6, "mode": "procedural-rig" },
-        "DEATH": { "file": "src/assets/sprites/boss-pyrocore.png", "frames": 8, "mode": "procedural-rig" }
-      }
+        "IDLE": {
+          "file": "src/assets/sprites/boss-pyrocore.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "HIT": {
+          "file": "src/assets/sprites/boss-pyrocore.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "HEAVY_HIT": {
+          "file": "src/assets/sprites/boss-pyrocore.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "ATTACK": {
+          "file": "src/assets/sprites/boss-pyrocore.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "SPECIAL_ATTACK": {
+          "file": "src/assets/sprites/boss-pyrocore.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "CRITICAL_DAMAGE": {
+          "file": "src/assets/sprites/boss-pyrocore.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "DEATH": {
+          "file": "src/assets/sprites/boss-pyrocore.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        }
+      },
+      "uniqueVisualIdentity": "Obsidian shell, exposed reactor core and orbiting molten shards",
+      "abilityProfileId": "pyrocore"
     },
     {
       "id": "boss-10",
       "name": "NEBULORD",
       "level": 100,
-      "zone": "Levels 91–100",
+      "zone": "Levels 91\u2013100",
       "theme": "Cosmic Bubble Overlord",
       "colorPalette": "Indigo, Rainbow and Neon Blue",
       "characterImage": "src/assets/sprites/boss-galaxy-sentinel.png",
-      "specialAttack": "Galactic Rainbow Bubble Apocalypse",
-      "hitReactionType": "Prismatic Shockwave Recoil & Star Shatter",
+      "specialAttack": "Galactic Orbit",
+      "hitReactionType": "Orbital wobble, starburst and cosmic ripple",
       "cinematicIntro": true,
-      "healthConfiguration": { "baseHealth": 30, "attackEveryShots": 2, "phaseThresholds": [0.7, 0.4], "criticalThreshold": 0.2 },
+      "healthConfiguration": {
+        "baseHealth": 30,
+        "attackEveryShots": 2,
+        "phaseThresholds": [
+          0.7,
+          0.4
+        ],
+        "criticalThreshold": 0.2
+      },
       "animationFiles": {
-        "IDLE": { "file": "src/assets/sprites/boss-galaxy-sentinel.png", "frames": 8, "mode": "procedural-rig" },
-        "HIT": { "file": "src/assets/sprites/boss-galaxy-sentinel.png", "frames": 6, "mode": "procedural-rig" },
-        "HEAVY_HIT": { "file": "src/assets/sprites/boss-galaxy-sentinel.png", "frames": 6, "mode": "procedural-rig" },
-        "ATTACK": { "file": "src/assets/sprites/boss-galaxy-sentinel.png", "frames": 8, "mode": "procedural-rig" },
-        "SPECIAL_ATTACK": { "file": "src/assets/sprites/boss-galaxy-sentinel.png", "frames": 8, "mode": "procedural-rig" },
-        "CRITICAL_DAMAGE": { "file": "src/assets/sprites/boss-galaxy-sentinel.png", "frames": 6, "mode": "procedural-rig" },
-        "DEATH": { "file": "src/assets/sprites/boss-galaxy-sentinel.png", "frames": 8, "mode": "procedural-rig" }
-      }
+        "IDLE": {
+          "file": "src/assets/sprites/boss-galaxy-sentinel.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "HIT": {
+          "file": "src/assets/sprites/boss-galaxy-sentinel.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "HEAVY_HIT": {
+          "file": "src/assets/sprites/boss-galaxy-sentinel.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "ATTACK": {
+          "file": "src/assets/sprites/boss-galaxy-sentinel.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "SPECIAL_ATTACK": {
+          "file": "src/assets/sprites/boss-galaxy-sentinel.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        },
+        "CRITICAL_DAMAGE": {
+          "file": "src/assets/sprites/boss-galaxy-sentinel.png",
+          "frames": 6,
+          "mode": "procedural-rig"
+        },
+        "DEATH": {
+          "file": "src/assets/sprites/boss-galaxy-sentinel.png",
+          "frames": 8,
+          "mode": "procedural-rig"
+        }
+      },
+      "uniqueVisualIdentity": "Indigo galaxy orb with three orbital rings and nebula core",
+      "abilityProfileId": "nebulord"
     }
-  ]
+  ],
+  "designPolicy": {
+    "originality": "Create original silhouettes and anatomy; do not imitate existing game, film or franchise characters.",
+    "distinctness": "Every boss has a different body construction, movement signature, attack pattern and hit reaction."
+  }
 }
