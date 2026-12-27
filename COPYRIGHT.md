@@ -1,6 +1,6 @@
 # Copyright and ownership notice
 
-**Copyright (c) 2026 Bubble Rescue project. All rights reserved.**
+**Copyright (c) 2026 YOGESH. All rights reserved.**
 
 Unless a file or asset contains a different notice, original Bubble Rescue
 source code, game-specific artwork, characters, visual design, written content,
