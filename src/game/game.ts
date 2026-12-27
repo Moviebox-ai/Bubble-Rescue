@@ -38,7 +38,7 @@ import {
   WORLDS,
 } from './constants';
 import { getLevelConfig } from './level-manager';
-import { calculateBossDamage, isBossAttackDue } from './boss-system';
+import { calculateBossDamage, getBossAttackProfile, getBossPhase, isBossAttackDue } from './boss-system';
 import {
   AIM_BOOSTER_MAX_BOUNCES,
   AIM_BOOSTER_MAX_STEPS,
@@ -468,6 +468,7 @@ export class GameController {
       bossHealth: this.bossHealth,
       bossMaxHealth: this.level.boss?.health ?? 0,
       bossAttacks: this.bossAttacks,
+      bossPhase: getBossPhase(this.bossHealth, this.level.boss?.health ?? 0),
     };
   }
 
@@ -997,22 +998,26 @@ export class GameController {
     }
 
     if (this.bossHealth <= 0) return;
+    const phase = getBossPhase(this.bossHealth, boss.health);
+    const attack = getBossAttackProfile(phase, boss.attackEveryShots);
     this.bossShotsSinceAttack++;
-    if (!isBossAttackDue(this.bossShotsSinceAttack, boss.attackEveryShots)) return;
+    if (!isBossAttackDue(this.bossShotsSinceAttack, attack.shotsRequired)) return;
     this.bossShotsSinceAttack = 0;
     this.bossAttacks++;
 
-    const target = [...this.grid.values()]
+    // Each phase freezes more exposed bubbles. The warning popup gives players a readable response window.
+    const targets = [...this.grid.values()]
       .filter((cell) => !cell.frost)
-      .sort((a, b) => b.row - a.row || a.col - b.col)[0];
-    if (target) {
+      .sort((a, b) => b.row - a.row || Math.abs(a.col - 4) - Math.abs(b.col - 4))
+      .slice(0, attack.frostTargets);
+    for (const target of targets) {
       target.frost = true;
       target.wobble = 1;
       const point = gridToPixel(target.row, target.col);
-      this.spawnShockwave(point.x, point.y, 66, '#9CE8FF');
-      this.spawnParticles(point.x, point.y, '#B8F0FF', 12, 180, 'spark');
+      this.spawnShockwave(point.x, point.y, phase === 3 ? 82 : 66, phase === 3 ? '#FF7C91' : '#9CE8FF');
+      this.spawnParticles(point.x, point.y, phase === 3 ? '#FFB0C0' : '#B8F0FF', 12, 180, 'spark');
     }
-    this.spawnPopup('WARNING! BOSS FROST CURSE', LAUNCHER_X, 108, '#A8EFFF', 1.2);
+    this.spawnPopup(attack.warning, LAUNCHER_X, 108, phase === 3 ? '#FF9BAE' : '#A8EFFF', 1.2);
     this.audio.playLightning();
   }
 
@@ -1274,6 +1279,13 @@ export class GameController {
         shakeX,
         shakeY,
         dangerActive: hasBubbleCrossedDangerLine(this.grid) || this.movesLeft <= 4,
+        boss: this.level.boss ? {
+          name: this.level.boss.name,
+          icon: this.level.boss.icon,
+          phase: getBossPhase(this.bossHealth, this.level.boss.health),
+          healthRatio: this.bossHealth / this.level.boss.health,
+          defeated: this.bossHealth <= 0,
+        } : null,
       },
       {
         top: isNarrow ? 64 : 72,
