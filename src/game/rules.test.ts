@@ -13,7 +13,7 @@ import {
 import { BUBBLE_COLLISION_FACTOR, cellKey, clampAimAngle, computeAimTrajectory, findBubbleCollision, getNeighbors, gridToPixel } from './collision';
 import { ANIMALS, BUBBLE_DIAMETER } from './constants';
 import { getAllLevels, getBossConfig } from './level-manager';
-import { calculateBossDamage, isBossAttackDue } from './boss-system';
+import { calculateBossDamage, getBossAttackProfile, getBossPhase, isBossAttackDue } from './boss-system';
 import { monetizationService } from './monetization';
 import { resolveSpecialPowerUpTargets } from './powerups';
 import { collectRescueEvents, getRescueEventBonus } from './rescue-system';
@@ -253,11 +253,38 @@ test('boss encounters are assigned only to world finale levels with increasing h
       assert.ok(boss.name.length > 0);
       assert.ok(boss.icon.length > 0);
       assert.equal(boss.attackEveryShots, 3);
-      assert.ok(boss.health >= 5 && boss.health <= 9);
+      assert.ok(boss.health >= 12 && boss.health <= 20);
     }
   }
   assert.equal(getBossConfig(0), undefined);
   assert.equal(getBossConfig(101), undefined);
+});
+
+test('boss phases escalate attacks at two health thresholds', () => {
+  assert.equal(getBossPhase(100, 100), 1);
+  assert.equal(getBossPhase(67, 100), 1);
+  assert.equal(getBossPhase(66, 100), 2);
+  assert.equal(getBossPhase(34, 100), 2);
+  assert.equal(getBossPhase(33, 100), 3);
+  assert.equal(getBossPhase(0, 100), 3);
+  assert.equal(getBossPhase(Number.NaN, 100), 1);
+
+  assert.deepEqual(getBossAttackProfile(1, 3), {
+    shotsRequired: 3,
+    frostTargets: 1,
+    warning: 'FROST CURSE!',
+  });
+  assert.deepEqual(getBossAttackProfile(2, 3), {
+    shotsRequired: 2,
+    frostTargets: 2,
+    warning: 'POWER SURGE!',
+  });
+  assert.deepEqual(getBossAttackProfile(3, 3), {
+    shotsRequired: 2,
+    frostTargets: 3,
+    warning: 'ENRAGED BLIZZARD!',
+  });
+  assert.equal(getBossAttackProfile(3, 1).shotsRequired, 1);
 });
 
 test('all 100 level configs are valid, balanced, and contain reachable rescue targets', () => {
