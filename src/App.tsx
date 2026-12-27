@@ -15,6 +15,7 @@ import { AudioManager, shouldPlayBackgroundMusic } from './game/audio-manager';
 import { ANIMALS, BUBBLE_SKINS, POWER_UPS } from './game/constants';
 import { GameController } from './game/game';
 import { monetizationService, RewardedPlacement } from './game/monetization';
+import { logAnalyticsEvent } from './firebase';
 import {
   adjustPowerUpStock,
   canClaimDailyLogin,
@@ -212,6 +213,10 @@ export default function App() {
     }
   }, [screen, hud.phase, save.monetization.adsRemoved]);
 
+  useEffect(() => {
+    logAnalyticsEvent('screen_view', { screen_name: screen });
+  }, [screen]);
+
   const requestRewardedAd = useCallback(
     async (placement: RewardedPlacement, powerUpType?: PowerUpType) => {
       if (isWatchingAd || pendingAd) return;
@@ -275,6 +280,12 @@ export default function App() {
         const unlockedNow = next.unlockedAnimals.filter((id) => !prevUnlocked.has(id));
         setSave(next);
         setNewlyUnlockedAnimals(unlockedNow);
+        logAnalyticsEvent('level_complete', {
+          level: result.levelNumber,
+          score: result.score,
+          stars: result.stars,
+          rescued: result.rescuedAnimals.length,
+        });
         if (unlockedNow.length > 0) {
           const names = unlockedNow
             .map((id) => ANIMALS.find((a) => a.id === id)?.name ?? id)
@@ -282,7 +293,9 @@ export default function App() {
           showToast(`New friend unlocked: ${names}!`);
         }
       },
-      onGameOver: () => {},
+      onGameOver: () => {
+        logAnalyticsEvent('level_fail', { level: activeLevel });
+      },
       onPowerUpConsumed: (type) => {
         setSave((prev) => adjustPowerUpStock(prev, type, -1, 0));
       },
@@ -363,6 +376,7 @@ export default function App() {
     setNewlyUnlockedAnimals([]);
     setActiveLevel(lvlNum);
     setScreen('playing');
+    logAnalyticsEvent('level_start', { level: lvlNum });
   }, []);
 
   const handleRestartLevel = useCallback(() => {

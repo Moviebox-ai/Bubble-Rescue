@@ -324,14 +324,14 @@ const JOBS = [
     opts: { lumMin: 232, satMax: 28, punchInteriorWhite: true, minHolePixels: 200, minIslandPixels: 24 },
   },
   {
-    src: 'src/assets/images/boss_voidmancer_1798358873113.jpg',
+    src: 'src/assets/images/boss_voidmancer_3d_1798382414471.jpg',
     out: 'boss-voidmancer.png',
-    opts: { lumMin: 236, satMax: 28, punchInteriorWhite: true, minHolePixels: 180, minIslandPixels: 20 },
+    opts: { lumMin: 234, satMax: 26, punchInteriorWhite: true, minHolePixels: 120, minIslandPixels: 20 },
   },
   {
-    src: 'src/assets/images/boss_gravok_1798358872420.jpg',
+    src: 'src/assets/images/boss_gravok_3d_1798382412374.jpg',
     out: 'boss-gravok.png',
-    opts: { lumMin: 228, satMax: 34, punchInteriorWhite: true, minHolePixels: 200, minIslandPixels: 24 },
+    opts: { lumMin: 232, satMax: 28, punchInteriorWhite: true, minHolePixels: 110, minIslandPixels: 20 },
   },
   {
     src: 'src/assets/images/boss_pyrocore_1798358871627.jpg',
@@ -340,7 +340,13 @@ const JOBS = [
   },
 ];
 
+const onlyArg = process.argv.find((a) => a.startsWith('--only='));
+const onlySet = onlyArg
+  ? new Set(onlyArg.slice('--only='.length).split(',').map((s) => s.trim()).filter(Boolean))
+  : null;
+
 for (const job of JOBS) {
+  if (onlySet && !onlySet.has(job.out)) continue;
   const { w, h } = probeDimensions(job.src);
   const rgba = decodeImageRgba(job.src, w, h);
   const alphaCut = whiteBgToAlpha(rgba, w, h, job.opts);

@@ -227,12 +227,20 @@ export function GameplayHud({
           role="status"
           aria-label={`${hud.bossName}: ${hud.bossHealth} of ${hud.bossMaxHealth} health remaining`}
         >
-          <img
-            src={hud.bossPortraitUrl ?? spriteAssetUrl('bubble-king-hero.png')}
-            alt={hud.bossName}
-            referrerPolicy="no-referrer"
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain bg-black/30 border border-amber-300/70 shrink-0"
-          />
+          <div
+            className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 overflow-hidden border border-amber-300/80 shadow-inner"
+            style={{
+              background: `radial-gradient(circle at 50% 35%, ${hud.bossAccentHex ?? '#A855F7'}66 0%, rgba(12, 8, 28, 0.92) 78%)`,
+              boxShadow: `0 0 12px ${hud.bossAccentHex ?? '#A855F7'}55, inset 0 1px 0 rgba(255,255,255,0.28)`,
+            }}
+          >
+            <img
+              src={hud.bossPortraitUrl ?? spriteAssetUrl('bubble-king-hero.png')}
+              alt={hud.bossName}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-contain scale-110 drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
+            />
+          </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2 text-[10px] sm:text-xs font-display font-bold text-amber-50 leading-none mb-1">
               <span className="truncate">{hud.bossIcon} {hud.bossName}</span>
