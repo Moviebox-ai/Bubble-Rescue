@@ -472,6 +472,11 @@ export class GameController {
       mutedMusic: false,
       bossName: this.level.boss?.name ?? null,
       bossIcon: this.level.boss?.icon ?? null,
+      bossWorldId: this.level.boss?.worldId ?? null,
+      bossPortraitUrl: this.level.boss?.portraitUrl ?? null,
+      bossAccentHex: this.level.boss?.accentHex ?? null,
+      bossBarGradient: this.level.boss?.barGradient ?? null,
+      bossBarBackground: this.level.boss?.barBackground ?? null,
       bossHealth: this.bossHealth,
       bossMaxHealth: this.level.boss?.health ?? 0,
       bossAttacks: this.bossAttacks,
@@ -1319,8 +1324,11 @@ export class GameController {
         shakeY,
         dangerActive: hasBubbleCrossedDangerLine(this.grid) || this.movesLeft <= 4,
         boss: this.level.boss ? {
+          worldId: this.level.boss.worldId,
           name: this.level.boss.name,
           icon: this.level.boss.icon,
+          portraitUrl: this.level.boss.portraitUrl,
+          accentHex: this.level.boss.accentHex,
           phase: getBossPhase(this.bossHealth, this.level.boss.health),
           healthRatio: this.bossHealth / this.level.boss.health,
           defeated: this.bossHealth <= 0,
@@ -1329,7 +1337,7 @@ export class GameController {
         } : null,
       },
       {
-        top: this.level.boss ? (isNarrow ? 224 : 232) : (isNarrow ? 64 : 72),
+        top: this.level.boss ? (isNarrow ? 236 : 246) : (isNarrow ? 64 : 72),
         bottom: isNarrow ? 76 : 84,
       }
     );

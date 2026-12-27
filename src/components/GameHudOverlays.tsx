@@ -220,16 +220,18 @@ export function GameplayHud({
           data-testid="boss-hp-bar"
           className="pointer-events-none fixed top-[56px] sm:top-[68px] left-1/2 -translate-x-1/2 z-20 w-[min(86vw,390px)] rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-2 border-2 border-amber-400 shadow-lg"
           style={{
-            background: 'linear-gradient(180deg, rgba(61,27,118,0.95) 0%, rgba(33,15,69,0.95) 100%)',
+            background:
+              hud.bossBarBackground ??
+              'linear-gradient(180deg, rgba(61,27,118,0.95) 0%, rgba(33,15,69,0.95) 100%)',
           }}
           role="status"
           aria-label={`${hud.bossName}: ${hud.bossHealth} of ${hud.bossMaxHealth} health remaining`}
         >
           <img
-            src="/src/assets/sprites/bubble-king-hero.png"
-            alt="Bubble King"
+            src={hud.bossPortraitUrl ?? '/src/assets/sprites/bubble-king-hero.png'}
+            alt={hud.bossName}
             referrerPolicy="no-referrer"
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain bg-purple-900/70 border border-amber-300/70 shrink-0"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain bg-black/30 border border-amber-300/70 shrink-0"
           />
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2 text-[10px] sm:text-xs font-display font-bold text-amber-50 leading-none mb-1">
@@ -238,7 +240,7 @@ export function GameplayHud({
                 {hud.bossHealth}/{hud.bossMaxHealth} HP
               </span>
             </div>
-            <div className="h-2.5 rounded-full bg-black/45 border border-purple-300/30 overflow-hidden">
+            <div className="h-2.5 rounded-full bg-black/45 border border-white/25 overflow-hidden">
               <div
                 className="h-full rounded-full transition-[width] duration-300"
                 style={{
@@ -246,11 +248,12 @@ export function GameplayHud({
                   background:
                     hud.bossPhase === 3
                       ? 'linear-gradient(90deg, #ff2e55 0%, #ff7a00 55%, #ffe66d 100%)'
-                      : 'linear-gradient(90deg, #a855f7 0%, #ec4899 55%, #ffca1a 100%)',
+                      : hud.bossBarGradient ??
+                        'linear-gradient(90deg, #a855f7 0%, #ec4899 55%, #ffca1a 100%)',
                 }}
               />
             </div>
-            <div className="text-[8px] sm:text-[9px] font-bold text-purple-200/90 mt-0.5 truncate">
+            <div className="text-[8px] sm:text-[9px] font-bold text-amber-100/85 mt-0.5 truncate">
               Phase {hud.bossPhase} · {hud.bossPhase === 3 ? 'Enraged: 3 frost / 2 shots' : hud.bossPhase === 2 ? 'Special: 2 frost / 2 shots' : 'Attack: 1 frost / 3 shots'} · Attacks: {hud.bossAttacks}
             </div>
           </div>

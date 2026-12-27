@@ -251,18 +251,30 @@ test('boss damage scales with cleared bubbles and special shots', () => {
   assert.equal(isBossAttackDue(1, 0), true);
 });
 
-test('boss encounters are assigned only to world finale levels with increasing health', () => {
+test('boss encounters are assigned only to world finale levels with distinct bosses and increasing health', () => {
   const expected = [20, 40, 60, 80, 100];
+  const seenNames = new Set<string>();
+  const seenPortraits = new Set<string>();
+  const seenWorlds = new Set<string>();
   for (let level = 1; level <= 100; level++) {
     const boss = getBossConfig(level);
     assert.equal(Boolean(boss), expected.includes(level), `Unexpected boss assignment at level ${level}`);
     if (boss) {
       assert.ok(boss.name.length > 0);
       assert.ok(boss.icon.length > 0);
+      assert.ok(boss.portraitUrl.endsWith('.png'));
       assert.equal(boss.attackEveryShots, 3);
       assert.ok(boss.health >= 12 && boss.health <= 20);
+      assert.ok(!seenNames.has(boss.name), `Duplicate boss name: ${boss.name}`);
+      assert.ok(!seenPortraits.has(boss.portraitUrl), `Duplicate boss portrait: ${boss.portraitUrl}`);
+      assert.ok(!seenWorlds.has(boss.worldId), `Duplicate boss worldId: ${boss.worldId}`);
+      seenNames.add(boss.name);
+      seenPortraits.add(boss.portraitUrl);
+      seenWorlds.add(boss.worldId);
     }
   }
+  assert.equal(seenNames.size, 5);
+  assert.equal(seenPortraits.size, 5);
   assert.equal(getBossConfig(0), undefined);
   assert.equal(getBossConfig(101), undefined);
 });

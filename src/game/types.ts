@@ -107,8 +107,13 @@ export interface AchievementDef {
 }
 
 export interface BossConfig {
+  worldId: WorldId;
   name: string;
   icon: string;
+  portraitUrl: string;
+  accentHex: string;
+  barGradient: string;
+  barBackground: string;
   health: number;
   attackEveryShots: number;
 }
@@ -262,6 +267,11 @@ export interface HudSnapshot {
   mutedMusic: boolean;
   bossName: string | null;
   bossIcon: string | null;
+  bossWorldId: WorldId | null;
+  bossPortraitUrl: string | null;
+  bossAccentHex: string | null;
+  bossBarGradient: string | null;
+  bossBarBackground: string | null;
   bossHealth: number;
   bossMaxHealth: number;
   bossAttacks: number;

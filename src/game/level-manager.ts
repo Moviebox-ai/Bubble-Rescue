@@ -31,18 +31,69 @@ function getWorldForLevel(levelNumber: number): WorldId {
   return found ? found.id : 'galaxy';
 }
 
+export const WORLD_BOSS_DEFS: Record<
+  WorldId,
+  {
+    name: string;
+    icon: string;
+    portraitUrl: string;
+    accentHex: string;
+    barGradient: string;
+    barBackground: string;
+  }
+> = {
+  forest: {
+    name: 'Bubble King',
+    icon: '👑',
+    portraitUrl: '/src/assets/sprites/bubble-king-hero.png',
+    accentHex: '#A855F7',
+    barGradient: 'linear-gradient(90deg, #a855f7 0%, #ec4899 55%, #ffca1a 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(61,27,118,0.95) 0%, rgba(33,15,69,0.95) 100%)',
+  },
+  ocean: {
+    name: 'Abyssal Kraken',
+    icon: '🐙',
+    portraitUrl: '/src/assets/sprites/boss-ocean-kraken.png',
+    accentHex: '#06B6D4',
+    barGradient: 'linear-gradient(90deg, #0ea5e9 0%, #06b6d4 52%, #a855f7 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(12,48,96,0.95) 0%, rgba(9,26,64,0.95) 100%)',
+  },
+  snow: {
+    name: 'Frost Colossus',
+    icon: '❄️',
+    portraitUrl: '/src/assets/sprites/boss-snow-colossus.png',
+    accentHex: '#38BDF8',
+    barGradient: 'linear-gradient(90deg, #38bdf8 0%, #a5f3fc 52%, #6366f1 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(22,56,99,0.95) 0%, rgba(16,32,64,0.95) 100%)',
+  },
+  candy: {
+    name: 'Gummy Monarch',
+    icon: '🍬',
+    portraitUrl: '/src/assets/sprites/boss-candy-monarch.png',
+    accentHex: '#F43F5E',
+    barGradient: 'linear-gradient(90deg, #f43f5e 0%, #f472b6 55%, #facc15 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(122,22,68,0.95) 0%, rgba(72,14,44,0.95) 100%)',
+  },
+  galaxy: {
+    name: 'Cosmic Sentinel',
+    icon: '🌌',
+    portraitUrl: '/src/assets/sprites/boss-galaxy-sentinel.png',
+    accentHex: '#E879F9',
+    barGradient: 'linear-gradient(90deg, #6366f1 0%, #e879f9 55%, #fbbf24 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(36,18,86,0.95) 0%, rgba(16,10,48,0.95) 100%)',
+  },
+};
+
 export function getBossConfig(levelNumber: number): LevelConfig['boss'] {
   if (levelNumber < 20 || levelNumber > 100 || levelNumber % 20 !== 0) return undefined;
   const worldId = getWorldForLevel(levelNumber);
-  const bosses: Record<WorldId, { name: string; icon: string }> = {
-    forest: { name: 'Bubble King', icon: '👑' },
-    ocean: { name: 'Bubble King · Abyssal', icon: '👑' },
-    snow: { name: 'Bubble King · Frost', icon: '👑' },
-    candy: { name: 'Bubble King · Royal', icon: '👑' },
-    galaxy: { name: 'Bubble King · Supreme', icon: '👑' },
-  };
   const worldIndex = WORLDS.findIndex((world) => world.id === worldId);
-  return { ...bosses[worldId], health: 12 + Math.max(0, worldIndex) * 2, attackEveryShots: 3 };
+  return {
+    worldId,
+    ...WORLD_BOSS_DEFS[worldId],
+    health: 12 + Math.max(0, worldIndex) * 2,
+    attackEveryShots: 3,
+  };
 }
 
 /**

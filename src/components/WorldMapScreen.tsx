@@ -114,8 +114,8 @@ export function WorldMapScreen({ save, onSelectLevel, onBack }: WorldMapScreenPr
                   onClick={() => onSelectLevel(lvl.levelNumber)}
                   aria-label={
                     unlocked
-                      ? `Play level ${lvl.levelNumber}${isBossLevel ? ' (Boss: Bubble King)' : ''}: ${lvl.name}, ${stars} stars`
-                      : `Level ${lvl.levelNumber}${isBossLevel ? ' (Boss: Bubble King)' : ''} locked`
+                      ? `Play level ${lvl.levelNumber}${lvl.boss ? ` (Boss: ${lvl.boss.name})` : ''}: ${lvl.name}, ${stars} stars`
+                      : `Level ${lvl.levelNumber}${lvl.boss ? ` (Boss: ${lvl.boss.name})` : ''} locked`
                   }
                   className={`btn-toy relative flex-col py-2.5 sm:py-3 px-1 gap-1 rounded-2xl ${
                     !unlocked
