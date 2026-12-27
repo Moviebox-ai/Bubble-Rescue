@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAnalytics, isSupported, logEvent, type Analytics } from 'firebase/analytics';
+import { doc, getFirestore, onSnapshot } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAIvrjAhwLkPreH3ZFYoR0AfXBKrG87lso',
@@ -13,6 +14,39 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app);
+
+// Protected fallback matching scripts/verify-owner-attribution.mjs when Firestore is offline or unconfigured
+export const DEFAULT_DEVELOPER_NAME = String.fromCharCode(89, 79, 71, 69, 83, 72);
+
+/**
+ * Subscribe live to the developer credit stored in Firebase Firestore at `config/appAttribution`.
+ * Uses read-only access so any update or lock is managed directly in Firebase Console.
+ */
+export function subscribeDeveloperCredit(onChange: (developerName: string) => void): () => void {
+  if (typeof window === 'undefined') {
+    return () => {};
+  }
+  try {
+    const ref = doc(db, 'config', 'appAttribution');
+    return onSnapshot(
+      ref,
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data() as { developer?: unknown } | undefined;
+        const raw = typeof data?.developer === 'string' ? data.developer.trim() : '';
+        if (raw.length > 0 && raw.length <= 40) {
+          onChange(raw.toUpperCase());
+        }
+      },
+      () => {
+        // Silently keep the protected fallback if Firestore rules/network block reads
+      }
+    );
+  } catch {
+    return () => {};
+  }
+}
 
 export const analyticsPromise: Promise<Analytics | null> =
   typeof window === 'undefined'

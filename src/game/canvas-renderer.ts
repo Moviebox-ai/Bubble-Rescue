@@ -42,6 +42,11 @@ import {
   BossPersonality,
 } from './boss-animation';
 import {
+  BossCombatPose,
+  drawArticulatedBossLimbs,
+  drawArticulatedBossPortrait,
+} from './boss-limbs';
+import {
   BUBBLE_KING_SHEET_MAP,
   BUBBLE_KING_SHEETS,
   BubbleKingAnimationId,
@@ -113,6 +118,8 @@ export interface RenderSceneState {
   shakeX: number;
   shakeY: number;
   dangerActive: boolean;
+  blastFlash?: number;
+  blastColor?: string;
   boss: {
     worldId: WorldId;
     name: string;
@@ -135,6 +142,7 @@ export interface RenderSceneState {
     shieldRotation?: number;
     shieldProfile?: BossShieldProfile;
     shieldTime?: number;
+    combatPose?: BossCombatPose;
   } | null;
   ambientOnly?: boolean; // For decorative floating title background if needed
 }
@@ -500,6 +508,22 @@ export class CanvasRenderer {
       ctx.strokeText(pop.text, 0, 0);
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, 0, 0);
+      ctx.restore();
+    }
+
+    // 14. Full-screen dramatic white-gold flash when a boss blasts apart
+    if (state.blastFlash && state.blastFlash > 0.01) {
+      const f = Math.min(1, state.blastFlash);
+      const bx = state.boss?.x ?? 244;
+      const by = state.boss?.y ?? 236;
+      const flashGrad = ctx.createRadialGradient(bx, by, 18, bx, by, 560);
+      flashGrad.addColorStop(0, `rgba(255, 255, 255, ${f * 0.92})`);
+      flashGrad.addColorStop(0.45, state.blastColor ? `${state.blastColor}` : '#FFE66D');
+      flashGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.save();
+      ctx.globalAlpha = f * 0.78;
+      ctx.fillStyle = flashGrad;
+      ctx.fillRect(-160, -160, 820, 980);
       ctx.restore();
     }
 
@@ -1119,9 +1143,20 @@ export class CanvasRenderer {
       }
     };
 
+    const pose: BossCombatPose = boss.combatPose ?? {
+      threat: 0,
+      guardPulse: 0,
+      dodgeDir: 0,
+      aimX: boss.gaze?.x ?? 0,
+      aimY: boss.gaze?.y ?? 1,
+    };
+
+    // Draw articulated wings / tentacles / cape / pylons / rock shards behind the boss body
+    drawArticulatedBossLimbs(ctx, personality, 'back', drawSize, time, snap, pose, boss.accentHex);
+
     drawWeakOrbitOrbs(false);
 
-    // Draw the high-resolution 3D sculpted boss render with dynamic lighting, recoil & hit-flash
+    // Draw the high-resolution 3D sculpted boss render using articulated body slices + moving limbs
     const scaleX = snap?.scaleX ?? 1;
     const scaleY = snap?.scaleY ?? 1;
     const tiltRad = snap?.tiltRad ?? 0;
@@ -1139,7 +1174,7 @@ export class CanvasRenderer {
       const renderSize = drawSize * 1.06;
       const half = renderSize / 2;
 
-      // Grounded 3D rim light & ambient occlusion shadow behind the sculpted silhouette
+      // Grounded 3D rim light & ambient occlusion shadow behind the articulated silhouette
       ctx.save();
       ctx.shadowColor = isHit
         ? snap?.flashColor === 'cyan'
@@ -1149,12 +1184,12 @@ export class CanvasRenderer {
           : 'rgba(255, 59, 92, 0.95)'
         : isSpecial
         ? 'rgba(255, 230, 109, 0.92)'
+        : pose.threat > 0.35
+        ? 'rgba(255, 240, 130, 0.85)'
         : `${stageColor}B8`;
-      ctx.shadowBlur = isSpecial ? 32 : isHit ? 28 : 20;
+      ctx.shadowBlur = isSpecial ? 32 : isHit || pose.guardPulse > 0.25 ? 28 : 20;
       ctx.shadowOffsetY = 8;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(portraitCanvas, -half, -half - 6, renderSize, renderSize);
+      drawArticulatedBossPortrait(ctx, portraitCanvas, renderSize, time, snap, pose);
       ctx.restore();
 
       // Silhouette flash overlay for crisp impact feedback on every 3D boss
@@ -1172,10 +1207,10 @@ export class CanvasRenderer {
 
       // Subtle volumetric belly energy pulse highlighting the translucent bubble core
       if (!boss.defeated) {
-        const bellyGlowR = renderSize * (0.2 + Math.sin(time * 3.2) * 0.015 + charge * 0.03);
+        const bellyGlowR = renderSize * (0.2 + Math.sin(time * 3.2) * 0.015 + charge * 0.03 + pose.threat * 0.03);
         const bellyGrad = ctx.createRadialGradient(0, renderSize * 0.08, 4, 0, renderSize * 0.08, bellyGlowR);
-        bellyGrad.addColorStop(0, `${weakPalette.light}55`);
-        bellyGrad.addColorStop(0.5, `${boss.accentHex}22`);
+        bellyGrad.addColorStop(0, `${weakPalette.light}66`);
+        bellyGrad.addColorStop(0.5, `${boss.accentHex}28`);
         bellyGrad.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
@@ -1186,6 +1221,20 @@ export class CanvasRenderer {
         ctx.restore();
       }
 
+      // Reactive defensive energy brace arc curving in front of boss when shot is approaching
+      if (!boss.defeated && (pose.threat > 0.25 || pose.guardPulse > 0.2)) {
+        const braceAlpha = Math.min(0.85, Math.max(pose.threat * 0.65, pose.guardPulse * 0.9));
+        ctx.save();
+        ctx.strokeStyle = pose.guardPulse > 0.25 ? '#FFF59D' : `${boss.accentHex}`;
+        ctx.globalAlpha = braceAlpha * alpha;
+        ctx.lineWidth = 4 + pose.guardPulse * 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 12, boss.hitRadius + 10, Math.PI * 0.18, Math.PI * 0.82);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (snap) {
         this.drawBossExpressionOverlay(ctx, personality, snap, renderSize);
       }
@@ -1193,6 +1242,9 @@ export class CanvasRenderer {
       // Seamless loading fallback while the 3D PNG sprite decodes
       drawLivingBubbleBoss(ctx, personality, drawSize, time, snap, boss.gaze);
     }
+
+    // Draw articulated moving front arms / claws / fists / gauntlets reacting to every shot & hit
+    drawArticulatedBossLimbs(ctx, personality, 'front', drawSize, time, snap, pose, boss.accentHex);
 
     ctx.restore();
 

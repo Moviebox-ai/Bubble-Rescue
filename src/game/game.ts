@@ -175,6 +175,16 @@ export class GameController {
   private bossShieldProfile: BossShieldProfile | null = null;
   private bossShieldAngle = 0;
   private bossShieldNextId = 1;
+  private bossGuardPulse = 0;
+  private bossThreatLevel = 0;
+  private bossDodgeDir = 0;
+  private bossBlastFlash = 0;
+  private bossBlastColor = '#FFE66D';
+  private bossDeathSeqActive = false;
+  private bossDeathSeqTime = 0;
+  private bossDeathSeqStage = 0;
+  private bossDeathOriginX = BOSS_ARENA_X;
+  private bossDeathOriginY = BOSS_ARENA_Y;
 
   private currentColor: BubbleColor = 'red';
   private nextColor: BubbleColor = 'blue';
@@ -337,6 +347,13 @@ export class GameController {
     this.bossWeakColor = pickRandomColor(this.level.colors);
     this.bossShieldAngle = 0;
     this.bossShieldNextId = 1;
+    this.bossGuardPulse = 0;
+    this.bossThreatLevel = 0;
+    this.bossDodgeDir = 0;
+    this.bossBlastFlash = 0;
+    this.bossDeathSeqActive = false;
+    this.bossDeathSeqTime = 0;
+    this.bossDeathSeqStage = 0;
     if (this.level.boss) {
       this.bossShieldProfile = getBossShieldProfile(this.level.boss.personality ?? this.level.levelNumber);
       this.bossShield = buildBossShieldBubbles(
@@ -797,6 +814,7 @@ export class GameController {
     this.updateFallingBubbles(dt);
     this.updateRescuedAnims(dt);
     this.updatePopups(dt);
+    this.updateBossBlastFinale(dt);
 
     if (this.lightningBeam.active) {
       this.lightningBeam.life -= dt;
@@ -845,16 +863,30 @@ export class GameController {
               Math.abs(predictedX - this.bossX) < BOSS_HIT_RADIUS + shot.radius) {
             const direction = predictedX >= this.bossX ? -1 : 1;
             this.bossDodgeShot = shot;
-            this.bossDodgeTarget = direction * (phase === 3 ? 60 : phase === 2 ? 48 : 36);
-            this.bossDodgeHold = 0.22;
-            this.bossDodgeCooldown = phase === 3 ? 1.15 : phase === 2 ? 1.5 : 1.9;
+            this.bossDodgeTarget = direction * (phase === 3 ? 66 : phase === 2 ? 52 : 40);
+            this.bossDodgeHold = 0.28;
+            this.bossDodgeCooldown = phase === 3 ? 1.05 : phase === 2 ? 1.38 : 1.75;
+            this.bossGuardPulse = Math.max(this.bossGuardPulse, 0.85);
+            this.spawnParticles(this.bossX - direction * 34, this.bossY + 18, this.level.boss.accentHex, 7, 150, 'spark');
+            this.spawnPopup('DODGE!', this.bossX, Math.max(96, this.bossY - 88), '#E0F2FE', 0.92);
           }
         }
         if (!shot && this.bossDodgeHold <= 0) {
           this.bossDodgeTarget = 0;
           this.bossDodgeShot = null;
         }
-        this.bossDodgeOffset += (this.bossDodgeTarget - this.bossDodgeOffset) * Math.min(1, dt * 11);
+        this.bossDodgeOffset += (this.bossDodgeTarget - this.bossDodgeOffset) * Math.min(1, dt * 12);
+        const targetDodgeDir = Math.abs(this.bossDodgeTarget) > 4 ? Math.sign(this.bossDodgeTarget) : 0;
+        this.bossDodgeDir += (targetDodgeDir - this.bossDodgeDir) * Math.min(1, dt * 10);
+
+        // Live threat intensity rises as an incoming projectile nears the boss so limbs raise into guard stance
+        const targetThreat =
+          shot && shot.vy < -1 && shot.y > this.bossY
+            ? Math.max(0, Math.min(1, 1 - (shot.y - this.bossY) / 380))
+            : 0;
+        this.bossThreatLevel += (targetThreat - this.bossThreatLevel) * Math.min(1, dt * 12);
+        this.bossGuardPulse = Math.max(0, this.bossGuardPulse - dt * 2.2);
+
         this.bossX = Math.max(BOARD_LEFT + BOSS_HIT_RADIUS, Math.min(BOARD_RIGHT - BOSS_HIT_RADIUS, patrolX + this.bossDodgeOffset));
         // Drive each boss's unique shield orbit motion (reverse, figure-8, dual-ring, sway, pulse)
         const sProfile = this.bossShieldProfile;
@@ -1211,11 +1243,7 @@ export class GameController {
       this.spawnShockwave(x, y, 86, '#FFE46B');
       this.spawnParticles(x, y, '#FFE46B', 14, 220, 'star');
       if (this.bossHealth === 0) {
-        this.triggerBossAnimation('death');
-        this.spawnPopup(`${boss.name.toUpperCase()} DEFEATED!`, LAUNCHER_X, 112, '#8AFFB8', 1.45);
-        this.spawnShockwave(LAUNCHER_X, 180, 150, '#8AFFB8');
-        this.spawnParticles(LAUNCHER_X, 180, '#8AFFB8', 34, 320, 'star');
-        this.audio.playReward();
+        this.triggerBossBlastFinale(boss.name, boss.accentHex, LAUNCHER_X, 180);
       } else {
         this.triggerBossAnimation('damage');
       }
@@ -1371,6 +1399,9 @@ export class GameController {
     if (target.hp > 0) {
       target.wobble = 1;
       this.combo = 0;
+      this.bossGuardPulse = 1.0;
+      // Subtle defensive brace jolt so the boss visibly reacts even when blocking with its shield!
+      this.bossAnim.onBubbleHit((this.bossX - hitX) * 0.45, (this.bossY - hitY) * 0.45);
       this.audio.playBounce();
       this.trauma = Math.min(1, this.trauma + 0.14);
       this.spawnShockwave(hitX, hitY, 54, profile.trackColor);
@@ -1570,13 +1601,7 @@ export class GameController {
     }
 
     if (this.bossHealth === 0) {
-      this.pendingBossAttackTimer = 0;
-      this.bossShield = [];
-      this.bossAnim.onBossDefeated();
-      this.spawnPopup(`${boss.name.toUpperCase()} DEFEATED!`, this.bossX, Math.max(108, this.bossY - 40), '#8AFFB8', 1.48);
-      this.spawnShockwave(this.bossX, this.bossY, 190, '#FFE66D');
-      this.spawnParticles(this.bossX, this.bossY, '#8AFFB8', 28, 340, 'star');
-      this.audio.playReward();
+      this.triggerBossBlastFinale(boss.name, boss.accentHex, this.bossX, this.bossY);
     } else {
       this.bossAnim.onBubbleHit(this.bossX - hitX, this.bossY - hitY);
       this.bossAnim.onBossHealthChanged(this.bossHealth, boss.health);
@@ -1696,16 +1721,7 @@ export class GameController {
 
     // Event-driven Boss Animation reaction strictly tied to this actual collision!
     if (this.bossHealth === 0) {
-      this.pendingBossAttackTimer = 0;
-      this.bossShield = [];
-      this.bossAnim.onBossDefeated();
-      this.spawnPopup(`${boss.name.toUpperCase()} DEFEATED!`, this.bossX, Math.max(108, this.bossY - 40), '#8AFFB8', 1.48);
-      this.spawnShockwave(this.bossX, this.bossY, 190, '#FFE66D');
-      this.spawnShockwave(this.bossX, this.bossY, 145, '#8AFFB8');
-      this.spawnParticles(this.bossX, this.bossY, '#8AFFB8', 28, 340, 'star');
-      this.spawnParticles(this.bossX, this.bossY, '#FFE66D', 22, 310, 'circle');
-      this.spawnParticles(this.bossX, this.bossY, boss.accentHex, 20, 290, 'ring');
-      this.audio.playReward();
+      this.triggerBossBlastFinale(boss.name, boss.accentHex, this.bossX, this.bossY);
     } else {
       if (isCriticalHit) {
         this.bossAnim.onCriticalHit(impactDirX, impactDirY);
@@ -1767,8 +1783,8 @@ export class GameController {
       this.starsEarned = calculateStars(this.score, this.level.starThresholds);
       this.rewardCoinsEarned = this.level.rewardCoins + (this.starsEarned - 1) * 5;
       this.pendingOutcome = 'victory';
-      // Give the boss's full death explosion sequence time to play out before Victory modal
-      this.pendingOutcomeTimer = this.level.boss ? 1.38 : 0.72;
+      // Give the full boss blast + sparkling bubble spray fountain time to play before Victory modal
+      this.pendingOutcomeTimer = this.level.boss ? 2.08 : 0.72;
       this.emitHud();
       return;
     }
@@ -1871,6 +1887,131 @@ export class GameController {
       maxLife: 0.95,
       scale,
     });
+  }
+
+  /**
+   * Dramatic two-phase finale whenever ANY boss reaches 0 HP:
+   * 1) Immediate massive screen blast + flash + triple shockwave + shake + BOOM
+   * 2) Radial fountain of sparkling glossy bubbles bursting outward across the screen
+   */
+  private triggerBossBlastFinale(bossName: string, accentHex: string, originX: number, originY: number): void {
+    this.pendingBossAttackTimer = 0;
+    // Pop any leftover protective shield bubbles into instant fireworks during the blast
+    for (const sb of this.bossShield) {
+      const p = getBossShieldBubblePos(
+        this.bossX,
+        this.bossY,
+        sb,
+        this.bossShieldAngle,
+        this.bossShieldProfile ?? undefined,
+        this.elapsed
+      );
+      this.popAnimations.push({ x: p.x, y: p.y, color: sb.color, age: 0 });
+      this.spawnParticles(p.x, p.y, BUBBLE_PALETTE[sb.color].light, 10, 240, 'star');
+    }
+    this.bossShield = [];
+    this.bossAnim.onBossDefeated();
+
+    this.bossDeathOriginX = originX;
+    this.bossDeathOriginY = originY;
+    this.bossDeathSeqActive = true;
+    this.bossDeathSeqTime = 0;
+    this.bossDeathSeqStage = 1;
+    this.bossBlastColor = accentHex || '#FFE66D';
+    this.bossBlastFlash = 1.0;
+    this.trauma = 1.0;
+
+    this.audio.playExplosion();
+    this.spawnShockwave(originX, originY, 260, '#FFFFFF');
+    this.spawnShockwave(originX, originY, 210, '#FFE66D');
+    this.spawnShockwave(originX, originY, 155, this.bossBlastColor);
+    this.spawnParticles(originX, originY, '#FFFFFF', 26, 390, 'spark');
+    this.spawnParticles(originX, originY, '#FFE66D', 24, 340, 'star');
+    this.spawnParticles(originX, originY, this.bossBlastColor, 20, 310, 'ring');
+    this.spawnPopup('BOOM!', originX, Math.max(108, originY - 22), '#FFF59D', 1.75);
+    this.spawnPopup(`${bossName.toUpperCase()} DEFEATED!`, originX, Math.max(146, originY + 26), '#8AFFB8', 1.32);
+  }
+
+  private spawnSparklingBubbleSpray(count: number, minSpeed: number, maxSpeed: number): void {
+    const colors: BubbleColor[] =
+      this.level.colors.length > 0 ? this.level.colors : ['red', 'blue', 'yellow', 'green', 'purple'];
+    const ox = this.bossDeathOriginX;
+    const oy = this.bossDeathOriginY;
+
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.24;
+      const spd = minSpeed + Math.random() * (maxSpeed - minSpeed);
+      const color = colors[i % colors.length];
+      this.fallingBubbles.push({
+        x: ox + Math.cos(ang) * (14 + Math.random() * 20),
+        y: oy + Math.sin(ang) * (14 + Math.random() * 20),
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 140 - Math.random() * 110,
+        color,
+        rotation: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 9,
+        scale: 0.72 + Math.random() * 0.44,
+      });
+      // Bursting bubble sparkles radiating from the explosion core
+      const px = ox + Math.cos(ang) * (36 + Math.random() * 68);
+      const py = oy + Math.sin(ang) * (36 + Math.random() * 68);
+      this.popAnimations.push({ x: px, y: py, color, age: Math.random() * 0.04 });
+      this.spawnParticles(px, py, BUBBLE_PALETTE[color].light, 4, 190, 'star');
+    }
+  }
+
+  private updateBossBlastFinale(dt: number): void {
+    if (this.bossBlastFlash > 0) {
+      this.bossBlastFlash = Math.max(0, this.bossBlastFlash - dt * 2.1);
+    }
+    if (!this.bossDeathSeqActive) return;
+
+    this.bossDeathSeqTime += dt;
+    const ox = this.bossDeathOriginX;
+    const oy = this.bossDeathOriginY;
+
+    // Stage 2 (0.28s): Secondary core blast right before the bubbles burst out!
+    if (this.bossDeathSeqStage === 1 && this.bossDeathSeqTime >= 0.28) {
+      this.bossDeathSeqStage = 2;
+      this.bossBlastFlash = 0.72;
+      this.trauma = Math.min(1, this.trauma + 0.75);
+      this.audio.playExplosion();
+      this.spawnShockwave(ox, oy, 240, '#FFE66D');
+      this.spawnParticles(ox, oy, '#FFAB70', 24, 380, 'spark');
+      this.spawnParticles(ox, oy, '#FFFFFF', 20, 320, 'circle');
+    }
+
+    // Stage 3 (0.46s): First big wave of sparkling glossy bubbles exploding outward!
+    if (this.bossDeathSeqStage === 2 && this.bossDeathSeqTime >= 0.46) {
+      this.bossDeathSeqStage = 3;
+      this.spawnSparklingBubbleSpray(18, 170, 340);
+      this.spawnShockwave(ox, oy, 280, '#8AFFB8');
+      this.audio.playPop(5);
+    }
+
+    // Stage 4 (0.76s): Second shimmering bubble fountain wave + victory chime!
+    if (this.bossDeathSeqStage === 3 && this.bossDeathSeqTime >= 0.76) {
+      this.bossDeathSeqStage = 4;
+      this.spawnSparklingBubbleSpray(16, 130, 290);
+      this.spawnParticles(ox, oy, '#8AFFB8', 26, 360, 'star');
+      this.spawnParticles(ox, oy, '#FFE66D', 20, 330, 'star');
+      this.audio.playReward();
+    }
+
+    // Stage 5 (1.14s): Final joyful sparkling bubble pop ring across the arena!
+    if (this.bossDeathSeqStage === 4 && this.bossDeathSeqTime >= 1.14) {
+      this.bossDeathSeqStage = 5;
+      const sparkleColors: BubbleColor[] = ['red', 'yellow', 'green', 'blue', 'purple'];
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const rx = ox + Math.cos(ang) * 125;
+        const ry = oy + Math.sin(ang) * 95;
+        const c = sparkleColors[i % sparkleColors.length];
+        this.popAnimations.push({ x: rx, y: ry, color: c, age: 0 });
+        this.spawnParticles(rx, ry, '#FFFFFF', 5, 160, 'star');
+      }
+      this.bossDeathSeqActive = false;
+    }
   }
 
   private updateParticles(dt: number): void {
@@ -2031,6 +2172,8 @@ export class GameController {
         shakeX,
         shakeY,
         dangerActive: (!this.level.boss && hasBubbleCrossedDangerLine(this.grid)) || this.movesLeft <= 4,
+        blastFlash: this.bossBlastFlash,
+        blastColor: this.bossBlastColor,
         boss: this.level.boss ? {
           worldId: this.level.boss.worldId,
           name: this.level.boss.name,
@@ -2051,11 +2194,25 @@ export class GameController {
           gaze: this.projectile ? {
             x: (this.projectile.x - this.bossX) / Math.max(1, Math.hypot(this.projectile.x - this.bossX, this.projectile.y - this.bossY)),
             y: (this.projectile.y - this.bossY) / Math.max(1, Math.hypot(this.projectile.x - this.bossX, this.projectile.y - this.bossY)),
-          } : undefined,
+          } : {
+            x: Math.cos(this.aimAngle) * 0.85,
+            y: Math.max(0.2, -Math.sin(this.aimAngle) * 0.5),
+          },
           shieldBubbles: this.bossShield,
           shieldRotation: this.bossShieldAngle,
           shieldProfile: this.bossShieldProfile ?? undefined,
           shieldTime: this.elapsed,
+          combatPose: {
+            threat: this.bossThreatLevel,
+            guardPulse: this.bossGuardPulse,
+            dodgeDir: this.bossDodgeDir,
+            aimX: this.projectile
+              ? (this.projectile.x - this.bossX) / Math.max(1, Math.hypot(this.projectile.x - this.bossX, this.projectile.y - this.bossY))
+              : Math.cos(this.aimAngle) * 0.72,
+            aimY: this.projectile
+              ? (this.projectile.y - this.bossY) / Math.max(1, Math.hypot(this.projectile.x - this.bossX, this.projectile.y - this.bossY))
+              : 0.65,
+          },
         } : null,
       },
       {

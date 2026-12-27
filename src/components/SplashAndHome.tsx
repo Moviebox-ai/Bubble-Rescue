@@ -10,6 +10,8 @@ import {
   Coins,
   Star,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { DEFAULT_DEVELOPER_NAME, subscribeDeveloperCredit } from '../firebase';
 import { WORLDS } from '../game/constants';
 import { SaveData } from '../game/types';
 import { AnimalSvg } from './AnimalSvg';
@@ -19,12 +21,19 @@ import {
   GublooLogo,
 } from './GublooBrand';
 
+function useDeveloperCredit(): string {
+  const [name, setName] = useState(DEFAULT_DEVELOPER_NAME);
+  useEffect(() => subscribeDeveloperCredit(setName), []);
+  return name;
+}
+
 interface SplashScreenProps {
   progress: number;
 }
 
 export function SplashScreen({ progress }: SplashScreenProps) {
   const forest = WORLDS[0];
+  const developerName = useDeveloperCredit();
   return (
     <div
       className="fixed inset-0 flex flex-col items-center justify-center p-6 overflow-hidden bg-[#1e513f]"
@@ -57,12 +66,20 @@ export function SplashScreen({ progress }: SplashScreenProps) {
         <BubbleRescueAdventureBanner className="mt-1" />
 
         <p
-          className="font-display text-sm sm:text-base font-bold tracking-[0.2em] text-[#FFFDF2] mt-3 mb-5 uppercase"
+          className="font-display text-sm sm:text-base font-bold tracking-[0.2em] text-[#FFFDF2] mt-3 uppercase"
           style={{
             textShadow: '0 2px 0 #3A2111, 1px 0 0 #3A2111, -1px 0 0 #3A2111',
           }}
         >
           Pop. Play. Rescue!
+        </p>
+        <p
+          className="font-display text-[11px] sm:text-xs font-bold tracking-[0.24em] text-[#FFE899] mt-1 mb-5 uppercase"
+          style={{
+            textShadow: '0 2px 0 #3A2111, 1px 0 0 #3A2111, -1px 0 0 #3A2111',
+          }}
+        >
+          Developer {developerName}
         </p>
 
         {/* Emerald-Gold-Sky loading progress bar matching game UI */}
@@ -109,6 +126,7 @@ export function HomeScreen({
   onToggleMusic,
 }: HomeScreenProps) {
   const forest = WORLDS[0];
+  const developerName = useDeveloperCredit();
 
   return (
     <div
@@ -226,6 +244,14 @@ export function HomeScreen({
             }}
           >
             Pop. Play. Rescue!
+          </p>
+          <p
+            className="font-display text-[10px] sm:text-xs font-bold tracking-[0.24em] text-[#FFE899] mt-0.5 uppercase"
+            style={{
+              textShadow: '0 2px 0 #3A2111, 1px 0 0 #3A2111, -1px 0 0 #3A2111',
+            }}
+          >
+            Developer {developerName}
           </p>
 
           {/* Warm sunlit animal trio with crowned mascot */}
