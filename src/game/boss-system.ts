@@ -124,3 +124,31 @@ export function getBossAttackProfile(phase: BossPhase, baseInterval: number): Bo
   }
   return { shotsRequired: safeInterval, frostTargets: 1, warning: 'FROST CURSE!' };
 }
+
+/** Unique, data-driven ability identity for each original boss. These profiles
+ * describe presentation/targeting intent and do not silently change board rules. */
+export interface BossAbilityProfile {
+  id: string;
+  title: string;
+  effect: 'burst' | 'fan' | 'chain' | 'rain' | 'freeze' | 'portal' | 'sweep' | 'slam' | 'pulse' | 'orbit';
+  warning: string;
+  visual: string;
+  targetCount: number;
+}
+
+export const BOSS_ABILITY_PROFILES: Record<string, BossAbilityProfile> = {
+  bubble_king: { id: 'rainbow_burst', title: 'Rainbow Bubble Burst', effect: 'burst', warning: 'RAINBOW CHARGE!', visual: 'rainbow-ring', targetCount: 3 },
+  emberjaw: { id: 'molten_fan', title: 'Molten Fan', effect: 'fan', warning: 'MOLTEN BLAST!', visual: 'ember-cone', targetCount: 3 },
+  voltix: { id: 'electric_chain', title: 'Electric Chain', effect: 'chain', warning: 'VOLTAGE SURGE!', visual: 'electric-arcs', targetCount: 4 },
+  glopzilla: { id: 'toxic_cluster', title: 'Toxic Cluster', effect: 'rain', warning: 'TOXIC RAIN!', visual: 'goo-droplets', targetCount: 3 },
+  cryonix: { id: 'frost_line', title: 'Frost Line', effect: 'freeze', warning: 'FROST LOCK!', visual: 'ice-shards', targetCount: 2 },
+  voidmancer: { id: 'void_rift', title: 'Void Rift', effect: 'portal', warning: 'RIFT OPENING!', visual: 'dark-portal', targetCount: 2 },
+  tentaclaw: { id: 'tentacle_sweep', title: 'Tentacle Sweep', effect: 'sweep', warning: 'TIDAL SWEEP!', visual: 'aqua-arc', targetCount: 3 },
+  gravok: { id: 'gravity_slam', title: 'Gravity Slam', effect: 'slam', warning: 'GRAVITY DROP!', visual: 'amber-shockwave', targetCount: 1 },
+  pyrocore: { id: 'reactor_pulse', title: 'Reactor Pulse', effect: 'pulse', warning: 'CORE OVERLOAD!', visual: 'magma-pulse', targetCount: 3 },
+  nebulord: { id: 'galactic_orbit', title: 'Galactic Orbit', effect: 'orbit', warning: 'COSMIC ALIGNMENT!', visual: 'nebula-orbits', targetCount: 4 },
+};
+
+export function getBossAbilityProfile(personality: string): BossAbilityProfile | null {
+  return BOSS_ABILITY_PROFILES[personality] ?? null;
+}

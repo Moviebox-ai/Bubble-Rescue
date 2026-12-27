@@ -56,6 +56,76 @@ function crest(ctx: CanvasRenderingContext2D, id: BossPersonality, p: Palette): 
   }
 }
 
+
+function drawUniqueBody(ctx: CanvasRenderingContext2D, id: BossPersonality, p: Palette, t: number): void {
+  const path = (fill: string, points: Array<[number, number]>) => {
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
+    for (let i=1;i<points.length;i++) ctx.lineTo(points[i][0], points[i][1]);
+    ctx.closePath(); ctx.fill();
+  };
+  switch (id) {
+    case 'bubble_king':
+      // Broad royal jelly silhouette with a lower mantle and crystal shoulder beads.
+      orb(ctx, 0, 3, 83, p); orb(ctx, 0, 54, 61, p);
+      for (const side of [-1,1]) { orb(ctx, side*68, -30, 25, p); orb(ctx, side*55, 63, 13, ['#FFF0A6','#F7AD31','#A45A17']); }
+      break;
+    case 'emberjaw':
+      // Angular obsidian plates and a furnace jaw.
+      path('#301C27',[[-73,-38],[-45,-78],[-10,-66],[22,-88],[69,-42],[80,38],[45,77],[0,86],[-54,69],[-82,18]]);
+      orb(ctx,0,-2,69,['#FFE2A1','#F65A30','#8C1838']);
+      for(const side of [-1,1]) path('#211923',[[side*42,-49],[side*76,-92],[side*67,-30]]);
+      ctx.fillStyle='#FFB52E'; ctx.beginPath(); ctx.ellipse(0,43,42,19,0,0,Math.PI*2); ctx.fill();
+      break;
+    case 'voltix':
+      // Rectangular reactor chassis with shoulder coils.
+      ctx.fillStyle='#244C78'; ctx.strokeStyle='#7DEBFF'; ctx.lineWidth=5;
+      ctx.beginPath(); ctx.roundRect(-70,-66,140,135,24); ctx.fill(); ctx.stroke();
+      orb(ctx,0,4,47,['#E8FFFF','#20C8F5','#1454A0']);
+      for(const side of [-1,1]) { ctx.strokeStyle='#A5F3FC'; ctx.lineWidth=7; ctx.beginPath(); ctx.ellipse(side*78,-5,17,43,side*.2,0,Math.PI*2); ctx.stroke(); }
+      break;
+    case 'glopzilla':
+      // Uneven goo silhouette with drips and soft lobes.
+      orb(ctx,-24,8,66,p); orb(ctx,35,13,57,p); orb(ctx,0,-42,48,p);
+      for(let i=0;i<5;i++){ const x=-48+i*24; ctx.fillStyle=p[1]; ctx.beginPath(); ctx.moveTo(x-8,48); ctx.quadraticCurveTo(x,82+Math.sin(t*3+i)*5,x+8,48); ctx.fill(); }
+      break;
+    case 'cryonix':
+      // Faceted ice prism with sharp shoulders.
+      path('#BDEFFF',[[-76,-24],[-48,-70],[-18,-55],[0,-91],[23,-53],[54,-73],[78,-19],[60,57],[0,84],[-62,54]]);
+      path('#5BBDEB',[[-48,-22],[0,-70],[52,-22],[28,52],[-28,52]]);
+      path('#E8FCFF',[[-8,-50],[0,-79],[12,-48],[0,25]]);
+      break;
+    case 'voidmancer':
+      // Tapered floating cloak around a dark orb core.
+      ctx.fillStyle='#32104F'; ctx.beginPath(); ctx.moveTo(0,-82); ctx.bezierCurveTo(83,-56,74,45,38,72); ctx.lineTo(0,55); ctx.lineTo(-38,72); ctx.bezierCurveTo(-74,45,-83,-56,0,-82); ctx.fill();
+      orb(ctx,0,-3,53,['#F9B9FF','#C14BE9','#29103F']);
+      ctx.strokeStyle='#F0ABFC'; ctx.lineWidth=5; ctx.beginPath(); ctx.ellipse(0,0,75,32,t*.3,0,Math.PI*2); ctx.stroke();
+      break;
+    case 'tentaclaw':
+      // Distinct central mantle with six independently waving tentacles.
+      for(let i=0;i<6;i++){ const a=i*Math.PI/3+t*.18; const x=Math.cos(a)*78,y=Math.sin(a)*68; ctx.strokeStyle=p[1]; ctx.lineWidth=17; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(Math.cos(a)*35,Math.sin(a)*30); ctx.quadraticCurveTo(x+Math.sin(t+i)*13,y-20,x,y); ctx.stroke(); }
+      orb(ctx,0,-3,59,p); orb(ctx,0,43,31,['#C0FFF3','#23C5BD','#21669B']);
+      break;
+    case 'gravok':
+      // Segmented monolith made of floating rock plates.
+      path('#625047',[[-65,-55],[-23,-75],[20,-68],[67,-35],[75,34],[32,77],[-38,69],[-76,20]]);
+      for(const [x,y,r] of [[-47,-40,24],[43,-35,26],[-48,39,22],[48,40,24]] as number[][]) orb(ctx,x,y,r,['#FFF0B0','#E5A238','#865335']);
+      orb(ctx,0,0,31,['#FFF8D0','#F59E0B','#7C2D12']);
+      break;
+    case 'pyrocore':
+      // Obsidian shell with a visible molten reactor.
+      path('#211B2B',[[-70,-45],[-35,-82],[0,-60],[36,-83],[73,-38],[62,48],[24,80],[-34,78],[-72,35]]);
+      orb(ctx,0,4,51,['#FFF0A0','#F13D54','#781E51']);
+      for(let i=0;i<8;i++){ const a=i*Math.PI/4; orb(ctx,Math.cos(a)*78,Math.sin(a)*67,8,['#FFE5A5','#F97316','#991B1B']); }
+      break;
+    case 'nebulord':
+      // Cosmic orb surrounded by three tilted orbital rings.
+      orb(ctx,0,0,68,['#E7C5FF','#7859FF','#272A86']);
+      for(let i=0;i<3;i++){ ctx.save(); ctx.rotate(t*.22+i*Math.PI/3); ctx.strokeStyle=['#F0ABFC','#38BDF8','#FDE68A'][i]; ctx.lineWidth=5; ctx.beginPath(); ctx.ellipse(0,0,99,34,0,0,Math.PI*2); ctx.stroke(); ctx.restore(); }
+      break;
+    default: orb(ctx,0,0,82,p);
+  }
+}
+
 /** Procedural, articulated bubble creature. Coordinates are normalized to a 286px sprite. */
 export function drawLivingBubbleBoss(
   ctx: CanvasRenderingContext2D, id: BossPersonality, size: number,
@@ -87,7 +157,7 @@ export function drawLivingBubbleBoss(
     ctx.restore();
   }
   ctx.save(); ctx.scale(1+wave*.025,1-wave*.025);
-  orb(ctx,0,0,88,p);
+  drawUniqueBody(ctx,id,p,t);
   // Translucent-looking inner bubbles and rim reflections.
   for(let i=0;i<5;i++) {
     const a=i*2.4+t*.55;

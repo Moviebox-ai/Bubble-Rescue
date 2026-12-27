@@ -48,6 +48,7 @@ import {
   computeBossArenaTrajectory,
   computeExpectedRescuedFromBoss,
   getBossAttackProfile,
+  getBossAbilityProfile,
   getBossPhase,
   isBossAttackDue,
 } from './boss-system';
@@ -1169,6 +1170,7 @@ export class GameController {
     if (this.bossHealth <= 0) return;
     const phase = getBossPhase(this.bossHealth, boss.health);
     const attack = getBossAttackProfile(phase, boss.attackEveryShots);
+    const uniqueAbility = getBossAbilityProfile(boss.personality ?? '');
     this.bossShotsSinceAttack++;
     if (!isBossAttackDue(this.bossShotsSinceAttack, attack.shotsRequired)) return;
     this.bossShotsSinceAttack = 0;
@@ -1181,7 +1183,7 @@ export class GameController {
     const targets = [...this.grid.values()]
       .filter((cell) => !cell.frost)
       .sort((a, b) => b.row - a.row || Math.abs(a.col - 4) - Math.abs(b.col - 4))
-      .slice(0, attack.frostTargets);
+      .slice(0, Math.max(1, Math.min(5, uniqueAbility?.targetCount ?? attack.frostTargets)));
     for (const target of targets) {
       target.frost = true;
       target.wobble = 1;
@@ -1189,7 +1191,7 @@ export class GameController {
       this.spawnShockwave(point.x, point.y, phase === 3 ? 82 : 66, phase === 3 ? '#FF7C91' : '#9CE8FF');
       this.spawnParticles(point.x, point.y, phase === 3 ? '#FFB0C0' : '#B8F0FF', 12, 180, 'spark');
     }
-    this.spawnPopup(attack.warning, LAUNCHER_X, 108, phase === 3 ? '#FF9BAE' : '#A8EFFF', 1.2);
+    this.spawnPopup(uniqueAbility?.warning ?? attack.warning, LAUNCHER_X, 108, phase === 3 ? '#FF9BAE' : (boss.accentHex ?? '#A8EFFF'), 1.2);
     this.audio.playLightning();
   }
 
