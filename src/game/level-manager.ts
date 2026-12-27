@@ -538,6 +538,76 @@ function generateProceduralLevel(levelNumber: number): LevelConfig {
   };
 }
 
+/**
+ * Create a fresh attempt layout without mutating the cached level blueprint.
+ * The top-row anchors stay on row 0; every other bubble is reassigned to a
+ * randomly shuffled valid board coordinate so replaying a level feels fresh.
+ */
+export function createLevelAttempt(
+  levelNumber: number,
+  random: () => number = Math.random
+): LevelConfig {
+  const base = getLevelConfig(levelNumber);
+  const bubbles = base.bubbles.map((bubble) => ({ ...bubble }));
+  if (bubbles.length < 2) {
+    return { ...base, bubbles };
+  }
+
+  const topRowBubbles = bubbles.filter((bubble) => bubble.row === 0);
+  const lowerBubbles = bubbles.filter((bubble) => bubble.row !== 0);
+  const maxRow = bubbles.reduce((max, bubble) => Math.max(max, bubble.row), 0);
+
+  const shuffle = <T,>(items: T[]): T[] => {
+    const result = [...items];
+    for (let i = result.length - 1; i > 0; i--) {
+      const sample = random();
+      const safeSample = Number.isFinite(sample) ? Math.min(0.999999999, Math.max(0, sample)) : 0;
+      const j = Math.floor(safeSample * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+  };
+
+  const topPositions = shuffle(
+    Array.from({ length: getRowCols(0) }, (_, col) => ({ row: 0, col }))
+  ).slice(0, topRowBubbles.length);
+  const lowerPositions: Array<{ row: number; col: number }> = [];
+  for (let row = 1; row <= maxRow; row++) {
+    for (let col = 0; col < getRowCols(row); col++) {
+      lowerPositions.push({ row, col });
+    }
+  }
+  const shuffledLowerPositions = shuffle(lowerPositions).slice(0, lowerBubbles.length);
+
+  topRowBubbles.forEach((bubble, index) => {
+    bubble.row = topPositions[index].row;
+    bubble.col = topPositions[index].col;
+  });
+  lowerBubbles.forEach((bubble, index) => {
+    bubble.row = shuffledLowerPositions[index].row;
+    bubble.col = shuffledLowerPositions[index].col;
+  });
+
+  // Avoid returning the exact authored layout if a random shuffle happens to
+  // reproduce it (for example, on a small board).
+  const unchanged = bubbles.every((bubble, index) =>
+    bubble.row === base.bubbles[index].row && bubble.col === base.bubbles[index].col
+  );
+  if (unchanged && lowerBubbles.length >= 2) {
+    const first = lowerBubbles[0];
+    const second = lowerBubbles[1];
+    [first.row, second.row] = [second.row, first.row];
+    [first.col, second.col] = [second.col, first.col];
+  } else if (unchanged && topRowBubbles.length >= 2) {
+    [topRowBubbles[0].col, topRowBubbles[1].col] = [
+      topRowBubbles[1].col,
+      topRowBubbles[0].col,
+    ];
+  }
+
+  return { ...base, bubbles };
+}
+
 let cachedLevels: LevelConfig[] | null = null;
 
 export function getAllLevels(): LevelConfig[] {

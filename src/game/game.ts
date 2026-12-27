@@ -37,7 +37,7 @@ import {
   PROJECTILE_SPEED,
   WORLDS,
 } from './constants';
-import { getLevelConfig } from './level-manager';
+import { createLevelAttempt, getLevelConfig } from './level-manager';
 import { calculateBossDamage, getBossAttackProfile, getBossPhase, isBossAttackDue } from './boss-system';
 import {
   AIM_BOOSTER_MAX_BOUNCES,
@@ -237,7 +237,7 @@ export class GameController {
       unlockedPowerUps: PowerUpType[];
     }
   ): void {
-    this.level = getLevelConfig(levelNumber);
+    this.level = createLevelAttempt(levelNumber);
     this.grid.clear();
     this.nextId = 1;
     for (const b of this.level.bubbles) {
