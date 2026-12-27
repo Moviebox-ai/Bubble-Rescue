@@ -36,7 +36,7 @@ function getPreviousDateKey(dateKey: string): string | null {
 export function createDefaultSave(todayKey: string = getTodayKey()): SaveData {
   return {
     version: 1,
-    coins: 240,
+    coins: 100,
     highestUnlockedLevel: 1,
     levelStars: {},
     levelBestScores: {},
@@ -79,7 +79,7 @@ export function createDefaultSave(todayKey: string = getTodayKey()): SaveData {
       dateKey: todayKey,
       targetRescues: 5,
       progressRescues: 0,
-      rewardCoins: 120,
+      rewardCoins: 75,
       claimed: false,
     },
     leaderboard: [],
@@ -406,7 +406,7 @@ export function recordLevelVictory(
           dateKey: today,
           targetRescues: 5,
           progressRescues: Math.min(5, params.rescuedAnimals.length),
-          rewardCoins: 120,
+          rewardCoins: 75,
           claimed: false,
         };
 

@@ -1765,7 +1765,7 @@ export class GameController {
         }
       }
       this.starsEarned = calculateStars(this.score, this.level.starThresholds);
-      this.rewardCoinsEarned = this.level.rewardCoins + (this.starsEarned - 1) * 15;
+      this.rewardCoinsEarned = this.level.rewardCoins + (this.starsEarned - 1) * 5;
       this.pendingOutcome = 'victory';
       // Give the boss's full death explosion sequence time to play out before Victory modal
       this.pendingOutcomeTimer = this.level.boss ? 1.38 : 0.72;
