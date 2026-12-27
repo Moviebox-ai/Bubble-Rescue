@@ -78,6 +78,9 @@ function createInitialHud(save: SaveData): HudSnapshot {
     bossAttacks: 0,
     bossPhase: 1,
     bossWeakColor: null,
+    bossZone: null,
+    bossSpecialAttack: null,
+    bossIntroActive: false,
   };
 }
 

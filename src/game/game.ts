@@ -51,7 +51,8 @@ import {
   getBossPhase,
   isBossAttackDue,
 } from './boss-system';
-import { BUBBLE_KING_SHEET_MAP, BubbleKingAnimationId } from './bubble-king-atlas';
+import { BossAnimationController, BossHealthStage } from './boss-animation';
+import { BubbleKingAnimationId } from './bubble-king-atlas';
 import {
   AIM_BOOSTER_MAX_BOUNCES,
   AIM_BOOSTER_MAX_STEPS,
@@ -148,9 +149,10 @@ export class GameController {
   private bossHealth = 0;
   private bossAttacks = 0;
   private bossShotsSinceAttack = 0;
-  private bossAnimState: BubbleKingAnimationId = 'idle';
-  private bossAnimTime = 0;
-  private bossAnimHoldTimer = 0;
+  private bossAnim = new BossAnimationController();
+  private pendingBossAttackTimer = 0;
+  private pendingBossAttackSpecial = false;
+  private bossIntroTimer = 0;
   private bossX = BOSS_ARENA_X;
   private bossY = BOSS_ARENA_Y;
   private bossWeakColor: BubbleColor = 'red';
@@ -298,9 +300,15 @@ export class GameController {
     this.bossHealth = this.level.boss?.health ?? 0;
     this.bossAttacks = 0;
     this.bossShotsSinceAttack = 0;
-    this.bossAnimState = 'idle';
-    this.bossAnimTime = 0;
-    this.bossAnimHoldTimer = 0;
+    this.pendingBossAttackTimer = 0;
+    this.pendingBossAttackSpecial = false;
+    this.bossIntroTimer = this.level.boss?.cinematicIntro ? 2.6 : 0;
+    this.bossAnim.reset(
+      this.level.boss?.worldId ?? 'forest',
+      this.bossHealth,
+      this.level.boss?.health ?? 0,
+      this.level.boss?.personality
+    );
     this.bossX = BOSS_ARENA_X;
     this.bossY = BOSS_ARENA_Y;
     this.bossWeakColor = pickRandomColor(this.level.colors);
@@ -512,6 +520,9 @@ export class GameController {
       bossAttacks: this.bossAttacks,
       bossPhase: getBossPhase(this.bossHealth, this.level.boss?.health ?? 0),
       bossWeakColor: this.level.boss ? this.bossWeakColor : null,
+      bossZone: this.level.boss?.zone ?? null,
+      bossSpecialAttack: this.level.boss?.specialAttack ?? null,
+      bossIntroActive: this.bossIntroTimer > 0,
     };
   }
 
@@ -525,6 +536,15 @@ export class GameController {
       document.body.dataset.state = 'gameover';
     } else {
       document.body.dataset.state = this.phase;
+    }
+    if (this.level.boss) {
+      document.body.dataset.bossState = this.bossAnim.snapshot.state;
+      document.body.dataset.bossHpStage = this.bossAnim.snapshot.healthStage;
+      document.body.dataset.bossHits = String(this.bossAnim.snapshot.hitCount);
+    } else {
+      delete document.body.dataset.bossState;
+      delete document.body.dataset.bossHpStage;
+      delete document.body.dataset.bossHits;
     }
   }
 
@@ -751,22 +771,51 @@ export class GameController {
       }
     }
 
-    // Always advance the giant boss's live animation and gentle arena patrol sway
+    // Always advance the giant boss's live animation controller and gentle arena patrol sway
     if (this.level.boss) {
-      this.bossAnimTime += dt;
+      if (this.bossIntroTimer > 0) {
+        this.bossIntroTimer = Math.max(0, this.bossIntroTimer - dt);
+        if (this.bossIntroTimer === 0) this.emitHud();
+      }
+      this.bossAnim.update(dt);
+      const snap = this.bossAnim.snapshot;
       if (this.bossHealth > 0) {
         const phase = getBossPhase(this.bossHealth, this.level.boss.health);
+        const stageBoost =
+          snap.healthStage === 'critical'
+            ? 1.38
+            : snap.healthStage === 'angry'
+            ? 1.18
+            : snap.healthStage === 'aggressive'
+            ? 1.06
+            : 1.0;
         const swayAmp = phase === 3 ? 42 : phase === 2 ? 26 : 14;
-        const swaySpeed = 0.85 + phase * 0.28;
+        const swaySpeed = (0.85 + phase * 0.28) * stageBoost;
         this.bossX = BOSS_ARENA_X + Math.sin(this.elapsed * swaySpeed) * swayAmp;
-        this.bossY = BOSS_ARENA_Y + Math.sin(this.elapsed * 2.1) * 10;
+        this.bossY = BOSS_ARENA_Y + Math.sin(this.elapsed * 2.1 * stageBoost) * 10;
       }
-      if (this.bossAnimState !== 'idle' && this.bossAnimState !== 'death') {
-        this.bossAnimHoldTimer -= dt;
-        if (this.bossAnimHoldTimer <= 0) {
-          this.bossAnimState = 'idle';
-          this.bossAnimTime = 0;
-          this.bossAnimHoldTimer = 0;
+
+      // Fire any queued boss counterattack right AFTER the hit reaction visibly lands
+      if (this.pendingBossAttackTimer > 0 && this.bossHealth > 0) {
+        this.pendingBossAttackTimer -= dt;
+        if (this.pendingBossAttackTimer <= 0) {
+          this.pendingBossAttackTimer = 0;
+          const isSpecial = this.pendingBossAttackSpecial;
+          this.pendingBossAttackSpecial = false;
+          this.fireBossCounterattackVisuals(isSpecial);
+        }
+      }
+
+      if (typeof document !== 'undefined') {
+        if (document.body.dataset.bossState !== snap.state) {
+          document.body.dataset.bossState = snap.state;
+        }
+        if (document.body.dataset.bossHpStage !== snap.healthStage) {
+          document.body.dataset.bossHpStage = snap.healthStage;
+        }
+        const hitStr = String(snap.hitCount);
+        if (document.body.dataset.bossHits !== hitStr) {
+          document.body.dataset.bossHits = hitStr;
         }
       }
     }
@@ -1110,15 +1159,75 @@ export class GameController {
   }
 
   private triggerBossAnimation(state: BubbleKingAnimationId): void {
-    this.bossAnimState = state;
-    this.bossAnimTime = 0;
-    if (state === 'idle' || state === 'death') {
-      this.bossAnimHoldTimer = 0;
-      return;
+    switch (state) {
+      case 'death':
+        this.bossAnim.onBossDefeated();
+        break;
+      case 'special':
+        this.bossAnim.onBossSpecialAttack();
+        break;
+      case 'attack':
+        this.bossAnim.onBossAttack();
+        break;
+      case 'damage':
+        this.bossAnim.onHeavyBubbleHit(0, -1);
+        break;
+      case 'idle':
+      default:
+        break;
     }
-    const spec = BUBBLE_KING_SHEET_MAP[state];
-    // Hold one full cycle of the 6-frame animation before smoothly returning to idle
-    this.bossAnimHoldTimer = spec.frameCount / spec.defaultFps;
+  }
+
+  private fireBossCounterattackVisuals(isSpecial: boolean): void {
+    const boss = this.level.boss;
+    if (!boss || this.bossHealth <= 0) return;
+    if (isSpecial) {
+      this.bossAnim.onBossSpecialAttack();
+    } else {
+      this.bossAnim.onBossAttack();
+    }
+    const phase = getBossPhase(this.bossHealth, boss.health);
+    this.spawnShockwave(
+      this.bossX,
+      this.bossY,
+      phase === 3 ? 168 : isSpecial ? 148 : 126,
+      phase === 3 ? '#FF6B85' : isSpecial ? '#FFE66D' : boss.accentHex
+    );
+    this.spawnParticles(
+      this.bossX,
+      this.bossY,
+      phase === 3 ? '#FF9BAE' : isSpecial ? '#FFF59D' : '#C9F0FF',
+      isSpecial ? 22 : 16,
+      isSpecial ? 250 : 210,
+      'spark'
+    );
+    this.spawnPopup(
+      isSpecial && boss.specialAttack
+        ? boss.specialAttack.toUpperCase() + '!'
+        : phase === 3
+        ? 'BOSS ENRAGED!'
+        : 'BOSS ROAR!',
+      this.bossX,
+      Math.max(112, this.bossY - 76),
+      phase === 3 ? '#FF9BAE' : '#A8EFFF',
+      1.18
+    );
+    this.audio.playLightning();
+  }
+
+  private spawnHealthStagePopup(stage: BossHealthStage): void {
+    if (stage === 'aggressive') {
+      this.spawnPopup('BOSS AGGRESSIVE!', this.bossX, Math.max(106, this.bossY - 88), '#FCD34D', 1.12);
+      this.spawnShockwave(this.bossX, this.bossY, 138, '#FBBF24');
+    } else if (stage === 'angry') {
+      this.spawnPopup('BOSS ANGRY!', this.bossX, Math.max(106, this.bossY - 88), '#FB7185', 1.24);
+      this.spawnShockwave(this.bossX, this.bossY, 156, '#FB7185');
+      this.spawnParticles(this.bossX, this.bossY, '#FDA4AF', 22, 260, 'spark');
+    } else if (stage === 'critical') {
+      this.spawnPopup('CRITICAL HP!', this.bossX, Math.max(106, this.bossY - 88), '#FF4D6D', 1.34);
+      this.spawnShockwave(this.bossX, this.bossY, 178, '#FF4D6D');
+      this.spawnParticles(this.bossX, this.bossY, '#FFE66D', 28, 300, 'star');
+    }
   }
 
   private resolveBossArenaHit(
@@ -1132,6 +1241,14 @@ export class GameController {
     this.projectile = null;
 
     const hit = computeBossArenaDamage(color, this.bossWeakColor, Boolean(special));
+    const prevStage = this.bossAnim.snapshot.healthStage;
+    const isCriticalHit = Boolean(special);
+    const isHeavyHit = !isCriticalHit && hit.isCritical;
+
+    // Direction away from the exact collision impact point so recoil pushes backward organically.
+    const impactDirX = this.bossX - x;
+    const impactDirY = this.bossY - y;
+
     this.bossHealth = Math.max(0, this.bossHealth - hit.damage);
     this.combo = hit.isCritical ? this.combo + 1 : 1;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
@@ -1139,8 +1256,9 @@ export class GameController {
     const gained = Math.round(hit.damage * 240 * (hit.isCritical ? 1.5 : 1) + this.combo * 45);
     this.score += gained;
 
-    this.hitstopTimer = hit.isCritical ? 0.06 : 0.035;
-    this.trauma = Math.min(1, this.trauma + (hit.isCritical ? 0.52 : 0.25));
+    // Distinct hitstop & screen shake by impact severity
+    this.hitstopTimer = isCriticalHit ? 0.068 : isHeavyHit ? 0.05 : 0.032;
+    this.trauma = Math.min(1, this.trauma + (isCriticalHit ? 0.64 : isHeavyHit ? 0.44 : 0.24));
     this.audio.playPop(hit.isCritical ? Math.max(3, this.combo) : 1);
     if (special === 'bomb' || special === 'fire') {
       this.audio.playExplosion();
@@ -1149,9 +1267,33 @@ export class GameController {
       this.lightningBeam = { active: true, x: this.bossX, life: 0.34, maxLife: 0.34 };
     }
 
-    this.spawnShockwave(x, y, hit.isCritical ? 128 : 88, hit.isCritical ? '#FFE66D' : BUBBLE_PALETTE[color].light);
-    this.spawnParticles(x, y, hit.isCritical ? '#FFE46B' : BUBBLE_PALETTE[color].light, hit.isCritical ? 24 : 14, 240, 'star');
-    this.spawnPopup(`-${hit.damage} HP`, x, Math.max(96, y - 34), hit.isCritical ? '#FFE66D' : '#FFFFFF', hit.isCritical ? 1.32 : 1.08);
+    // Impact-point colorful bubble burst + hit sparks scaled by Normal / Heavy / Critical tier
+    const burstColor = BUBBLE_PALETTE[color].light;
+    const burstMain = BUBBLE_PALETTE[color].main;
+    this.spawnShockwave(
+      x,
+      y,
+      isCriticalHit ? 142 : isHeavyHit ? 114 : 78,
+      isCriticalHit ? '#FF4D6D' : isHeavyHit ? '#FFE66D' : burstColor
+    );
+    this.spawnParticles(x, y, burstColor, isCriticalHit ? 20 : isHeavyHit ? 14 : 8, isCriticalHit ? 260 : 195, 'circle');
+    this.spawnParticles(x, y, burstMain, isCriticalHit ? 14 : isHeavyHit ? 10 : 5, isCriticalHit ? 220 : 165, 'ring');
+    this.spawnParticles(
+      x,
+      y,
+      isCriticalHit ? '#FFE66D' : isHeavyHit ? '#FFF5B2' : burstColor,
+      isCriticalHit ? 18 : isHeavyHit ? 10 : 5,
+      isCriticalHit ? 290 : 210,
+      'star'
+    );
+
+    this.spawnPopup(
+      `-${hit.damage} HP`,
+      x,
+      Math.max(96, y - 34),
+      isCriticalHit ? '#FF9BAE' : isHeavyHit ? '#FFE66D' : '#FFFFFF',
+      isCriticalHit ? 1.42 : isHeavyHit ? 1.28 : 1.06
+    );
     if (hit.label) {
       this.spawnPopup(hit.label, this.bossX, Math.max(118, this.bossY - 64), special ? '#FF9BF5' : '#8AFFB8', 1.24);
     }
@@ -1180,36 +1322,47 @@ export class GameController {
       this.rescuedAnims.push(...createRescueAnimations(events, LAUNCHER_X, 24));
     }
 
+    // Event-driven Boss Animation reaction strictly tied to this actual collision!
     if (this.bossHealth === 0) {
-      this.triggerBossAnimation('death');
+      this.pendingBossAttackTimer = 0;
+      this.bossAnim.onBossDefeated();
       this.spawnPopup(`${boss.name.toUpperCase()} DEFEATED!`, this.bossX, Math.max(108, this.bossY - 40), '#8AFFB8', 1.48);
-      this.spawnShockwave(this.bossX, this.bossY, 175, '#8AFFB8');
-      this.spawnParticles(this.bossX, this.bossY, '#8AFFB8', 40, 340, 'star');
+      this.spawnShockwave(this.bossX, this.bossY, 190, '#FFE66D');
+      this.spawnShockwave(this.bossX, this.bossY, 145, '#8AFFB8');
+      this.spawnParticles(this.bossX, this.bossY, '#8AFFB8', 28, 340, 'star');
+      this.spawnParticles(this.bossX, this.bossY, '#FFE66D', 22, 310, 'circle');
+      this.spawnParticles(this.bossX, this.bossY, boss.accentHex, 20, 290, 'ring');
       this.audio.playReward();
     } else {
-      this.triggerBossAnimation('damage');
-      // Shift the boss's weak-color aura after a critical/special hit so players actively swap bubbles!
+      if (isCriticalHit) {
+        this.bossAnim.onCriticalHit(impactDirX, impactDirY);
+      } else if (isHeavyHit) {
+        this.bossAnim.onHeavyBubbleHit(impactDirX, impactDirY);
+      } else {
+        this.bossAnim.onBubbleHit(impactDirX, impactDirY);
+      }
+
+      this.bossAnim.onBossHealthChanged(this.bossHealth, boss.health);
+      const nextStage = this.bossAnim.snapshot.healthStage;
+      if (nextStage !== prevStage) {
+        this.spawnHealthStagePopup(nextStage);
+      }
+
+      // Shift the boss's weak-color aura after a critical/heavy hit so players actively swap bubbles!
       if (hit.isCritical) {
         const alt = this.level.colors.filter((c) => c !== this.bossWeakColor);
         this.bossWeakColor = pickRandomColor(alt.length > 0 ? alt : this.level.colors);
       }
+
+      // Schedule boss counterattack right after the hit reaction visibly plays so hits are never overwritten!
       const phase = getBossPhase(this.bossHealth, boss.health);
       const attack = getBossAttackProfile(phase, boss.attackEveryShots);
       this.bossShotsSinceAttack++;
       if (isBossAttackDue(this.bossShotsSinceAttack, attack.shotsRequired)) {
         this.bossShotsSinceAttack = 0;
         this.bossAttacks++;
-        this.triggerBossAnimation(phase >= 2 ? 'special' : 'attack');
-        this.spawnShockwave(this.bossX, this.bossY, phase === 3 ? 165 : 132, phase === 3 ? '#FF6B85' : boss.accentHex);
-        this.spawnParticles(this.bossX, this.bossY, phase === 3 ? '#FF9BAE' : '#C9F0FF', 18, 220, 'spark');
-        this.spawnPopup(
-          phase === 3 ? 'BOSS ENRAGED!' : phase === 2 ? 'POWER SURGE!' : 'BOSS ROAR!',
-          this.bossX,
-          Math.max(112, this.bossY - 76),
-          phase === 3 ? '#FF9BAE' : '#A8EFFF',
-          1.22
-        );
-        this.audio.playLightning();
+        this.pendingBossAttackSpecial = phase >= 2;
+        this.pendingBossAttackTimer = isCriticalHit ? 0.52 : 0.42;
       }
     }
 
@@ -1241,8 +1394,8 @@ export class GameController {
       this.starsEarned = calculateStars(this.score, this.level.starThresholds);
       this.rewardCoinsEarned = this.level.rewardCoins + (this.starsEarned - 1) * 15;
       this.pendingOutcome = 'victory';
-      // Give Bubble King's death explosion sprite sequence time to play out before Victory modal
-      this.pendingOutcomeTimer = this.level.boss ? 1.15 : 0.72;
+      // Give the boss's full death explosion sequence time to play out before Victory modal
+      this.pendingOutcomeTimer = this.level.boss ? 1.38 : 0.72;
       this.emitHud();
       return;
     }
@@ -1505,8 +1658,9 @@ export class GameController {
           phase: getBossPhase(this.bossHealth, this.level.boss.health),
           healthRatio: this.bossHealth / this.level.boss.health,
           defeated: this.bossHealth <= 0,
-          animState: this.bossAnimState,
-          animTime: this.bossAnimTime,
+          animState: this.bossAnim.snapshot.spriteSheet,
+          animTime: this.bossAnim.snapshot.stateTime,
+          animSnapshot: this.bossAnim.snapshot,
         } : null,
       },
       {

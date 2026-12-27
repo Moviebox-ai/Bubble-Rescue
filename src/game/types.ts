@@ -107,6 +107,22 @@ export interface AchievementDef {
 }
 
 export interface BossConfig {
+  id?: string;
+  zone?: string;
+  theme?: string;
+  personality?:
+    | 'bubble_king'
+    | 'emberjaw'
+    | 'voltix'
+    | 'glopzilla'
+    | 'cryonix'
+    | 'voidmancer'
+    | 'tentaclaw'
+    | 'gravok'
+    | 'pyrocore'
+    | 'nebulord';
+  specialAttack?: string;
+  cinematicIntro?: boolean;
   worldId: WorldId;
   name: string;
   icon: string;
@@ -277,4 +293,7 @@ export interface HudSnapshot {
   bossAttacks: number;
   bossPhase: 1 | 2 | 3;
   bossWeakColor: BubbleColor | null;
+  bossZone: string | null;
+  bossSpecialAttack: string | null;
+  bossIntroActive: boolean;
 }

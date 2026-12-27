@@ -1,4 +1,5 @@
 import { ANIMAL_IDS, ALL_COLORS, spriteAssetUrl, WORLDS } from './constants';
+import { getBossRosterEntryByLevel } from './boss-roster';
 import { getRowCols } from './collision';
 import { AnimalId, BubbleColor, LevelConfig, WorldId } from './types';
 
@@ -85,14 +86,24 @@ export const WORLD_BOSS_DEFS: Record<
 };
 
 export function getBossConfig(levelNumber: number): LevelConfig['boss'] {
-  if (levelNumber < 20 || levelNumber > 100 || levelNumber % 20 !== 0) return undefined;
-  const worldId = getWorldForLevel(levelNumber);
-  const worldIndex = WORLDS.findIndex((world) => world.id === worldId);
+  const entry = getBossRosterEntryByLevel(levelNumber);
+  if (!entry) return undefined;
   return {
-    worldId,
-    ...WORLD_BOSS_DEFS[worldId],
-    health: 12 + Math.max(0, worldIndex) * 2,
-    attackEveryShots: 3,
+    id: entry.id,
+    zone: entry.zone,
+    theme: entry.theme,
+    personality: entry.personality,
+    specialAttack: entry.specialAttack,
+    cinematicIntro: entry.cinematicIntro,
+    worldId: entry.worldId,
+    name: entry.name,
+    icon: entry.icon,
+    portraitUrl: entry.characterImageUrl,
+    accentHex: entry.accentHex,
+    barGradient: entry.barGradient,
+    barBackground: entry.barBackground,
+    health: entry.healthConfig.baseHealth,
+    attackEveryShots: entry.healthConfig.attackEveryShots,
   };
 }
 

@@ -26,6 +26,14 @@ import {
   isBossAttackDue,
 } from './boss-system';
 import {
+  BOSS_PERSONALITIES,
+  BossAnimationController,
+  getBossHealthStage,
+  getBossPersonality,
+  getBossSpriteSheetId,
+} from './boss-animation';
+import { BOSS_ROSTER_100, PRESERVED_LEGACY_BOSS_ASSETS } from './boss-roster';
+import {
   advanceAnimationTime,
   BUBBLE_KING_SHEETS,
   clampSpriteFps,
@@ -262,11 +270,13 @@ test('boss damage scales with cleared bubbles and special shots', () => {
   assert.equal(isBossAttackDue(1, 0), true);
 });
 
-test('boss encounters are assigned only to world finale levels with distinct bosses and increasing health', () => {
-  const expected = [20, 40, 60, 80, 100];
+test('boss encounters assign 10 unique bosses every 10 levels with increasing health and full animation specs', () => {
+  const expected = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
   const seenNames = new Set<string>();
   const seenPortraits = new Set<string>();
-  const seenWorlds = new Set<string>();
+  const seenPersonalities = new Set<string>();
+  let prevHp = 0;
+
   for (let level = 1; level <= 100; level++) {
     const boss = getBossConfig(level);
     assert.equal(Boolean(boss), expected.includes(level), `Unexpected boss assignment at level ${level}`);
@@ -274,18 +284,44 @@ test('boss encounters are assigned only to world finale levels with distinct bos
       assert.ok(boss.name.length > 0);
       assert.ok(boss.icon.length > 0);
       assert.ok(boss.portraitUrl.endsWith('.png'));
-      assert.equal(boss.attackEveryShots, 3);
-      assert.ok(boss.health >= 12 && boss.health <= 20);
+      assert.ok(boss.health > prevHp, `Boss HP must strictly increase at level ${level}: ${boss.health} <= ${prevHp}`);
+      prevHp = boss.health;
+      assert.ok(boss.specialAttack && boss.specialAttack.length > 0);
+      assert.ok(boss.personality && boss.personality in BOSS_PERSONALITIES);
       assert.ok(!seenNames.has(boss.name), `Duplicate boss name: ${boss.name}`);
       assert.ok(!seenPortraits.has(boss.portraitUrl), `Duplicate boss portrait: ${boss.portraitUrl}`);
-      assert.ok(!seenWorlds.has(boss.worldId), `Duplicate boss worldId: ${boss.worldId}`);
+      assert.ok(!seenPersonalities.has(boss.personality!), `Duplicate boss personality: ${boss.personality}`);
       seenNames.add(boss.name);
       seenPortraits.add(boss.portraitUrl);
-      seenWorlds.add(boss.worldId);
+      seenPersonalities.add(boss.personality!);
+      if (level === 100) {
+        assert.equal(boss.name, 'Nebulord');
+        assert.equal(boss.cinematicIntro, true);
+        assert.equal(boss.attackEveryShots, 2);
+      } else {
+        assert.equal(boss.attackEveryShots, 3);
+      }
     }
   }
-  assert.equal(seenNames.size, 5);
-  assert.equal(seenPortraits.size, 5);
+  assert.equal(seenNames.size, 10);
+  assert.equal(seenPortraits.size, 10);
+  assert.equal(seenPersonalities.size, 10);
+  assert.equal(BOSS_ROSTER_100.length, 10);
+  assert.ok(PRESERVED_LEGACY_BOSS_ASSETS.includes('src/assets/sprites/boss-candy-monarch.png'));
+
+  for (const entry of BOSS_ROSTER_100) {
+    assert.equal(entry.animations.length, 7, `${entry.name} must catalog all 7 animation states`);
+    const frameMap = Object.fromEntries(entry.animations.map((a) => [a.state, a.frameCount]));
+    assert.deepEqual(frameMap, {
+      IDLE: 8,
+      HIT: 6,
+      HEAVY_HIT: 6,
+      ATTACK: 8,
+      SPECIAL_ATTACK: 8,
+      CRITICAL_DAMAGE: 6,
+      DEATH: 8,
+    });
+  }
   assert.equal(getBossConfig(0), undefined);
   assert.equal(getBossConfig(101), undefined);
 });
@@ -362,7 +398,7 @@ test('all 100 level configs are valid, balanced, and contain reachable rescue ta
     assert.ok(lvl.colors.length >= 3, `Level ${lvl.levelNumber} needs at least 3 colors`);
     const actualAnimals = lvl.bubbles.filter((b) => b.animal).length;
     assert.equal(actualAnimals, lvl.rescueTarget, `Level ${lvl.levelNumber} animal count mismatch`);
-    assert.equal(Boolean(lvl.boss), lvl.levelNumber % 20 === 0, `Level ${lvl.levelNumber} boss mismatch`);
+    assert.equal(Boolean(lvl.boss), lvl.levelNumber % 10 === 0, `Level ${lvl.levelNumber} boss mismatch`);
     assert.ok(
       lvl.bubbles.some((b) => b.row === 0),
       `Level ${lvl.levelNumber} missing row 0 anchor bubbles`
@@ -697,4 +733,107 @@ test('boss arena damage, rescue progression, and bouncing aim lock behave accura
   const missFarCorner = computeBossArenaTrajectory(-0.18, BOSS_ARENA_X, BOSS_ARENA_Y, BOSS_HIT_RADIUS, 0, 180);
   assert.equal(missFarCorner.hitPoint, null);
 });
+
+test('boss health stages map accurately across all five HP tiers', () => {
+  assert.equal(getBossHealthStage(10, 10), 'normal');
+  assert.equal(getBossHealthStage(8, 10), 'normal');
+  assert.equal(getBossHealthStage(7, 10), 'aggressive');
+  assert.equal(getBossHealthStage(5, 10), 'aggressive');
+  assert.equal(getBossHealthStage(4, 10), 'angry');
+  assert.equal(getBossHealthStage(2.5, 10), 'angry');
+  assert.equal(getBossHealthStage(2, 10), 'critical');
+  assert.equal(getBossHealthStage(0.5, 10), 'critical');
+  assert.equal(getBossHealthStage(0, 10), 'defeated');
+  assert.equal(getBossHealthStage(-2, 10), 'defeated');
+});
+
+test('every boss world maps to a distinct animation personality and valid sprite sheet', () => {
+  const worlds = ['forest', 'ocean', 'snow', 'candy', 'galaxy'] as const;
+  const seen = new Set(worlds.map((w) => getBossPersonality(w)));
+  assert.equal(seen.size, 5, 'All 5 bosses must have distinct animation personalities');
+
+  // Gummy Monarch must be more elastic/bouncy than heavy stone Frost Colossus
+  assert.ok(BOSS_PERSONALITIES.gummy.squashScale > BOSS_PERSONALITIES.colossus.squashScale);
+  assert.ok(BOSS_PERSONALITIES.gummy.recoilScale > BOSS_PERSONALITIES.colossus.recoilScale);
+
+  assert.equal(getBossSpriteSheetId('IDLE'), 'idle');
+  assert.equal(getBossSpriteSheetId('HIT'), 'damage');
+  assert.equal(getBossSpriteSheetId('HEAVY_HIT'), 'damage');
+  assert.equal(getBossSpriteSheetId('CRITICAL_HIT'), 'damage');
+  assert.equal(getBossSpriteSheetId('ATTACK'), 'attack');
+  assert.equal(getBossSpriteSheetId('SPECIAL_ATTACK'), 'special');
+  assert.equal(getBossSpriteSheetId('DEATH'), 'death');
+});
+
+test('BossAnimationController handles normal, heavy, critical, repeated hits, and returns cleanly to IDLE', () => {
+  const ctrl = new BossAnimationController();
+  ctrl.reset('forest', 12, 12);
+  assert.equal(ctrl.snapshot.state, 'IDLE');
+  assert.equal(ctrl.snapshot.hitCount, 0);
+
+  // Idle breathing and blinking update smoothly over time
+  const initialScaleX = ctrl.snapshot.scaleX;
+  for (let i = 0; i < 12; i++) ctrl.update(0.03);
+  assert.notEqual(ctrl.snapshot.scaleX, initialScaleX);
+
+  // Normal hit triggers HIT state, flash, wince, and directional recoil
+  ctrl.onBubbleHit(0.6, -0.8);
+  assert.equal(ctrl.snapshot.state, 'HIT');
+  assert.equal(ctrl.snapshot.hitCount, 1);
+  assert.ok(ctrl.snapshot.flashIntensity > 0.4);
+  ctrl.update(0.04);
+  assert.ok(ctrl.snapshot.recoilY < 0, 'Hit recoil should push boss slightly backward');
+  assert.ok(ctrl.snapshot.blinkFactor > 0.5, 'Boss should wince/close eyes on hit');
+
+  // Repeated rapid hits increment count smoothly and escalate cleanly without freezing
+  ctrl.onHeavyBubbleHit(-0.4, -0.9);
+  assert.equal(ctrl.snapshot.state, 'HEAVY_HIT');
+  assert.equal(ctrl.snapshot.hitCount, 2);
+  assert.ok(ctrl.snapshot.flashIntensity >= 0.75);
+
+  ctrl.onCriticalHit(0, -1);
+  assert.equal(ctrl.snapshot.state, 'CRITICAL_HIT');
+  assert.equal(ctrl.snapshot.hitCount, 3);
+  assert.equal(ctrl.snapshot.flashColor, 'red');
+  assert.equal(ctrl.snapshot.flashIntensity, 1.0);
+
+  // Advance past reaction duration -> cleanly returns to IDLE and resets flash
+  for (let i = 0; i < 30; i++) ctrl.update(0.04);
+  assert.equal(ctrl.snapshot.state, 'IDLE');
+  assert.equal(ctrl.snapshot.flashIntensity, 0);
+  assert.ok(Math.abs(ctrl.snapshot.recoilX) < 4);
+  assert.ok(Math.abs(ctrl.snapshot.recoilY) < 4);
+});
+
+test('BossAnimationController tracks health stage transitions, attacks, and terminal DEATH lock', () => {
+  const ctrl = new BossAnimationController();
+  ctrl.reset('forest', 12, 12);
+
+  ctrl.onBossHealthChanged(8, 12); // ~66% -> aggressive
+  assert.equal(ctrl.snapshot.healthStage, 'aggressive');
+  assert.equal(ctrl.snapshot.stageTransitionFlash, 1);
+
+  ctrl.onBossAttack();
+  assert.equal(ctrl.snapshot.state, 'ATTACK');
+  ctrl.onBossSpecialAttack();
+  assert.equal(ctrl.snapshot.state, 'SPECIAL_ATTACK');
+
+  ctrl.onBossHealthChanged(2, 12); // ~16% -> critical
+  assert.equal(ctrl.snapshot.healthStage, 'critical');
+
+  // Death is terminal: subsequent hits/attacks cannot interrupt DEATH
+  ctrl.onBossDefeated();
+  assert.equal(ctrl.snapshot.state, 'DEATH');
+  assert.equal(ctrl.snapshot.healthStage, 'defeated');
+  ctrl.onBubbleHit(0, -1);
+  ctrl.onBossAttack();
+  ctrl.onCriticalHit(0, -1);
+  assert.equal(ctrl.snapshot.state, 'DEATH');
+
+  for (let i = 0; i < 40; i++) ctrl.update(0.04);
+  assert.equal(ctrl.snapshot.state, 'DEATH');
+  assert.equal(ctrl.snapshot.deathProgress, 1);
+  assert.equal(ctrl.snapshot.alpha, 0);
+});
+
 

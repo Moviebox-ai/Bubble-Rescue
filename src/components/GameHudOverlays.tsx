@@ -278,6 +278,41 @@ export function GameplayHud({
         </div>
       )}
 
+      {hud.bossIntroActive && hud.bossName && (
+        <div
+          data-testid="boss-cinematic-intro"
+          className="pointer-events-none fixed inset-x-0 top-[63%] -translate-y-1/2 z-30 flex justify-center px-4"
+          role="status"
+          aria-live="polite"
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl px-5 py-3.5 text-center border-2 border-amber-300 shadow-2xl"
+            style={{
+              background:
+                hud.bossBarBackground ??
+                'linear-gradient(135deg, rgba(28,16,76,0.96) 0%, rgba(12,8,38,0.96) 100%)',
+            }}
+          >
+            <div className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.22em] text-cyan-300 mb-1">
+              Final Boss · {hud.bossZone ?? 'Levels 91–100'}
+            </div>
+            <div className="flex items-center justify-center gap-2 leading-tight">
+              <span className="text-2xl sm:text-3xl leading-none" aria-hidden="true">
+                {hud.bossIcon}
+              </span>
+              <span className="font-display text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-fuchsia-300 to-cyan-300">
+                {hud.bossName.toUpperCase()}
+              </span>
+            </div>
+            {hud.bossSpecialAttack && (
+              <div className="mt-1 text-xs sm:text-sm font-bold text-amber-100/90">
+                Special: {hud.bossSpecialAttack}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Bottom Power-Up dock */}
       <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 flex flex-col items-center pb-2 sm:pb-3 px-1.5 sm:px-2">
         <div className="pointer-events-auto max-w-full overflow-x-auto overscroll-x-contain touch-pan-x scroll-clean py-2 -my-2">

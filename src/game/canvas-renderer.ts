@@ -28,6 +28,12 @@ import {
 } from './types';
 import type { BossPhase } from './boss-system';
 import {
+  BOSS_PERSONALITIES,
+  BossAnimationSnapshot,
+  BossFlashColor,
+  BossPersonality,
+} from './boss-animation';
+import {
   BUBBLE_KING_SHEET_MAP,
   BUBBLE_KING_SHEETS,
   BubbleKingAnimationId,
@@ -115,6 +121,7 @@ export interface RenderSceneState {
     defeated: boolean;
     animState: BubbleKingAnimationId;
     animTime: number;
+    animSnapshot?: BossAnimationSnapshot;
   } | null;
   ambientOnly?: boolean; // For decorative floating title background if needed
 }
@@ -125,6 +132,18 @@ export class CanvasRenderer {
   private bossFrameCache = new Map<string, HTMLCanvasElement>();
   private bossPortraits = new Map<string, HTMLImageElement>();
   private bossPortraitCache = new Map<string, HTMLCanvasElement>();
+  private bossTintCanvas: HTMLCanvasElement | null = null;
+  private bossTintCtx: CanvasRenderingContext2D | null = null;
+  private bossAmbientMotes: Array<{
+    angle: number;
+    radius: number;
+    speed: number;
+    bobSpeed: number;
+    bobAmp: number;
+    size: number;
+    phase: number;
+    alt: boolean;
+  }> = [];
   private bgCacheCanvas: HTMLCanvasElement | null = null;
   private bgCacheKey = '';
   private frameCacheCanvas: HTMLCanvasElement | null = null;
@@ -157,6 +176,19 @@ export class CanvasRenderer {
         alpha: 0.38 + Math.random() * 0.45,
       });
     }
+    // Pre-allocated pool for boss magical aura motes (zero GC during gameplay)
+    for (let i = 0; i < 14; i++) {
+      this.bossAmbientMotes.push({
+        angle: (i / 14) * Math.PI * 2,
+        radius: 82 + (i % 4) * 18,
+        speed: (i % 2 === 0 ? 1 : -1) * (0.42 + (i % 3) * 0.16),
+        bobSpeed: 2.0 + (i % 5) * 0.35,
+        bobAmp: 8 + (i % 3) * 5,
+        size: 3.2 + (i % 4) * 1.6,
+        phase: i * 1.13,
+        alt: i % 2 === 1,
+      });
+    }
     this.preloadBossSprites();
   }
 
@@ -169,10 +201,16 @@ export class CanvasRenderer {
       this.bossSheets.set(sheet.id, img);
     }
     const worldBossUrls = [
-      spriteAssetUrl('boss-ocean-kraken.png'),
+      spriteAssetUrl('boss-emberjaw.png'),
+      spriteAssetUrl('boss-voltix.png'),
+      spriteAssetUrl('boss-glopzilla.png'),
       spriteAssetUrl('boss-snow-colossus.png'),
-      spriteAssetUrl('boss-candy-monarch.png'),
+      spriteAssetUrl('boss-voidmancer.png'),
+      spriteAssetUrl('boss-ocean-kraken.png'),
+      spriteAssetUrl('boss-gravok.png'),
+      spriteAssetUrl('boss-pyrocore.png'),
       spriteAssetUrl('boss-galaxy-sentinel.png'),
+      spriteAssetUrl('boss-candy-monarch.png'),
     ];
     for (const url of worldBossUrls) {
       if (this.bossPortraits.has(url)) continue;
@@ -442,43 +480,528 @@ export class CanvasRenderer {
     return { scale, offsetX, offsetY };
   }
 
+  private getBossTintCanvas(
+    source: HTMLCanvasElement,
+    flashColor: BossFlashColor
+  ): HTMLCanvasElement | null {
+    if (typeof document === 'undefined' || flashColor === 'none') return null;
+    if (!this.bossTintCanvas) {
+      const off = document.createElement('canvas');
+      off.width = 256;
+      off.height = 256;
+      this.bossTintCanvas = off;
+      this.bossTintCtx = off.getContext('2d');
+    }
+    const offCtx = this.bossTintCtx;
+    if (!offCtx || !this.bossTintCanvas) return null;
+
+    offCtx.globalCompositeOperation = 'source-over';
+    offCtx.clearRect(0, 0, 256, 256);
+    offCtx.drawImage(source, 0, 0, 256, 256);
+    offCtx.globalCompositeOperation = 'source-in';
+    offCtx.fillStyle =
+      flashColor === 'red'
+        ? '#FF3B5C'
+        : flashColor === 'gold'
+        ? '#FFE66D'
+        : flashColor === 'cyan'
+        ? '#67E8F9'
+        : '#FFFFFF';
+    offCtx.fillRect(0, 0, 256, 256);
+    offCtx.globalCompositeOperation = 'source-over';
+    return this.bossTintCanvas;
+  }
+
+  private drawBossPersonalityBackFx(
+    ctx: CanvasRenderingContext2D,
+    personality: BossPersonality,
+    hitRadius: number,
+    time: number,
+    charge: number,
+    weakLight: string,
+    isSpecial: boolean
+  ): void {
+    ctx.save();
+    if (personality === 'emberjaw') {
+      // Molten fire ring with flickering magma arcs
+      ctx.rotate(time * (0.42 + charge * 0.65));
+      ctx.strokeStyle = isSpecial ? '#FEF08A' : 'rgba(249, 115, 22, 0.72)';
+      ctx.lineWidth = isSpecial ? 5.5 : 4;
+      ctx.setLineDash([22, 10]);
+      ctx.beginPath();
+      ctx.arc(0, 4, hitRadius + 24 + Math.sin(time * 5.2) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 4, hitRadius + 34, time * 0.8, time * 0.8 + Math.PI * 1.35);
+      ctx.stroke();
+    } else if (personality === 'voltix') {
+      // Electric cyan magnetic arc ring with jagged segments
+      const r = hitRadius + 28;
+      ctx.strokeStyle = isSpecial ? '#FFFFFF' : 'rgba(34, 211, 238, 0.78)';
+      ctx.lineWidth = isSpecial ? 4.5 : 3;
+      ctx.beginPath();
+      const segs = 24;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2 + time * (0.9 + charge * 0.7);
+        const jitter = Math.sin(a * 8 + time * 14) * (isSpecial ? 9 : 4.5);
+        const px = Math.cos(a) * (r + jitter);
+        const py = Math.sin(a) * (r + jitter);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.rotate(-time * 0.6);
+      ctx.strokeStyle = 'rgba(59, 130, 246, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 14]);
+      ctx.beginPath();
+      ctx.arc(0, 0, hitRadius + 40, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (personality === 'glopzilla') {
+      // Bubbly toxic neon-green slime ring
+      ctx.rotate(time * (0.35 + charge * 0.4));
+      ctx.strokeStyle = isSpecial ? '#D9F99D' : 'rgba(132, 204, 22, 0.7)';
+      ctx.lineWidth = isSpecial ? 5 : 3.8;
+      ctx.setLineDash([14, 12]);
+      ctx.beginPath();
+      ctx.arc(0, 6, hitRadius + 24 + Math.sin(time * 4.5) * 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + time * 0.7;
+        const br = 5 + Math.sin(time * 4 + i * 1.3) * 2.5;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(163, 230, 53, 0.6)' : 'rgba(168, 85, 247, 0.55)';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (hitRadius + 30), Math.sin(a) * (hitRadius + 30) + 6, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (personality === 'voidmancer') {
+      // Swirling dark-violet & magenta void portal rings
+      for (let i = 0; i < 2; i++) {
+        ctx.save();
+        ctx.rotate((i === 0 ? 1 : -1) * time * (0.55 + i * 0.25 + charge * 0.5));
+        ctx.strokeStyle = i === 0 ? 'rgba(217, 70, 239, 0.72)' : 'rgba(124, 58, 237, 0.65)';
+        ctx.lineWidth = isSpecial ? 5 : 3.2;
+        ctx.setLineDash([18, 12]);
+        ctx.beginPath();
+        ctx.ellipse(0, 2, hitRadius + 24 + i * 14, hitRadius * 0.56 + i * 10, i * 0.45, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    } else if (personality === 'gravok') {
+      // Heavy ancient amber gravity monolith ring & floating runes
+      ctx.rotate(time * (0.18 + charge * 0.28));
+      ctx.strokeStyle = isSpecial ? '#FDE68A' : 'rgba(245, 158, 11, 0.68)';
+      ctx.lineWidth = 4;
+      const r = hitRadius + 28;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.72)';
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        ctx.fillRect(Math.cos(a) * (r + 8) - 4, Math.sin(a) * (r + 8) - 4, 8, 8);
+      }
+    } else if (personality === 'pyrocore') {
+      // Jagged obsidian-crimson supernova corona
+      const spikes = 16;
+      const baseR = hitRadius + 22;
+      ctx.rotate(time * (0.38 + charge * 0.58));
+      ctx.strokeStyle = isSpecial ? '#FFE4E6' : 'rgba(225, 29, 72, 0.8)';
+      ctx.lineWidth = isSpecial ? 5 : 3.5;
+      ctx.beginPath();
+      for (let i = 0; i <= spikes * 2; i++) {
+        const a = (i / (spikes * 2)) * Math.PI * 2;
+        const r = i % 2 === 0 ? baseR + 14 + Math.sin(time * 7 + i) * 5 : baseR - 2;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    } else if (personality === 'tentaclaw' || personality === 'kraken') {
+      // Undulating ocean water-current ribbons wrapping behind Tentaclaw
+      ctx.strokeStyle = isSpecial ? '#67E8F9' : 'rgba(45, 212, 191, 0.62)';
+      ctx.lineWidth = isSpecial ? 5 : 3.2;
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath();
+        ctx.ellipse(
+          0,
+          12,
+          hitRadius + 24 + i * 16 + Math.sin(time * 2.5 + i) * 5,
+          36 + i * 10,
+          Math.sin(time * 1.4 + i) * 0.25,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+      }
+    } else if (personality === 'cryonix' || personality === 'colossus') {
+      // Spinning hexagonal glacial crystal seal
+      ctx.rotate(time * (0.28 + charge * 0.45));
+      ctx.strokeStyle = isSpecial ? '#FFFFFF' : 'rgba(186, 230, 253, 0.68)';
+      ctx.lineWidth = 3.2;
+      const r = hitRadius + 26;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    } else if (personality === 'nebulord' || personality === 'sentinel') {
+      // Dual counter-rotating rainbow galactic halos for the Level 100 Final Boss!
+      const rainbow = ['#38BDF8', '#A855F7', '#EC4899', '#FACC15', '#34D399', '#60A5FA'];
+      for (let ring = 0; ring < 2; ring++) {
+        ctx.save();
+        const dir = ring === 0 ? 1 : -1;
+        ctx.rotate((ring === 0 ? -0.26 : 0.28) + Math.sin(time * 1.2 + ring) * 0.08);
+        const rx = hitRadius + 30 + ring * 18;
+        const ry = 28 + ring * 12;
+        const segLen = (Math.PI * 2) / rainbow.length;
+        ctx.lineWidth = isSpecial ? 5.5 : ring === 0 ? 4 : 2.8;
+        for (let s = 0; s < rainbow.length; s++) {
+          const start = s * segLen + dir * time * (0.75 + ring * 0.35 + charge * 0.6);
+          ctx.strokeStyle = isSpecial ? '#FEF08A' : rainbow[s];
+          ctx.globalAlpha = ring === 0 ? 0.85 : 0.62;
+          ctx.beginPath();
+          ctx.ellipse(0, 4, rx, ry, 0, start, start + segLen * 0.86);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    } else if (personality === 'gummy') {
+      // Bouncy pastel candy starburst halo
+      ctx.rotate(time * (0.5 + charge * 0.5));
+      ctx.strokeStyle = 'rgba(249, 168, 212, 0.62)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 12]);
+      ctx.beginPath();
+      ctx.arc(0, 4, hitRadius + 26 + Math.sin(time * 4.5) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (isSpecial || charge > 0.35) {
+      // Bubble King rainbow royal aura ring during special charge / enraged states
+      ctx.rotate(time * (0.9 + charge * 0.9));
+      ctx.strokeStyle = isSpecial ? '#FFE66D' : weakLight;
+      ctx.lineWidth = isSpecial ? 5.5 : 3.5;
+      ctx.setLineDash([20, 10]);
+      ctx.beginPath();
+      ctx.arc(0, 0, hitRadius + 28, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  private drawBossExpressionOverlay(
+    ctx: CanvasRenderingContext2D,
+    personality: BossPersonality,
+    snap: BossAnimationSnapshot,
+    drawSize: number
+  ): void {
+    // Bubble King uses full 5-sheet illustrated frames for eyes/expressions; overlay subtle cracks only when critical/low HP
+    const isHit =
+      snap.state === 'HIT' || snap.state === 'HEAVY_HIT' || snap.state === 'CRITICAL_HIT';
+    const eyeY =
+      personality === 'tentaclaw' || personality === 'kraken'
+        ? -drawSize * 0.1
+        : personality === 'cryonix' || personality === 'colossus'
+        ? -drawSize * 0.13
+        : personality === 'glopzilla' || personality === 'gummy'
+        ? -drawSize * 0.08
+        : personality === 'emberjaw'
+        ? -drawSize * 0.14
+        : personality === 'voltix'
+        ? -drawSize * 0.11
+        : personality === 'voidmancer'
+        ? -drawSize * 0.16
+        : personality === 'gravok'
+        ? -drawSize * 0.14
+        : personality === 'pyrocore'
+        ? -drawSize * 0.15
+        : -drawSize * 0.12;
+    const eyeSpread =
+      personality === 'tentaclaw' || personality === 'kraken'
+        ? drawSize * 0.075
+        : personality === 'cryonix' || personality === 'colossus'
+        ? drawSize * 0.068
+        : personality === 'glopzilla' || personality === 'gummy'
+        ? drawSize * 0.072
+        : personality === 'emberjaw' || personality === 'pyrocore'
+        ? drawSize * 0.064
+        : personality === 'voltix'
+        ? drawSize * 0.078
+        : personality === 'gravok'
+        ? drawSize * 0.062
+        : drawSize * 0.066;
+
+    // Procedural eye-blink / painful wince lids & angry brow flare for all portrait bosses
+    if (personality !== 'bubble_king' && snap.state !== 'DEATH') {
+      if (snap.blinkFactor > 0.15) {
+        ctx.save();
+        const lidColor =
+          personality === 'tentaclaw' || personality === 'kraken'
+            ? '#3B1E8A'
+            : personality === 'cryonix' || personality === 'colossus'
+            ? '#0E3A66'
+            : personality === 'emberjaw'
+            ? '#431407'
+            : personality === 'voltix'
+            ? '#083344'
+            : personality === 'glopzilla'
+            ? '#365314'
+            : personality === 'voidmancer'
+            ? '#4A044E'
+            : personality === 'gravok'
+            ? '#451A03'
+            : personality === 'pyrocore'
+            ? '#4C0519'
+            : personality === 'gummy'
+            ? '#BE185D'
+            : '#2A1459';
+        ctx.strokeStyle = isHit ? '#FFF5B2' : lidColor;
+        ctx.lineWidth = isHit ? 4.5 : 4;
+        ctx.lineCap = 'round';
+        for (const side of [-1, 1]) {
+          const ex = side * eyeSpread;
+          ctx.beginPath();
+          if (isHit) {
+            // Painful "> <" wince squeeze on hit!
+            ctx.moveTo(ex - side * 11, eyeY - 7);
+            ctx.lineTo(ex + side * 4, eyeY);
+            ctx.lineTo(ex - side * 11, eyeY + 7);
+          } else {
+            // Smooth curved blink eyelid
+            ctx.moveTo(ex - 9, eyeY);
+            ctx.quadraticCurveTo(ex, eyeY + 6 * snap.blinkFactor, ex + 9, eyeY);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Glowing angry eye flare / brows at aggressive, angry, or critical HP
+      if (
+        !isHit &&
+        (snap.healthStage === 'aggressive' ||
+          snap.healthStage === 'angry' ||
+          snap.healthStage === 'critical' ||
+          snap.state === 'ATTACK' ||
+          snap.state === 'SPECIAL_ATTACK')
+      ) {
+        ctx.save();
+        const angryAlpha =
+          snap.healthStage === 'critical'
+            ? 0.92
+            : snap.healthStage === 'angry'
+            ? 0.72
+            : 0.48;
+        ctx.globalAlpha = angryAlpha;
+        ctx.strokeStyle = snap.healthStage === 'critical' ? '#FF3B5C' : '#FFE66D';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        for (const side of [-1, 1]) {
+          const ex = side * eyeSpread;
+          ctx.beginPath();
+          ctx.moveTo(ex - side * 10, eyeY - 12);
+          ctx.lineTo(ex + side * 9, eyeY - 6);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Glowing energy cracks across ANY boss when angry/critical HP or dying!
+    if (snap.healthStage === 'angry' || snap.healthStage === 'critical' || snap.state === 'DEATH') {
+      ctx.save();
+      const pulse = 0.5 + 0.5 * Math.sin(snap.idleTime * (snap.healthStage === 'critical' ? 14 : 6));
+      ctx.globalAlpha =
+        snap.state === 'DEATH'
+          ? 0.95
+          : snap.healthStage === 'critical'
+          ? 0.55 + pulse * 0.4
+          : 0.32 + pulse * 0.25;
+      ctx.strokeStyle =
+        personality === 'colossus'
+          ? '#E0F2FE'
+          : snap.state === 'DEATH'
+          ? '#FFF59D'
+          : '#FF6B85';
+      ctx.lineWidth = snap.state === 'DEATH' ? 3.5 : 2.3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-26, -18);
+      ctx.lineTo(-10, -4);
+      ctx.lineTo(-18, 16);
+      ctx.moveTo(22, -26);
+      ctx.lineTo(12, -2);
+      ctx.lineTo(28, 20);
+      ctx.moveTo(-10, -4);
+      ctx.lineTo(12, -2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private drawBossAmbientParticles(
+    ctx: CanvasRenderingContext2D,
+    personality: BossPersonality,
+    snap: BossAnimationSnapshot,
+    time: number
+  ): void {
+    const profile = BOSS_PERSONALITIES[personality];
+    const count = snap.healthStage === 'critical' ? 14 : snap.healthStage === 'angry' ? 11 : 8;
+    const speedBoost = 1 + snap.chargeIntensity * 0.95;
+
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const m = this.bossAmbientMotes[i];
+      const ang = m.angle + time * m.speed * speedBoost;
+      const rx = m.radius + Math.sin(time * m.bobSpeed + m.phase) * m.bobAmp;
+      const ry = m.radius * 0.68 + Math.cos(time * m.bobSpeed * 0.8 + m.phase) * m.bobAmp;
+      const px = Math.cos(ang) * rx;
+      const py = Math.sin(ang) * ry - 6;
+      const twinkle = 0.45 + 0.55 * Math.sin(time * 3.8 + m.phase);
+      const r = m.size * (0.78 + twinkle * 0.42);
+      ctx.globalAlpha = twinkle * (snap.state === 'SPECIAL_ATTACK' ? 0.98 : 0.78);
+      ctx.fillStyle = m.alt ? profile.accentParticleHex : profile.auraParticleHex;
+
+      if ((personality === 'cryonix' || personality === 'colossus') && i % 2 === 0) {
+        // Diamond ice crystal mote
+        ctx.beginPath();
+        ctx.moveTo(px, py - r * 1.3);
+        ctx.lineTo(px + r, py);
+        ctx.lineTo(px, py + r * 1.3);
+        ctx.lineTo(px - r, py);
+        ctx.closePath();
+        ctx.fill();
+      } else if ((personality === 'nebulord' || personality === 'sentinel' || personality === 'voltix') && i % 2 === 0) {
+        // Tiny electric / cosmic spark star
+        ctx.beginPath();
+        ctx.moveTo(px, py - r * 1.4);
+        ctx.lineTo(px + r * 0.45, py - r * 0.45);
+        ctx.lineTo(px + r * 1.4, py);
+        ctx.lineTo(px + r * 0.45, py + r * 0.45);
+        ctx.lineTo(px, py + r * 1.4);
+        ctx.lineTo(px - r * 0.45, py + r * 0.45);
+        ctx.lineTo(px - r * 1.4, py);
+        ctx.lineTo(px - r * 0.45, py - r * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      } else if (personality === 'emberjaw' || personality === 'pyrocore') {
+        // Rising glowing ember spark
+        ctx.beginPath();
+        ctx.moveTo(px, py - r * 1.5);
+        ctx.lineTo(px + r * 0.72, py);
+        ctx.lineTo(px, py + r * 0.9);
+        ctx.lineTo(px - r * 0.72, py);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Glossy floating bubble / toxic droplet / void orb mote
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+        if (
+          personality === 'bubble_king' ||
+          personality === 'tentaclaw' ||
+          personality === 'kraken' ||
+          personality === 'glopzilla'
+        ) {
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   private drawBoss(
     ctx: CanvasRenderingContext2D,
     boss: NonNullable<RenderSceneState['boss']>,
     time: number
   ): void {
-    const phaseColor = boss.phase === 3 ? '#FF4B59' : boss.accentHex;
-    const isIdle = boss.animState === 'idle';
-    const isAttack = boss.animState === 'attack';
-    const isDamaged = boss.animState === 'damage';
-    const isSpecial = boss.animState === 'special';
-    const isDeath = boss.animState === 'death';
+    const snap = boss.animSnapshot;
+    const personality = snap?.personality ?? (boss.worldId === 'forest' ? 'bubble_king' : 'kraken');
+    const profile = BOSS_PERSONALITIES[personality];
+    const healthStage = snap?.healthStage ?? (boss.defeated ? 'defeated' : 'normal');
+    const isAttack = snap ? snap.state === 'ATTACK' : boss.animState === 'attack';
+    const isSpecial = snap ? snap.state === 'SPECIAL_ATTACK' : boss.animState === 'special';
+    const isDeath = snap ? snap.state === 'DEATH' : boss.animState === 'death';
+    const isHit = snap
+      ? snap.state === 'HIT' || snap.state === 'HEAVY_HIT' || snap.state === 'CRITICAL_HIT'
+      : boss.animState === 'damage';
     const weakPalette = BUBBLE_PALETTE[boss.weakColor];
-    const floatY = isIdle ? Math.sin(time * 2.8) * 5 : 0;
+    const charge = snap?.chargeIntensity ?? (boss.phase === 3 ? 1 : boss.phase === 2 ? 0.5 : 0);
+
+    const floatY = isDeath
+      ? -(snap?.deathProgress ?? 0) * 28
+      : Math.sin((snap?.idleTime ?? time) * 2.4) * profile.floatAmp;
+
+    const jitterMag = (snap?.jitter ?? 0) * 8;
+    const jx = jitterMag > 0 ? Math.sin(time * 74) * jitterMag : 0;
+    const jy = jitterMag > 0 ? Math.cos(time * 63) * jitterMag * 0.7 : 0;
 
     // Position the giant boss right inside the center of the board arena (replacing the bubble wall).
-    const centerX = boss.x;
-    const centerY = boss.y + floatY;
-    const drawSize = isSpecial ? boss.drawSize * 1.09 : boss.drawSize;
+    const centerX = boss.x + (snap?.recoilX ?? 0) + jx;
+    const centerY = boss.y + floatY + (snap?.recoilY ?? 0) + jy;
+    const drawSize = isSpecial ? boss.drawSize * 1.07 : boss.drawSize;
+
+    const stageColor =
+      healthStage === 'critical'
+        ? '#FF3B5C'
+        : healthStage === 'angry'
+        ? '#FB7185'
+        : healthStage === 'aggressive'
+        ? '#FBBF24'
+        : boss.accentHex;
 
     ctx.save();
     ctx.translate(centerX, centerY);
 
     // Subtle floor arena magic rune ring & shadow grounding the giant boss inside the board
     if (!boss.defeated) {
-      const shadow = ctx.createRadialGradient(0, boss.hitRadius + 24, 14, 0, boss.hitRadius + 24, boss.hitRadius + 30);
-      shadow.addColorStop(0, 'rgba(12, 6, 26, 0.54)');
+      const shadow = ctx.createRadialGradient(
+        0,
+        boss.hitRadius + 24,
+        14,
+        0,
+        boss.hitRadius + 24,
+        boss.hitRadius + 32
+      );
+      shadow.addColorStop(0, 'rgba(12, 6, 26, 0.56)');
       shadow.addColorStop(1, 'rgba(12, 6, 26, 0)');
       ctx.fillStyle = shadow;
       ctx.beginPath();
-      ctx.ellipse(0, boss.hitRadius + 24, boss.hitRadius + 22, 24, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, boss.hitRadius + 24, boss.hitRadius + 24, 24, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Rotating arcane arena ring highlighting the boss hitbox & current weak-spot color
       ctx.save();
-      ctx.rotate(time * 0.55);
-      ctx.strokeStyle = weakPalette.light + '88';
-      ctx.lineWidth = 3.5;
+      ctx.rotate(time * (0.55 + charge * 0.85));
+      ctx.strokeStyle =
+        healthStage === 'critical' ? '#FF6B85CC' : `${weakPalette.light}88`;
+      ctx.lineWidth = healthStage === 'critical' ? 4.2 : 3.5;
       ctx.setLineDash([16, 12]);
       ctx.beginPath();
       ctx.arc(0, 0, boss.hitRadius + 14, 0, Math.PI * 2);
@@ -486,18 +1009,22 @@ export class CanvasRenderer {
       ctx.restore();
     }
 
-    // Pulsing massive aura behind the boss matching its unique world accent & hit state
+    // Pulsing massive aura reacting to health stage, hit flash & special attack charging
     const auraRadius = isSpecial
-      ? boss.hitRadius + 66
-      : isDamaged
-      ? boss.hitRadius + 52
-      : boss.hitRadius + 40 + Math.sin(time * 3.4) * 8;
+      ? boss.hitRadius + 72
+      : isHit
+      ? boss.hitRadius + 56
+      : boss.hitRadius + 40 + charge * 18 + Math.sin(time * (3.4 + charge * 3.5)) * 9;
     const aura = ctx.createRadialGradient(0, 4, 24, 0, 4, auraRadius);
-    const auraTint = isDamaged
-      ? 'rgba(255, 72, 96, 0.65)'
+    const auraTint = isHit
+      ? snap?.flashColor === 'cyan'
+        ? 'rgba(103, 232, 249, 0.72)'
+        : snap?.flashColor === 'white'
+        ? 'rgba(255, 255, 255, 0.68)'
+        : 'rgba(255, 72, 96, 0.72)'
       : isSpecial
-      ? 'rgba(255, 214, 70, 0.62)'
-      : `${phaseColor}88`;
+      ? 'rgba(255, 214, 70, 0.68)'
+      : `${stageColor}8A`;
     aura.addColorStop(0, auraTint);
     aura.addColorStop(0.55, `${weakPalette.main}36`);
     aura.addColorStop(1, `${boss.accentHex}00`);
@@ -506,115 +1033,130 @@ export class CanvasRenderer {
     ctx.arc(0, 4, auraRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Expanding shockwave ring during Attack / Special / Death bursts
-    if (isSpecial || isAttack || isDeath) {
-      const ringProgress = Math.min(1, (boss.animTime * (isDeath ? 1.0 : 1.45)) % 1);
+    // Boss-specific animated ring / halo behind the character
+    if (!boss.defeated) {
+      this.drawBossPersonalityBackFx(
+        ctx,
+        personality,
+        boss.hitRadius,
+        time,
+        charge,
+        weakPalette.light,
+        isSpecial
+      );
+    }
+
+    // Expanding shockwave ring during Attack / Special / Death / Stage-Transition bursts
+    const showStagePulse = (snap?.stageTransitionFlash ?? 0) > 0.05;
+    if (isSpecial || isAttack || isDeath || showStagePulse) {
+      const tAnim = snap?.stateTime ?? boss.animTime;
+      const ringProgress = showStagePulse
+        ? 1 - (snap?.stageTransitionFlash ?? 0)
+        : Math.min(1, (tAnim * (isDeath ? 0.9 : 1.45)) % 1);
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - ringProgress) * 0.88;
-      ctx.strokeStyle = isDeath ? '#FFE66D' : isSpecial ? '#FFF08A' : boss.accentHex;
-      ctx.lineWidth = Math.max(3, (1 - ringProgress) * 12);
+      ctx.globalAlpha = Math.max(0, 1 - ringProgress) * 0.9;
+      ctx.strokeStyle = isDeath
+        ? '#FFE66D'
+        : showStagePulse
+        ? stageColor
+        : isSpecial
+        ? '#FFF08A'
+        : boss.accentHex;
+      ctx.lineWidth = Math.max(3, (1 - ringProgress) * 13);
       ctx.beginPath();
-      ctx.arc(0, 0, 56 + ringProgress * (isDeath ? 165 : 120), 0, Math.PI * 2);
+      ctx.arc(0, 0, 56 + ringProgress * (isDeath ? 175 : 132), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Draw the giant boss character (full 5-sheet sprite animation for Bubble King; procedural for world bosses)
-    const t = Math.max(0, boss.animTime);
-    let ox = 0;
-    let oy = 0;
-    let scaleX = 1;
-    let scaleY = 1;
-    let rot = 0;
-    let alpha = 1;
+    // Ambient floating magical particles behind/around boss
+    if (!boss.defeated) {
+      this.drawBossAmbientParticles(ctx, personality, snap ?? ({
+        state: 'IDLE',
+        spriteSheet: 'idle',
+        personality,
+        healthStage,
+        healthRatio: boss.healthRatio,
+        stateTime: boss.animTime,
+        idleTime: time,
+        transitionBlend: 0,
+        recoilX: 0,
+        recoilY: 0,
+        scaleX: 1,
+        scaleY: 1,
+        tiltRad: 0,
+        flashIntensity: 0,
+        flashColor: 'none',
+        blinkFactor: 0,
+        expression: 'neutral',
+        chargeIntensity: charge,
+        deathProgress: 0,
+        hitCount: 0,
+        stageTransitionFlash: 0,
+        alpha: 1,
+        lastImpactDirX: 0,
+        lastImpactDirY: -1,
+        jitter: 0,
+      }), time);
+    }
 
-    if (boss.worldId === 'forest') {
+    // Draw the giant boss character with delta-time squash/stretch, tilt, alpha & silhouette hit-flash
+    const t = Math.max(0, snap?.stateTime ?? boss.animTime);
+    const scaleX = snap?.scaleX ?? 1;
+    const scaleY = snap?.scaleY ?? 1;
+    const tiltRad = snap?.tiltRad ?? 0;
+    const alpha = snap?.alpha ?? 1;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.rotate(tiltRad);
+    ctx.scale(scaleX, scaleY);
+
+    let activeSource: HTMLCanvasElement | null = null;
+    if (personality === 'bubble_king') {
       const sheetSpec = BUBBLE_KING_SHEET_MAP[boss.animState];
       const rawIdx = Math.floor(t * sheetSpec.defaultFps);
       const frameIndex = sheetSpec.loop
         ? rawIdx % sheetSpec.frameCount
         : Math.min(sheetSpec.frameCount - 1, rawIdx);
-      const cachedFrame = this.getBossFrameCanvas(boss.animState, frameIndex);
-
-      if (cachedFrame) {
-        const drawY = -drawSize * 0.5;
-        ctx.drawImage(cachedFrame, -drawSize / 2, drawY, drawSize, drawSize);
-      } else {
-        this.drawBossPlaceholder(ctx, boss.accentHex);
-      }
+      activeSource = this.getBossFrameCanvas(boss.animState, frameIndex);
     } else {
-      const portrait = this.getBossPortraitCanvas(boss.portraitUrl);
-      if (isIdle) {
-        const breath = Math.sin(time * 2.6);
-        scaleX = 1 + breath * 0.032;
-        scaleY = 1 - breath * 0.032;
-        rot = Math.sin(time * 1.55) * 0.038;
-      } else if (isDamaged) {
-        const decay = Math.max(0, 1 - t / 0.72);
-        ox = Math.sin(t * 58) * 14 * decay;
-        const squash = Math.sin(Math.min(1, t / 0.35) * Math.PI);
-        scaleX = 1 + squash * 0.16;
-        scaleY = 1 - squash * 0.14;
-        rot = Math.sin(t * 36) * 0.09 * decay;
-      } else if (isAttack) {
-        const lunge = Math.sin(Math.min(1, t / 0.72) * Math.PI);
-        oy = -Math.sin(Math.min(1, t / 0.32) * Math.PI) * 18 + lunge * 24;
-        scaleX = 1 + lunge * 0.08;
-        scaleY = 1 + lunge * 0.12;
-        rot = Math.sin(t * 14) * 0.05;
-      } else if (isSpecial) {
-        const swell = Math.sin(Math.min(1, t / 0.85) * Math.PI);
-        const boost = 1 + swell * 0.18;
-        scaleX = boost;
-        scaleY = boost;
-        oy = -swell * 12;
-        rot = Math.sin(t * 18) * 0.055 * swell;
-      } else if (isDeath) {
-        const p = Math.min(1, t / 1.15);
-        ox = Math.sin(t * 72) * 16 * (1 - p * 0.4);
-        oy = -p * 24;
-        rot = p * (Math.PI * 0.32) * Math.sin(t * 16);
-        const growThenShrink = p < 0.35 ? 1 + p * 0.55 : Math.max(0.12, 1.2 - (p - 0.35) * 1.65);
-        scaleX = growThenShrink;
-        scaleY = growThenShrink;
-        alpha = Math.max(0, 1 - Math.max(0, (p - 0.25) / 0.75));
-      }
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(ox, oy);
-      ctx.rotate(rot);
-      ctx.scale(scaleX, scaleY);
-
-      if (portrait) {
-        ctx.drawImage(portrait, -drawSize / 2, -drawSize * 0.5, drawSize, drawSize);
-        if (isDamaged) {
-          const flash = Math.max(0, Math.sin(t * 28)) * Math.max(0, 1 - t / 0.65);
-          if (flash > 0.05) {
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = flash * 0.48;
-            const hitGlow = ctx.createRadialGradient(0, 0, 16, 0, 0, drawSize * 0.48);
-            hitGlow.addColorStop(0, '#FF4D6D');
-            hitGlow.addColorStop(1, 'rgba(255,77,109,0)');
-            ctx.fillStyle = hitGlow;
-            ctx.beginPath();
-            ctx.arc(0, 0, drawSize * 0.48, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-      } else {
-        this.drawBossPlaceholder(ctx, boss.accentHex);
-      }
-      ctx.restore();
+      activeSource = this.getBossPortraitCanvas(boss.portraitUrl);
     }
 
-    // Orbiting glossy weak-color target orbs showing players which color deals 2× Critical Damage!
+    if (activeSource) {
+      ctx.drawImage(activeSource, -drawSize / 2, -drawSize * 0.5, drawSize, drawSize);
+
+      // Silhouette-preserving brief flash overlay on hit / critical / attack roar (zero GC!)
+      const flashStrength = snap?.flashIntensity ?? 0;
+      if (flashStrength > 0.04 && snap && snap.flashColor !== 'none') {
+        const tint = this.getBossTintCanvas(activeSource, snap.flashColor);
+        if (tint) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(0.82, flashStrength * 0.72) * alpha;
+          ctx.drawImage(tint, -drawSize / 2, -drawSize * 0.5, drawSize, drawSize);
+          ctx.restore();
+        }
+      }
+    } else {
+      this.drawBossPlaceholder(ctx, boss.accentHex);
+    }
+
+    // Procedural eye blink, angry brows, painful wince, and low-HP glowing cracks
+    if (snap) {
+      this.drawBossExpressionOverlay(ctx, personality, snap, drawSize);
+    }
+
+    ctx.restore();
+
+    // Orbiting glossy weak-color target orbs showing players which color deals 2× Heavy Damage!
     if (!boss.defeated) {
       const orbitCount = 3;
       const orbitRx = boss.hitRadius + 24;
       const orbitRy = 42;
+      const orbitSpeed = 1.45 + charge * 0.85;
       for (let i = 0; i < orbitCount; i++) {
-        const ang = time * 1.45 + (i * Math.PI * 2) / orbitCount;
+        const ang = time * orbitSpeed + (i * Math.PI * 2) / orbitCount;
         const bx = Math.cos(ang) * orbitRx;
         const by = Math.sin(ang) * orbitRy + 12;
         const br = 12 + Math.sin(time * 5 + i) * 1.4;
