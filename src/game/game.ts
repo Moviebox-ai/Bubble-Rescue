@@ -155,6 +155,11 @@ export class GameController {
   private bossIntroTimer = 0;
   private bossX = BOSS_ARENA_X;
   private bossY = BOSS_ARENA_Y;
+  private bossDodgeShot: FlyingProjectile | null = null;
+  private bossDodgeOffset = 0;
+  private bossDodgeTarget = 0;
+  private bossDodgeCooldown = 0;
+  private bossDodgeHold = 0;
   private bossWeakColor: BubbleColor = 'red';
   private bossArenaAnimals: AnimalId[] = [];
 
@@ -311,6 +316,11 @@ export class GameController {
     );
     this.bossX = BOSS_ARENA_X;
     this.bossY = BOSS_ARENA_Y;
+    this.bossDodgeShot = null;
+    this.bossDodgeOffset = 0;
+    this.bossDodgeTarget = 0;
+    this.bossDodgeCooldown = 0;
+    this.bossDodgeHold = 0;
     this.bossWeakColor = pickRandomColor(this.level.colors);
     this.activeSpecial = null;
     this.aimBoosterShots = 0;
@@ -791,8 +801,33 @@ export class GameController {
             : 1.0;
         const swayAmp = phase === 3 ? 42 : phase === 2 ? 26 : 14;
         const swaySpeed = (0.85 + phase * 0.28) * stageBoost;
-        this.bossX = BOSS_ARENA_X + Math.sin(this.elapsed * swaySpeed) * swayAmp;
+        const patrolX = BOSS_ARENA_X + Math.sin(this.elapsed * swaySpeed) * swayAmp;
         this.bossY = BOSS_ARENA_Y + Math.sin(this.elapsed * 2.1 * stageBoost) * 10;
+        this.bossDodgeCooldown = Math.max(0, this.bossDodgeCooldown - dt);
+        this.bossDodgeHold = Math.max(0, this.bossDodgeHold - dt);
+        const shot = this.projectile;
+        // React once per incoming shot, with a cooldown and a bounded sidestep.
+        // Only predict shots already approaching the boss; do not teleport.
+        if (shot && shot !== this.bossDodgeShot && shot.vy < -1 &&
+            shot.y > this.bossY && shot.y - this.bossY < 245 &&
+            this.bossDodgeCooldown === 0 && this.bossIntroTimer <= 0) {
+          const timeToBoss = (shot.y - this.bossY) / -shot.vy;
+          const predictedX = shot.x + shot.vx * timeToBoss;
+          if (predictedX >= BOARD_LEFT && predictedX <= BOARD_RIGHT &&
+              Math.abs(predictedX - this.bossX) < BOSS_HIT_RADIUS + shot.radius) {
+            const direction = predictedX >= this.bossX ? -1 : 1;
+            this.bossDodgeShot = shot;
+            this.bossDodgeTarget = direction * (phase === 3 ? 60 : phase === 2 ? 48 : 36);
+            this.bossDodgeHold = 0.22;
+            this.bossDodgeCooldown = phase === 3 ? 1.15 : phase === 2 ? 1.5 : 1.9;
+          }
+        }
+        if (!shot && this.bossDodgeHold <= 0) {
+          this.bossDodgeTarget = 0;
+          this.bossDodgeShot = null;
+        }
+        this.bossDodgeOffset += (this.bossDodgeTarget - this.bossDodgeOffset) * Math.min(1, dt * 11);
+        this.bossX = Math.max(BOARD_LEFT + BOSS_HIT_RADIUS, Math.min(BOARD_RIGHT - BOSS_HIT_RADIUS, patrolX + this.bossDodgeOffset));
       }
 
       // Fire any queued boss counterattack right AFTER the hit reaction visibly lands
@@ -1661,6 +1696,10 @@ export class GameController {
           animState: this.bossAnim.snapshot.spriteSheet,
           animTime: this.bossAnim.snapshot.stateTime,
           animSnapshot: this.bossAnim.snapshot,
+          gaze: this.projectile ? {
+            x: (this.projectile.x - this.bossX) / Math.max(1, Math.hypot(this.projectile.x - this.bossX, this.projectile.y - this.bossY)),
+            y: (this.projectile.y - this.bossY) / Math.max(1, Math.hypot(this.projectile.x - this.bossX, this.projectile.y - this.bossY)),
+          } : undefined,
         } : null,
       },
       {
