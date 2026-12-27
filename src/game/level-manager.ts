@@ -42,7 +42,7 @@ export function getBossConfig(levelNumber: number): LevelConfig['boss'] {
     galaxy: { name: 'Cosmic Sentinel', icon: '🌌' },
   };
   const worldIndex = WORLDS.findIndex((world) => world.id === worldId);
-  return { ...bosses[worldId], health: 5 + Math.max(0, worldIndex), attackEveryShots: 3 };
+  return { ...bosses[worldId], health: 12 + Math.max(0, worldIndex) * 2, attackEveryShots: 3 };
 }
 
 /**
