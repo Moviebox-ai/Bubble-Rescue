@@ -56,6 +56,53 @@ function crest(ctx: CanvasRenderingContext2D, id: BossPersonality, p: Palette): 
   }
 }
 
+// Distinct silhouettes and signature appendages for each boss family.
+const silhouettes: Record<BossPersonality, readonly [number, number, number]> = {
+  bubble_king: [1,1,0], emberjaw: [1.12,.83,1], voltix: [.83,1.08,2],
+  glopzilla: [1.15,.88,3], cryonix: [.9,1.06,4], voidmancer: [.82,1.12,5],
+  tentaclaw: [1.04,.85,6], gravok: [1.12,.96,7], pyrocore: [.92,1.06,8],
+  nebulord: [.88,1.1,9], kraken: [1.04,.85,6], colossus: [1.12,.96,7],
+  gummy: [1.15,.88,3], sentinel: [.95,1.05,7],
+};
+
+function signature(ctx: CanvasRenderingContext2D, kind: number, t: number, p: Palette): void {
+  ctx.save();
+  if (kind === 2 || kind === 8) {
+    for (const side of [-1,1]) {
+      ctx.save(); ctx.scale(side,1);
+      ctx.fillStyle=p[0]; ctx.beginPath(); ctx.moveTo(68,-35);
+      ctx.lineTo(110,-72); ctx.lineTo(96,-28); ctx.lineTo(123,-35);
+      ctx.lineTo(79,2); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+  } else if (kind === 5 || kind === 9) {
+    ctx.strokeStyle=p[0]; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.ellipse(0,0,111,46,-.28,0,Math.PI*2); ctx.stroke();
+    orb(ctx,105,-32,12,p);
+  } else if (kind === 6) {
+    for (let i=-2;i<=2;i++) {
+      const x=i*31, y=106+Math.sin(t*4+i)*9;
+      ctx.strokeStyle=p[1]; ctx.lineWidth=17; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(x*.8,60); ctx.quadraticCurveTo(x+18,y,x,y); ctx.stroke();
+      orb(ctx,x,y,10,p);
+    }
+  } else if (kind === 7) {
+    for (const side of [-1,1]) {
+      ctx.save(); ctx.scale(side,1); ctx.fillStyle=p[2]; ctx.strokeStyle=p[0]; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(58,-54); ctx.lineTo(95,-48); ctx.lineTo(105,-12);
+      ctx.lineTo(75,0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  } else if (kind === 3) {
+    for (let i=-2;i<=2;i++) orb(ctx,i*30,69+Math.sin(t*3+i)*7,22,p);
+  } else if (kind === 1 || kind === 4) {
+    for (const side of [-1,1]) {
+      ctx.save(); ctx.scale(side,1); ctx.fillStyle=p[0];
+      ctx.beginPath(); ctx.moveTo(67,-45); ctx.lineTo(99,-83); ctx.lineTo(91,-35);
+      ctx.lineTo(108,-51); ctx.lineTo(83,-15); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
 /** Procedural, articulated bubble creature. Coordinates are normalized to a 286px sprite. */
 export function drawLivingBubbleBoss(
   ctx: CanvasRenderingContext2D, id: BossPersonality, size: number,
@@ -67,7 +114,8 @@ export function drawLivingBubbleBoss(
   const attack = state === 'ATTACK' || state === 'SPECIAL_ATTACK';
   const hit = state === 'HIT' || state === 'HEAVY_HIT' || state === 'CRITICAL_HIT';
   const dead = state === 'DEATH';
-  const wave = Math.sin(t*3.4);
+  const [wide, tall, kind] = silhouettes[id];
+  const wave = Math.sin(t*(kind === 2 ? 6 : kind === 7 ? 1.8 : 3.4));
   const lift = attack ? Math.sin(Math.min(1,(snap?.stateTime ?? 0)*2)*Math.PI*.5) : 0;
   ctx.save(); ctx.scale(size/286,size/286);
   // Small satellite bubbles, independently orbiting the jelly body.
@@ -79,14 +127,15 @@ export function drawLivingBubbleBoss(
   for (const side of [-1,1]) {
     ctx.save(); ctx.scale(side,1);
     orb(ctx,42,89+Math.sin(t*4+side)*3,24,p);
-    const handX=99+Math.sin(t*3+side)*5-lift*9;
+    const handX=99+Math.sin(t*(kind === 2 ? 6 : 3)+side)*5-lift*9+(kind === 7 ? 8 : 0);
     const handY=34+Math.sin(t*3.8+side)*10-lift*80;
     orb(ctx,78,18-lift*24,28,p);
-    orb(ctx,handX,handY,32,p);
+    orb(ctx,handX,handY,kind === 7 ? 39 : kind === 2 ? 23 : 32,p);
     for(let j=0;j<3;j++) orb(ctx,handX-13+j*13,handY-14,9,p);
     ctx.restore();
   }
-  ctx.save(); ctx.scale(1+wave*.025,1-wave*.025);
+  ctx.save(); ctx.scale(wide*(1+wave*.025),tall*(1-wave*.025));
+  signature(ctx,kind,t,p);
   orb(ctx,0,0,88,p);
   // Translucent-looking inner bubbles and rim reflections.
   for(let i=0;i<5;i++) {
