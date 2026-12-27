@@ -35,11 +35,11 @@ export function getBossConfig(levelNumber: number): LevelConfig['boss'] {
   if (levelNumber < 20 || levelNumber > 100 || levelNumber % 20 !== 0) return undefined;
   const worldId = getWorldForLevel(levelNumber);
   const bosses: Record<WorldId, { name: string; icon: string }> = {
-    forest: { name: 'Ancient Treant', icon: '🌳' },
-    ocean: { name: 'Abyssal Guardian', icon: '🐙' },
-    snow: { name: 'Frost Colossus', icon: '❄️' },
-    candy: { name: 'Gummy Monarch', icon: '🍬' },
-    galaxy: { name: 'Cosmic Sentinel', icon: '🌌' },
+    forest: { name: 'Bubble King', icon: '👑' },
+    ocean: { name: 'Bubble King · Abyssal', icon: '👑' },
+    snow: { name: 'Bubble King · Frost', icon: '👑' },
+    candy: { name: 'Bubble King · Royal', icon: '👑' },
+    galaxy: { name: 'Bubble King · Supreme', icon: '👑' },
   };
   const worldIndex = WORLDS.findIndex((world) => world.id === worldId);
   return { ...bosses[worldId], health: 12 + Math.max(0, worldIndex) * 2, attackEveryShots: 3 };

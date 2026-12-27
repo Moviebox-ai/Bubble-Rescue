@@ -25,6 +25,12 @@ import {
   WorldDef,
 } from './types';
 import type { BossPhase } from './boss-system';
+import {
+  BUBBLE_KING_SHEET_MAP,
+  BUBBLE_KING_SHEETS,
+  BubbleKingAnimationId,
+  getBubbleKingFrameRect,
+} from './bubble-king-atlas';
 
 export interface PooledParticle {
   active: boolean;
@@ -91,12 +97,22 @@ export interface RenderSceneState {
   shakeX: number;
   shakeY: number;
   dangerActive: boolean;
-  boss: { name: string; icon: string; phase: BossPhase; healthRatio: number; defeated: boolean } | null;
+  boss: {
+    name: string;
+    icon: string;
+    phase: BossPhase;
+    healthRatio: number;
+    defeated: boolean;
+    animState: BubbleKingAnimationId;
+    animTime: number;
+  } | null;
   ambientOnly?: boolean; // For decorative floating title background if needed
 }
 
 export class CanvasRenderer {
   private bgImages = new Map<string, HTMLImageElement>();
+  private bossSheets = new Map<BubbleKingAnimationId, HTMLImageElement>();
+  private bossFrameCache = new Map<string, HTMLCanvasElement>();
   private bgCacheCanvas: HTMLCanvasElement | null = null;
   private bgCacheKey = '';
   private frameCacheCanvas: HTMLCanvasElement | null = null;
@@ -128,6 +144,17 @@ export class CanvasRenderer {
         phase: Math.random() * Math.PI * 2,
         alpha: 0.38 + Math.random() * 0.45,
       });
+    }
+    this.preloadBossSprites();
+  }
+
+  private preloadBossSprites(): void {
+    if (typeof Image === 'undefined') return;
+    for (const sheet of BUBBLE_KING_SHEETS) {
+      if (this.bossSheets.has(sheet.id)) continue;
+      const img = new Image();
+      img.src = sheet.fileUrl;
+      this.bossSheets.set(sheet.id, img);
     }
   }
 
@@ -396,77 +423,116 @@ export class CanvasRenderer {
     boss: NonNullable<RenderSceneState['boss']>,
     time: number
   ): void {
-    const phaseColor = boss.phase === 3 ? '#FF4B59' : boss.phase === 2 ? '#C66BFF' : '#52D7D0';
-    const glow = 0.22 + Math.sin(time * 3.4) * 0.06;
+    const phaseColor = boss.phase === 3 ? '#FF4B59' : boss.phase === 2 ? '#C66BFF' : '#28D9D0';
+    const isIdle = boss.animState === 'idle';
+    const isDamaged = boss.animState === 'damage';
+    const isSpecial = boss.animState === 'special';
+    const floatY = isIdle ? Math.sin(time * 2.8) * 3.5 : 0;
 
-    // Keep the complete character inside the dedicated top gutter, clear of the bubble grid.
+    // Position Bubble King prominently right above the top wooden frame ledge so he
+    // towers over the bubble cluster without ever overlapping Row 0 bubbles or the HUD bar.
+    const centerX = CANVAS_LOGICAL_WIDTH / 2;
+    const centerY = -54 + floatY;
+    const drawSize = isSpecial ? 174 : 160;
+
     ctx.save();
-    ctx.translate(CANVAS_LOGICAL_WIDTH / 2, 27 + Math.sin(time * 2.1) * 1.4);
-    ctx.scale(0.72, 0.72);
-    ctx.globalAlpha = boss.defeated ? 0.3 : 1;
-    ctx.shadowColor = phaseColor;
-    ctx.shadowBlur = 18;
-    const aura = ctx.createRadialGradient(0, 0, 7, 0, 0, 53);
-    aura.addColorStop(0, phaseColor + '66');
-    aura.addColorStop(1, phaseColor + '00');
+    ctx.translate(centerX, centerY);
+
+    // Subtle royal throne shadow ledge grounded on the board top frame
+    if (!boss.defeated) {
+      const shadow = ctx.createRadialGradient(0, 62, 6, 0, 62, 62);
+      shadow.addColorStop(0, 'rgba(20, 8, 44, 0.58)');
+      shadow.addColorStop(1, 'rgba(20, 8, 44, 0)');
+      ctx.fillStyle = shadow;
+      ctx.beginPath();
+      ctx.ellipse(0, 62, 64, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pulsing magical royal aura behind Bubble King matching current phase / animation
+    const auraRadius = isSpecial ? 92 : isDamaged ? 84 : 74 + Math.sin(time * 3.4) * 5;
+    const aura = ctx.createRadialGradient(0, 4, 12, 0, 4, auraRadius);
+    const auraTint = isDamaged
+      ? 'rgba(255, 72, 96, 0.55)'
+      : isSpecial
+      ? 'rgba(255, 214, 70, 0.52)'
+      : phaseColor + '66';
+    aura.addColorStop(0, auraTint);
+    aura.addColorStop(0.55, 'rgba(138, 75, 255, 0.25)');
+    aura.addColorStop(1, 'rgba(138, 75, 255, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 58, 42, 0, 0, Math.PI * 2);
+    ctx.arc(0, 4, auraRadius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.shadowBlur = 0;
 
-    for (const side of [-1, 1]) {
-      const clawX = side * (35 + Math.sin(time * 4 + side) * 3);
-      const clawY = 9 + Math.cos(time * 3 + side) * 3;
-      ctx.fillStyle = boss.phase === 3 ? '#741D38' : '#263B68';
+    // Floating iridescent mini bubbles orbiting Bubble King
+    if (!boss.defeated) {
+      for (let i = 0; i < 4; i++) {
+        const ang = time * 1.15 + (i * Math.PI) / 2;
+        const bx = Math.cos(ang) * 68;
+        const by = Math.sin(ang * 1.4) * 26 + 4;
+        const br = 4.5 + (i % 2) * 2;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(168, 85, 247, 0.65)' : 'rgba(40, 217, 208, 0.65)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Draw real-alpha transparent Bubble King sprite sheet frame (cached offscreen for 60fps)
+    const sheetSpec = BUBBLE_KING_SHEET_MAP[boss.animState];
+    const rawIdx = Math.floor(Math.max(0, boss.animTime) * sheetSpec.defaultFps);
+    const frameIndex = sheetSpec.loop
+      ? rawIdx % sheetSpec.frameCount
+      : Math.min(sheetSpec.frameCount - 1, rawIdx);
+    const cachedFrame = this.getBossFrameCanvas(boss.animState, frameIndex);
+
+    if (cachedFrame) {
+      // Keep Bubble King's feet planted cleanly at the board top rim regardless of sheet pivot
+      const drawY = boss.animState === 'idle' ? -drawSize * 0.5 : -drawSize * 0.54;
+      ctx.drawImage(cachedFrame, -drawSize / 2, drawY, drawSize, drawSize);
+    } else {
+      // Lightweight placeholder only during initial PNG fetch
+      const body = ctx.createRadialGradient(-10, -14, 4, 0, 0, 44);
+      body.addColorStop(0, '#D8B4FE');
+      body.addColorStop(0.5, '#7E22CE');
+      body.addColorStop(1, '#3B0764');
+      ctx.fillStyle = body;
       ctx.beginPath();
-      ctx.ellipse(side * 31, 12, 15, 19, side * 0.35, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = phaseColor;
-      ctx.beginPath();
-      ctx.moveTo(clawX - side * 8, clawY);
-      ctx.lineTo(clawX + side * 8, clawY + 5);
-      ctx.lineTo(clawX + side * 13, clawY + 19);
-      ctx.lineTo(clawX + side * 2, clawY + 12);
-      ctx.lineTo(clawX - side * 7, clawY + 20);
-      ctx.closePath();
+      ctx.arc(0, 0, 42, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    const body = ctx.createRadialGradient(-13, -17, 3, 0, 3, 39);
-    body.addColorStop(0, boss.phase === 3 ? '#FFB1A1' : '#B7FFF0');
-    body.addColorStop(0.42, boss.phase === 2 ? '#7447B7' : '#286F83');
-    body.addColorStop(1, '#17233F');
-    ctx.fillStyle = body;
-    ctx.strokeStyle = phaseColor;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, 2, 34, 31, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#E8D8A0';
-    ctx.beginPath();
-    ctx.moveTo(-22, -19);
-    ctx.lineTo(-34, -39);
-    ctx.lineTo(-10, -27);
-    ctx.moveTo(22, -19);
-    ctx.lineTo(34, -39);
-    ctx.lineTo(10, -27);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = boss.phase === 3 ? '#FFF16A' : '#FF4D6D';
-    for (const eyeX of [-12, 12]) {
-      ctx.beginPath();
-      ctx.ellipse(eyeX, -3, 5.5, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#FFF4A8';
-    ctx.globalAlpha *= 0.7 + glow;
-    ctx.beginPath();
-    ctx.arc(0, 15, 6 + Math.sin(time * 5) * 1.3, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
+  }
+
+  private getBossFrameCanvas(
+    animState: BubbleKingAnimationId,
+    frameIndex: number
+  ): HTMLCanvasElement | null {
+    const key = `${animState}:${frameIndex}`;
+    const existing = this.bossFrameCache.get(key);
+    if (existing) return existing;
+
+    const sheetImg = this.bossSheets.get(animState);
+    if (!sheetImg || !sheetImg.complete || sheetImg.naturalWidth <= 0) return null;
+    if (typeof document === 'undefined') return null;
+
+    const rect = getBubbleKingFrameRect(animState, frameIndex);
+    const size = 256;
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const offCtx = off.getContext('2d');
+    if (!offCtx) return null;
+    offCtx.imageSmoothingEnabled = true;
+    offCtx.imageSmoothingQuality = 'high';
+    offCtx.drawImage(sheetImg, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, size, size);
+    this.bossFrameCache.set(key, off);
+    return off;
   }
 
   private cellPos(row: number, col: number): { x: number; y: number } {

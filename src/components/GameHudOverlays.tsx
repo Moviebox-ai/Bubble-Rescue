@@ -217,19 +217,42 @@ export function GameplayHud({
 
       {hud.bossName && hud.bossMaxHealth > 0 && (
         <div
-          className="pointer-events-none fixed top-[58px] sm:top-[72px] left-1/2 -translate-x-1/2 z-20 w-[min(76vw,360px)] game-hud-plate rounded-xl px-3 py-1.5"
+          data-testid="boss-hp-bar"
+          className="pointer-events-none fixed top-[56px] sm:top-[68px] left-1/2 -translate-x-1/2 z-20 w-[min(86vw,390px)] rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-2 border-2 border-amber-400 shadow-lg"
+          style={{
+            background: 'linear-gradient(180deg, rgba(61,27,118,0.95) 0%, rgba(33,15,69,0.95) 100%)',
+          }}
           role="status"
           aria-label={`${hud.bossName}: ${hud.bossHealth} of ${hud.bossMaxHealth} health remaining`}
         >
-          <div className="flex items-center justify-between gap-2 text-[10px] sm:text-xs font-extrabold text-amber-950 leading-none mb-1">
-            <span className="truncate">{hud.bossIcon} {hud.bossName}</span>
-            <span className="tabular-nums shrink-0">{hud.bossHealth}/{hud.bossMaxHealth} HP</span>
-          </div>
-          <div className="h-2 rounded-full bg-rose-950/20 overflow-hidden">
-            <div className="h-full rounded-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-300 transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(100, (hud.bossHealth / hud.bossMaxHealth) * 100))}%` }} />
-          </div>
-          <div className="text-[8px] sm:text-[9px] font-bold text-amber-900/70 text-center mt-0.5">
-            Phase {hud.bossPhase} · {hud.bossPhase === 3 ? 'Enraged: 3 frost targets / 2 shots' : hud.bossPhase === 2 ? 'Awakened: 2 frost targets / 2 shots' : 'Frost curse: 1 target / 3 shots'} · Attacks: {hud.bossAttacks}
+          <img
+            src="/src/assets/sprites/bubble-king-hero.png"
+            alt="Bubble King"
+            referrerPolicy="no-referrer"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain bg-purple-900/70 border border-amber-300/70 shrink-0"
+          />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2 text-[10px] sm:text-xs font-display font-bold text-amber-50 leading-none mb-1">
+              <span className="truncate">{hud.bossIcon} {hud.bossName}</span>
+              <span data-testid="boss-hp-value" className="tabular-nums shrink-0 text-amber-300">
+                {hud.bossHealth}/{hud.bossMaxHealth} HP
+              </span>
+            </div>
+            <div className="h-2.5 rounded-full bg-black/45 border border-purple-300/30 overflow-hidden">
+              <div
+                className="h-full rounded-full transition-[width] duration-300"
+                style={{
+                  width: `${Math.max(0, Math.min(100, (hud.bossHealth / hud.bossMaxHealth) * 100))}%`,
+                  background:
+                    hud.bossPhase === 3
+                      ? 'linear-gradient(90deg, #ff2e55 0%, #ff7a00 55%, #ffe66d 100%)'
+                      : 'linear-gradient(90deg, #a855f7 0%, #ec4899 55%, #ffca1a 100%)',
+                }}
+              />
+            </div>
+            <div className="text-[8px] sm:text-[9px] font-bold text-purple-200/90 mt-0.5 truncate">
+              Phase {hud.bossPhase} · {hud.bossPhase === 3 ? 'Enraged: 3 frost / 2 shots' : hud.bossPhase === 2 ? 'Special: 2 frost / 2 shots' : 'Attack: 1 frost / 3 shots'} · Attacks: {hud.bossAttacks}
+            </div>
           </div>
         </div>
       )}

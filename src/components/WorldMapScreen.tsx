@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Lock, Star } from 'lucide-react';
+import { ArrowLeft, Crown, Lock, Star } from 'lucide-react';
 import { WORLDS } from '../game/constants';
 import { getLevelsForWorld } from '../game/level-manager';
 import { SaveData, WorldId } from '../game/types';
@@ -105,6 +105,7 @@ export function WorldMapScreen({ save, onSelectLevel, onBack }: WorldMapScreenPr
               const unlocked = lvl.levelNumber <= save.highestUnlockedLevel;
               const stars = save.levelStars[lvl.levelNumber] ?? 0;
               const isCurrent = lvl.levelNumber === save.highestUnlockedLevel;
+              const isBossLevel = Boolean(lvl.boss);
               return (
                 <button
                   key={lvl.levelNumber}
@@ -113,19 +114,35 @@ export function WorldMapScreen({ save, onSelectLevel, onBack }: WorldMapScreenPr
                   onClick={() => onSelectLevel(lvl.levelNumber)}
                   aria-label={
                     unlocked
-                      ? `Play level ${lvl.levelNumber}: ${lvl.name}, ${stars} stars`
-                      : `Level ${lvl.levelNumber} locked`
+                      ? `Play level ${lvl.levelNumber}${isBossLevel ? ' (Boss: Bubble King)' : ''}: ${lvl.name}, ${stars} stars`
+                      : `Level ${lvl.levelNumber}${isBossLevel ? ' (Boss: Bubble King)' : ''} locked`
                   }
-                  className={`btn-toy flex-col py-2.5 sm:py-3 px-1 gap-1 rounded-2xl ${
+                  className={`btn-toy relative flex-col py-2.5 sm:py-3 px-1 gap-1 rounded-2xl ${
                     !unlocked
                       ? 'bg-[#e8e0d3] text-stone-600 border-stone-400/70'
                       : isCurrent
                       ? 'btn-primary-green'
                       : stars === 3
                       ? 'btn-primary-gold'
+                      : isBossLevel
+                      ? 'text-white'
                       : 'btn-cream'
                   }`}
+                  style={
+                    unlocked && isBossLevel && !isCurrent && stars !== 3
+                      ? {
+                          background: 'linear-gradient(180deg, #a855f7 0%, #6b21a8 100%)',
+                          borderColor: '#4c1d95',
+                        }
+                      : undefined
+                  }
                 >
+                  {isBossLevel && (
+                    <Crown
+                      className="w-3.5 h-3.5 text-amber-300 fill-amber-400 absolute -top-2 right-1.5 drop-shadow"
+                      aria-hidden="true"
+                    />
+                  )}
                   {unlocked ? (
                     <>
                       <span className="font-display text-lg sm:text-xl font-bold leading-none tabular-nums">

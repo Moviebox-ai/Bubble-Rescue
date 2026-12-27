@@ -39,6 +39,7 @@ import {
 } from './constants';
 import { createLevelAttempt, getLevelConfig } from './level-manager';
 import { calculateBossDamage, getBossAttackProfile, getBossPhase, isBossAttackDue } from './boss-system';
+import { BUBBLE_KING_SHEET_MAP, BubbleKingAnimationId } from './bubble-king-atlas';
 import {
   AIM_BOOSTER_MAX_BOUNCES,
   AIM_BOOSTER_MAX_STEPS,
@@ -135,6 +136,9 @@ export class GameController {
   private bossHealth = 0;
   private bossAttacks = 0;
   private bossShotsSinceAttack = 0;
+  private bossAnimState: BubbleKingAnimationId = 'idle';
+  private bossAnimTime = 0;
+  private bossAnimHoldTimer = 0;
 
   private currentColor: BubbleColor = 'red';
   private nextColor: BubbleColor = 'blue';
@@ -269,6 +273,9 @@ export class GameController {
     this.bossHealth = this.level.boss?.health ?? 0;
     this.bossAttacks = 0;
     this.bossShotsSinceAttack = 0;
+    this.bossAnimState = 'idle';
+    this.bossAnimTime = 0;
+    this.bossAnimHoldTimer = 0;
     this.activeSpecial = null;
     this.aimBoosterShots = 0;
     this.aimAngle = -Math.PI / 2;
@@ -708,6 +715,19 @@ export class GameController {
       }
     }
 
+    // Always advance Bubble King's live sprite animation (idle/damage/attack/special/death)
+    if (this.level.boss) {
+      this.bossAnimTime += dt;
+      if (this.bossAnimState !== 'idle' && this.bossAnimState !== 'death') {
+        this.bossAnimHoldTimer -= dt;
+        if (this.bossAnimHoldTimer <= 0) {
+          this.bossAnimState = 'idle';
+          this.bossAnimTime = 0;
+          this.bossAnimHoldTimer = 0;
+        }
+      }
+    }
+
     if (this.hitstopTimer > 0) {
       this.hitstopTimer -= dt;
       return;
@@ -990,10 +1010,13 @@ export class GameController {
       this.spawnShockwave(x, y, 86, '#FFE46B');
       this.spawnParticles(x, y, '#FFE46B', 14, 220, 'star');
       if (this.bossHealth === 0) {
+        this.triggerBossAnimation('death');
         this.spawnPopup(`${boss.name.toUpperCase()} DEFEATED!`, LAUNCHER_X, 112, '#8AFFB8', 1.45);
         this.spawnShockwave(LAUNCHER_X, 180, 150, '#8AFFB8');
         this.spawnParticles(LAUNCHER_X, 180, '#8AFFB8', 34, 320, 'star');
         this.audio.playReward();
+      } else {
+        this.triggerBossAnimation('damage');
       }
     }
 
@@ -1004,6 +1027,9 @@ export class GameController {
     if (!isBossAttackDue(this.bossShotsSinceAttack, attack.shotsRequired)) return;
     this.bossShotsSinceAttack = 0;
     this.bossAttacks++;
+
+    // Phase 1 triggers Attack (purple orb roar); Phase 2 & 3 trigger Special Attack (rainbow shockwave)
+    this.triggerBossAnimation(phase >= 2 ? 'special' : 'attack');
 
     // Each phase freezes more exposed bubbles. The warning popup gives players a readable response window.
     const targets = [...this.grid.values()]
@@ -1019,6 +1045,18 @@ export class GameController {
     }
     this.spawnPopup(attack.warning, LAUNCHER_X, 108, phase === 3 ? '#FF9BAE' : '#A8EFFF', 1.2);
     this.audio.playLightning();
+  }
+
+  private triggerBossAnimation(state: BubbleKingAnimationId): void {
+    this.bossAnimState = state;
+    this.bossAnimTime = 0;
+    if (state === 'idle' || state === 'death') {
+      this.bossAnimHoldTimer = 0;
+      return;
+    }
+    const spec = BUBBLE_KING_SHEET_MAP[state];
+    // Hold one full cycle of the 6-frame animation before smoothly returning to idle
+    this.bossAnimHoldTimer = spec.frameCount / spec.defaultFps;
   }
 
   private advanceTurnAfterResolution(_didClear: boolean): void {
@@ -1046,7 +1084,8 @@ export class GameController {
       this.starsEarned = calculateStars(this.score, this.level.starThresholds);
       this.rewardCoinsEarned = this.level.rewardCoins + (this.starsEarned - 1) * 15;
       this.pendingOutcome = 'victory';
-      this.pendingOutcomeTimer = 0.72;
+      // Give Bubble King's death explosion sprite sequence time to play out before Victory modal
+      this.pendingOutcomeTimer = this.level.boss ? 1.15 : 0.72;
       this.emitHud();
       return;
     }
@@ -1285,10 +1324,12 @@ export class GameController {
           phase: getBossPhase(this.bossHealth, this.level.boss.health),
           healthRatio: this.bossHealth / this.level.boss.health,
           defeated: this.bossHealth <= 0,
+          animState: this.bossAnimState,
+          animTime: this.bossAnimTime,
         } : null,
       },
       {
-        top: isNarrow ? 64 : 72,
+        top: this.level.boss ? (isNarrow ? 224 : 232) : (isNarrow ? 64 : 72),
         bottom: isNarrow ? 76 : 84,
       }
     );

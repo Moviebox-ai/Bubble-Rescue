@@ -14,6 +14,13 @@ import { BUBBLE_COLLISION_FACTOR, cellKey, clampAimAngle, computeAimTrajectory, 
 import { ANIMALS, BUBBLE_DIAMETER } from './constants';
 import { createLevelAttempt, getAllLevels, getBossConfig } from './level-manager';
 import { calculateBossDamage, getBossAttackProfile, getBossPhase, isBossAttackDue } from './boss-system';
+import {
+  advanceAnimationTime,
+  BUBBLE_KING_SHEETS,
+  clampSpriteFps,
+  getBubbleKingFrameRect,
+  validateSpriteSheetGrid,
+} from './bubble-king-atlas';
 import { monetizationService } from './monetization';
 import { resolveSpecialPowerUpTargets } from './powerups';
 import { collectRescueEvents, getRescueEventBonus } from './rescue-system';
@@ -588,3 +595,39 @@ test('special rescue events award tiered one-shot bonus scores', () => {
   assert.equal(getRescueEventBonus(Number.NaN).bonusScore, 0);
   assert.equal(getRescueEventBonus(-1).bonusScore, 0);
 });
+
+test('Bubble King sprite sheets form valid uniform non-overlapping 3x2 grids', () => {
+  assert.equal(BUBBLE_KING_SHEETS.length, 5);
+  for (const sheet of BUBBLE_KING_SHEETS) {
+    assert.equal(sheet.frameCount, 6);
+    assert.equal(sheet.frameWidth, 512);
+    assert.equal(sheet.frameHeight, 512);
+    assert.equal(sheet.sheetWidth, 1536);
+    assert.equal(sheet.sheetHeight, 1024);
+    assert.deepEqual(validateSpriteSheetGrid(sheet), { valid: true });
+    assert.equal(getBubbleKingFrameRect(sheet.id, 0).sx, 0);
+    assert.equal(getBubbleKingFrameRect(sheet.id, 0).sy, 0);
+    assert.equal(getBubbleKingFrameRect(sheet.id, 5).sx, 1024);
+    assert.equal(getBubbleKingFrameRect(sheet.id, 5).sy, 512);
+  }
+});
+
+test('Bubble King animation stepper wraps looping sheets and stops on death finale', () => {
+  assert.equal(clampSpriteFps(0), 1);
+  assert.equal(clampSpriteFps(99), 24);
+  assert.equal(clampSpriteFps(Number.NaN), 6);
+
+  const idleStep = advanceAnimationTime('idle', 0.9, 0.25, 6);
+  assert.equal(idleStep.finished, false);
+  assert.ok(idleStep.nextTime >= 0 && idleStep.nextTime < 1);
+  assert.equal(idleStep.frameIndex, 0);
+
+  const deathMid = advanceAnimationTime('death', 0.5, 0.2, 6);
+  assert.equal(deathMid.finished, false);
+  assert.equal(deathMid.frameIndex, 4);
+
+  const deathEnd = advanceAnimationTime('death', 0.85, 0.5, 6);
+  assert.equal(deathEnd.finished, true);
+  assert.equal(deathEnd.frameIndex, 5);
+});
+

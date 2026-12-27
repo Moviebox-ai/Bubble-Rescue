@@ -80,14 +80,22 @@ export default function App() {
   const saveRef = useRef(save);
   saveRef.current = save;
 
-  const isAutoStart = useMemo(() => {
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('autostart') === '1';
+  const { isAutoStart, requestedLevel } = useMemo(() => {
+    if (typeof window === 'undefined') return { isAutoStart: false, requestedLevel: null as number | null };
+    const params = new URLSearchParams(window.location.search);
+    const parsedLevel = Number(params.get('level'));
+    const validLevel =
+      Number.isInteger(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 100
+        ? parsedLevel
+        : null;
+    return { isAutoStart: params.get('autostart') === '1', requestedLevel: validLevel };
   }, []);
 
   const [screen, setScreen] = useState<ScreenName>(isAutoStart ? 'playing' : 'splash');
   const [splashProgress, setSplashProgress] = useState(isAutoStart ? 100 : 12);
-  const [activeLevel, setActiveLevel] = useState<number>(() => loadSave().highestUnlockedLevel);
+  const [activeLevel, setActiveLevel] = useState<number>(
+    () => requestedLevel ?? loadSave().highestUnlockedLevel
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isWatchingAd, setIsWatchingAd] = useState(false);

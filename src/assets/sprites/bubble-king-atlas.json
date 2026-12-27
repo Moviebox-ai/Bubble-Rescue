@@ -1,0 +1,495 @@
+{
+  "character": "Bubble King",
+  "version": "1.0.0",
+  "format": "RGBA8888 PNG (true alpha transparency)",
+  "heroPortrait": "/src/assets/sprites/bubble-king-hero.png",
+  "heroSize": {
+    "width": 1024,
+    "height": 1024
+  },
+  "grid": {
+    "columns": 3,
+    "rows": 2,
+    "framesPerSheet": 6,
+    "frameWidth": 512,
+    "frameHeight": 512,
+    "padding": 24
+  },
+  "animations": {
+    "idle": {
+      "id": "idle",
+      "label": "Idle",
+      "file": "/src/assets/sprites/bubble-king-idle.png",
+      "sheetWidth": 1536,
+      "sheetHeight": 1024,
+      "frameWidth": 512,
+      "frameHeight": 512,
+      "columns": 3,
+      "rows": 2,
+      "frameCount": 6,
+      "fps": 6,
+      "loop": true,
+      "description": "Floating bounce, jelly belly wobble, blinking eyes, billowing cape, and evil laugh.",
+      "frames": [
+        {
+          "index": 0,
+          "col": 0,
+          "row": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        },
+        {
+          "index": 1,
+          "col": 1,
+          "row": 0,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        },
+        {
+          "index": 2,
+          "col": 2,
+          "row": 0,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        },
+        {
+          "index": 3,
+          "col": 0,
+          "row": 1,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        },
+        {
+          "index": 4,
+          "col": 1,
+          "row": 1,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        },
+        {
+          "index": 5,
+          "col": 2,
+          "row": 1,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        }
+      ]
+    },
+    "attack": {
+      "id": "attack",
+      "label": "Attack",
+      "file": "/src/assets/sprites/bubble-king-attack.png",
+      "sheetWidth": 1536,
+      "sheetHeight": 1024,
+      "frameWidth": 512,
+      "frameHeight": 512,
+      "columns": 3,
+      "rows": 2,
+      "frameCount": 6,
+      "fps": 8,
+      "loop": true,
+      "description": "Fists raised roaring, charging a glowing purple orb, and firing a bubble volley.",
+      "frames": [
+        {
+          "index": 0,
+          "col": 0,
+          "row": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 1,
+          "col": 1,
+          "row": 0,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 2,
+          "col": 2,
+          "row": 0,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 3,
+          "col": 0,
+          "row": 1,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 4,
+          "col": 1,
+          "row": 1,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 5,
+          "col": 2,
+          "row": 1,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        }
+      ]
+    },
+    "damage": {
+      "id": "damage",
+      "label": "Damage",
+      "file": "/src/assets/sprites/bubble-king-damage.png",
+      "sheetWidth": 1536,
+      "sheetHeight": 1024,
+      "frameWidth": 512,
+      "frameHeight": 512,
+      "columns": 3,
+      "rows": 2,
+      "frameCount": 6,
+      "fps": 8,
+      "loop": true,
+      "description": "Squash-and-stretch hit impact, crimson flash tint, shaking eyes, and bursting bubbles.",
+      "frames": [
+        {
+          "index": 0,
+          "col": 0,
+          "row": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 1,
+          "col": 1,
+          "row": 0,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 2,
+          "col": 2,
+          "row": 0,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 3,
+          "col": 0,
+          "row": 1,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 4,
+          "col": 1,
+          "row": 1,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 5,
+          "col": 2,
+          "row": 1,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        }
+      ]
+    },
+    "special": {
+      "id": "special",
+      "label": "Special Attack",
+      "file": "/src/assets/sprites/bubble-king-special.png",
+      "sheetWidth": 1536,
+      "sheetHeight": 1024,
+      "frameWidth": 512,
+      "frameHeight": 512,
+      "columns": 3,
+      "rows": 2,
+      "frameCount": 6,
+      "fps": 7,
+      "loop": true,
+      "description": "Inflates giant, raises a massive rainbow bubble, and unleashes a prismatic shockwave.",
+      "frames": [
+        {
+          "index": 0,
+          "col": 0,
+          "row": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 1,
+          "col": 1,
+          "row": 0,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 2,
+          "col": 2,
+          "row": 0,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 3,
+          "col": 0,
+          "row": 1,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 4,
+          "col": 1,
+          "row": 1,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 5,
+          "col": 2,
+          "row": 1,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        }
+      ]
+    },
+    "death": {
+      "id": "death",
+      "label": "Death",
+      "file": "/src/assets/sprites/bubble-king-death.png",
+      "sheetWidth": 1536,
+      "sheetHeight": 1024,
+      "frameWidth": 512,
+      "frameHeight": 512,
+      "columns": 3,
+      "rows": 2,
+      "frameCount": 6,
+      "fps": 6,
+      "loop": false,
+      "description": "Violent wobble, crown tumbling off, blazing energy cracks, bubble burst, and fade-out.",
+      "frames": [
+        {
+          "index": 0,
+          "col": 0,
+          "row": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 1,
+          "col": 1,
+          "row": 0,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 2,
+          "col": 2,
+          "row": 0,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 3,
+          "col": 0,
+          "row": 1,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 4,
+          "col": 1,
+          "row": 1,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        },
+        {
+          "index": 5,
+          "col": 2,
+          "row": 1,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "pivot": {
+            "x": 0.5,
+            "y": 0.94
+          }
+        }
+      ]
+    }
+  }
+}
