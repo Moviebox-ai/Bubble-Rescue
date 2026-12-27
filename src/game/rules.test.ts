@@ -12,7 +12,7 @@ import {
 } from './bubble-engine';
 import { BUBBLE_COLLISION_FACTOR, cellKey, clampAimAngle, computeAimTrajectory, findBubbleCollision, getNeighbors, gridToPixel } from './collision';
 import { ANIMALS, BUBBLE_DIAMETER } from './constants';
-import { getAllLevels, getBossConfig } from './level-manager';
+import { createLevelAttempt, getAllLevels, getBossConfig } from './level-manager';
 import { calculateBossDamage, getBossAttackProfile, getBossPhase, isBossAttackDue } from './boss-system';
 import { monetizationService } from './monetization';
 import { resolveSpecialPowerUpTargets } from './powerups';
@@ -285,6 +285,40 @@ test('boss phases escalate attacks at two health thresholds', () => {
     warning: 'ENRAGED BLIZZARD!',
   });
   assert.equal(getBossAttackProfile(3, 1).shotsRequired, 1);
+});
+
+test('each level attempt randomizes bubble positions without losing anchors or rescue targets', () => {
+  const seededRandom = (seed: number): (() => number) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+  };
+
+  for (const levelNumber of [1, 20, 21, 40, 60, 80, 100]) {
+    const first = createLevelAttempt(levelNumber, seededRandom(1234 + levelNumber));
+    const second = createLevelAttempt(levelNumber, seededRandom(9876 + levelNumber));
+    const original = getAllLevels()[levelNumber - 1];
+
+    assert.equal(first.bubbles.length, original.bubbles.length);
+    assert.equal(first.bubbles.filter((bubble) => bubble.row === 0).length,
+      original.bubbles.filter((bubble) => bubble.row === 0).length);
+    assert.equal(first.bubbles.filter((bubble) => bubble.animal).length, original.rescueTarget);
+    assert.equal(second.bubbles.filter((bubble) => bubble.animal).length, original.rescueTarget);
+
+    for (const attempt of [first, second]) {
+      const occupied = new Set(attempt.bubbles.map((bubble) => `${bubble.row},${bubble.col}`));
+      assert.equal(occupied.size, attempt.bubbles.length, `Duplicate spawn position in level ${levelNumber}`);
+      assert.ok(attempt.bubbles.every((bubble) => bubble.row >= 0 && bubble.col >= 0));
+    }
+
+    const positions = (attempt: typeof first) =>
+      attempt.bubbles.map((bubble) => `${bubble.row},${bubble.col}`).join('|');
+    assert.notEqual(positions(first), positions(second), `Expected fresh layouts for level ${levelNumber}`);
+    assert.deepEqual(original.bubbles.map((bubble) => [bubble.row, bubble.col]),
+      getAllLevels()[levelNumber - 1].bubbles.map((bubble) => [bubble.row, bubble.col]));
+  }
 });
 
 test('all 100 level configs are valid, balanced, and contain reachable rescue targets', () => {
