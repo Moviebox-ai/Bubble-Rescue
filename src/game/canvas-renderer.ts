@@ -1,4 +1,5 @@
 import { drawAnimal } from './animal-renderer';
+import { drawLivingBubbleBoss } from './living-bubble-boss';
 import { AimPoint } from './collision';
 import {
   BOARD_LEFT,
@@ -122,6 +123,7 @@ export interface RenderSceneState {
     animState: BubbleKingAnimationId;
     animTime: number;
     animSnapshot?: BossAnimationSnapshot;
+    gaze?: { x: number; y: number };
   } | null;
   ambientOnly?: boolean; // For decorative floating title background if needed
 }
@@ -1112,40 +1114,8 @@ export class CanvasRenderer {
     ctx.rotate(tiltRad);
     ctx.scale(scaleX, scaleY);
 
-    let activeSource: HTMLCanvasElement | null = null;
-    if (personality === 'bubble_king') {
-      const sheetSpec = BUBBLE_KING_SHEET_MAP[boss.animState];
-      const rawIdx = Math.floor(t * sheetSpec.defaultFps);
-      const frameIndex = sheetSpec.loop
-        ? rawIdx % sheetSpec.frameCount
-        : Math.min(sheetSpec.frameCount - 1, rawIdx);
-      activeSource = this.getBossFrameCanvas(boss.animState, frameIndex);
-    } else {
-      activeSource = this.getBossPortraitCanvas(boss.portraitUrl);
-    }
-
-    if (activeSource) {
-      ctx.drawImage(activeSource, -drawSize / 2, -drawSize * 0.5, drawSize, drawSize);
-
-      // Silhouette-preserving brief flash overlay on hit / critical / attack roar (zero GC!)
-      const flashStrength = snap?.flashIntensity ?? 0;
-      if (flashStrength > 0.04 && snap && snap.flashColor !== 'none') {
-        const tint = this.getBossTintCanvas(activeSource, snap.flashColor);
-        if (tint) {
-          ctx.save();
-          ctx.globalAlpha = Math.min(0.82, flashStrength * 0.72) * alpha;
-          ctx.drawImage(tint, -drawSize / 2, -drawSize * 0.5, drawSize, drawSize);
-          ctx.restore();
-        }
-      }
-    } else {
-      this.drawBossPlaceholder(ctx, boss.accentHex);
-    }
-
-    // Procedural eye blink, angry brows, painful wince, and low-HP glowing cracks
-    if (snap) {
-      this.drawBossExpressionOverlay(ctx, personality, snap, drawSize);
-    }
+    // Articulated jelly body: independently animated arms, eyes, crest and satellites.
+    drawLivingBubbleBoss(ctx, personality, drawSize, time, snap, boss.gaze);
 
     ctx.restore();
 
