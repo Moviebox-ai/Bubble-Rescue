@@ -24,7 +24,7 @@ import {
   SpecialBubbleType,
   WorldDef,
 } from './types';
-import { BossPhase } from './boss-system';
+import type { BossPhase } from './boss-system';
 
 export interface PooledParticle {
   active: boolean;
