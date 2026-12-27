@@ -265,4 +265,5 @@ export interface HudSnapshot {
   bossHealth: number;
   bossMaxHealth: number;
   bossAttacks: number;
+  bossPhase: 1 | 2 | 3;
 }
