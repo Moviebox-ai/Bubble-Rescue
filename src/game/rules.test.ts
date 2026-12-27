@@ -27,7 +27,9 @@ import {
   getBossPhase,
   getBossShieldBubblePos,
   getBossShieldCount,
+  getBossShieldProfile,
   isBossAttackDue,
+  isBossShieldBubblePhased,
 } from './boss-system';
 import {
   BOSS_PERSONALITIES,
@@ -840,29 +842,70 @@ test('BossAnimationController tracks health stage transitions, attacks, and term
   assert.equal(ctrl.snapshot.alpha, 0);
 });
 
-test('every boss receives protective orbiting shield bubbles with accurate collision and aim locking', () => {
+test('every boss receives a unique protective shield formation and mechanic', () => {
+  const formations = new Set<string>();
+  const mechanics = new Set<string>();
+
   for (const level of [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]) {
+    const profile = getBossShieldProfile(level);
+    formations.add(profile.formation);
+    mechanics.add(profile.mechanic);
     const shield = buildBossShieldBubbles(level, ['red', 'blue', 'yellow', 'green']);
     assert.equal(shield.length, getBossShieldCount(level));
-    assert.ok(shield.length >= 6 && shield.length <= 8);
-    assert.ok(shield.every((b) => !b.cracked && b.radius > 0));
+    assert.ok(shield.length >= 4 && shield.length <= 8);
+    assert.ok(shield.every((b) => !b.cracked && b.radius > 0 && b.hp === profile.maxHits));
   }
 
-  const shield = buildBossShieldBubbles(100, ['red', 'blue', 'yellow', 'green']);
-  const firstPos = getBossShieldBubblePos(BOSS_ARENA_X, BOSS_ARENA_Y, shield[0], Math.PI / 2);
+  // All 10 bosses must have distinct formations and distinct mechanics
+  assert.equal(formations.size, 10);
+  assert.equal(mechanics.size, 10);
+
+  // Gravok uses chunky 3-HP monolith plates
+  const gravokShield = buildBossShieldBubbles(80, ['red', 'blue', 'yellow', 'green']);
+  assert.equal(gravokShield.length, 4);
+  assert.ok(gravokShield.every((b) => b.maxHp === 3 && b.hp === 3 && b.radius >= 26));
+
+  // Emberjaw front arc shields the bottom directly in front of the boss
+  const emberProfile = getBossShieldProfile(20);
+  const emberShield = buildBossShieldBubbles(20, ['red', 'blue', 'yellow', 'green']);
+  assert.ok(
+    emberShield.every(
+      (b) => getBossShieldBubblePos(BOSS_ARENA_X, BOSS_ARENA_Y, b, 0, emberProfile, 0).y > BOSS_ARENA_Y
+    )
+  );
+
+  // Voltix & Nebulord use dual counter-rotating inner/outer rings
+  assert.ok(buildBossShieldBubbles(30, ['red', 'blue']).some((b) => b.ringLayer === 'inner'));
+  assert.ok(buildBossShieldBubbles(100, ['red', 'blue']).some((b) => b.ringLayer === 'inner'));
+
+  // Voidmancer phases alternating bubbles out so shots pass straight through ghosted bubbles
+  const voidProfile = getBossShieldProfile(60);
+  const voidShield = buildBossShieldBubbles(60, ['red', 'blue', 'yellow', 'green']);
+  assert.equal(isBossShieldBubblePhased(voidShield[0], voidProfile, 0), false);
+  assert.equal(isBossShieldBubblePhased(voidShield[1], voidProfile, 0), true);
+  assert.equal(isBossShieldBubblePhased(voidShield[0], voidProfile, voidProfile.phaseCycleSeconds + 0.1), true);
+  const ghostPos = getBossShieldBubblePos(BOSS_ARENA_X, BOSS_ARENA_Y, voidShield[1], 0, voidProfile, 0);
+  assert.equal(
+    findBossShieldHit(ghostPos.x, ghostPos.y, 18, BOSS_ARENA_X, BOSS_ARENA_Y, 0, voidShield, voidProfile, 0),
+    null
+  );
+
+  // Solid collision + aim locking still stay 1:1 aligned when rotated straight in front of launcher
+  const solidPos = getBossShieldBubblePos(BOSS_ARENA_X, BOSS_ARENA_Y, voidShield[0], Math.PI / 2, voidProfile, 0);
   const directHit = findBossShieldHit(
-    firstPos.x,
-    firstPos.y,
+    solidPos.x,
+    solidPos.y,
     18,
     BOSS_ARENA_X,
     BOSS_ARENA_Y,
     Math.PI / 2,
-    shield
+    voidShield,
+    voidProfile,
+    0
   );
   assert.ok(directHit);
-  assert.equal(directHit.bubble.id, shield[0].id);
+  assert.equal(directHit.bubble.id, voidShield[0].id);
 
-  // Aiming straight up into the bottom-facing shield bubble locks onto the shield bubble center
   const traj = computeBossArenaTrajectory(
     -Math.PI / 2,
     BOSS_ARENA_X,
@@ -870,9 +913,9 @@ test('every boss receives protective orbiting shield bubbles with accurate colli
     BOSS_HIT_RADIUS,
     2,
     180,
-    [{ x: firstPos.x, y: firstPos.y, radius: shield[0].radius }]
+    [{ x: solidPos.x, y: solidPos.y, radius: voidShield[0].radius }]
   );
   assert.ok(traj.hitPoint);
-  assert.equal(Math.round(traj.hitPoint.x), Math.round(firstPos.x));
-  assert.equal(Math.round(traj.hitPoint.y), Math.round(firstPos.y));
+  assert.equal(Math.round(traj.hitPoint.x), Math.round(solidPos.x));
+  assert.equal(Math.round(traj.hitPoint.y), Math.round(solidPos.y));
 });
