@@ -13,7 +13,7 @@ import {
   ArrowRight,
   Video,
 } from 'lucide-react';
-import { ANIMALS, POWER_UPS, spriteAssetUrl } from '../game/constants';
+import { ANIMALS, BUBBLE_PALETTE, POWER_UPS, spriteAssetUrl } from '../game/constants';
 import { AnimalId, HudSnapshot, PowerUpType } from '../game/types';
 import { AnimalSvg } from './AnimalSvg';
 import { PowerUpIcon } from './PowerUpIcons';
@@ -253,8 +253,26 @@ export function GameplayHud({
                 }}
               />
             </div>
-            <div className="text-[8px] sm:text-[9px] font-bold text-amber-100/85 mt-0.5 truncate">
-              Phase {hud.bossPhase} · {hud.bossPhase === 3 ? 'Enraged: 3 frost / 2 shots' : hud.bossPhase === 2 ? 'Special: 2 frost / 2 shots' : 'Attack: 1 frost / 3 shots'} · Attacks: {hud.bossAttacks}
+            <div className="flex items-center gap-1.5 text-[8px] sm:text-[9px] font-bold text-amber-100/90 mt-0.5 truncate">
+              <span>Phase {hud.bossPhase}</span>
+              <span>·</span>
+              {hud.bossWeakColor ? (
+                <span className="inline-flex items-center gap-1">
+                  <span>Weak orb</span>
+                  <span
+                    aria-hidden
+                    className="inline-block w-2.5 h-2.5 rounded-full border border-white/90 shadow-sm shrink-0"
+                    style={{
+                      background: `radial-gradient(circle at 32% 30%, ${BUBBLE_PALETTE[hud.bossWeakColor].light}, ${BUBBLE_PALETTE[hud.bossWeakColor].main} 65%, ${BUBBLE_PALETTE[hud.bossWeakColor].dark})`,
+                    }}
+                  />
+                  <span>= 2× DMG</span>
+                </span>
+              ) : (
+                <span>Hit boss to rescue!</span>
+              )}
+              <span>·</span>
+              <span>{hud.bossPhase === 3 ? 'Enraged' : `Roars: ${hud.bossAttacks}`}</span>
             </div>
           </div>
         </div>

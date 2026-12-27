@@ -276,4 +276,5 @@ export interface HudSnapshot {
   bossMaxHealth: number;
   bossAttacks: number;
   bossPhase: 1 | 2 | 3;
+  bossWeakColor: BubbleColor | null;
 }

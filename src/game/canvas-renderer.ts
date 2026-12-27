@@ -105,6 +105,11 @@ export interface RenderSceneState {
     icon: string;
     portraitUrl: string;
     accentHex: string;
+    weakColor: BubbleColor;
+    x: number;
+    y: number;
+    drawSize: number;
+    hitRadius: number;
     phase: BossPhase;
     healthRatio: number;
     defeated: boolean;
@@ -221,7 +226,7 @@ export class CanvasRenderer {
     ctx.scale(scale, scale);
 
     // 3. Ornate 3D carved wood & gold-trim board frame
-    this.drawBoardFrame(ctx, state.world, state.dangerActive, state.time);
+    this.drawBoardFrame(ctx, state.world, state.dangerActive, state.time, !state.boss);
 
     // 3b. A visible, animated boss anchors every finale encounter.
     if (state.boss) this.drawBoss(ctx, state.boss, state.time);
@@ -448,38 +453,53 @@ export class CanvasRenderer {
     const isDamaged = boss.animState === 'damage';
     const isSpecial = boss.animState === 'special';
     const isDeath = boss.animState === 'death';
-    const floatY = isIdle ? Math.sin(time * 2.8) * 3.5 : 0;
+    const weakPalette = BUBBLE_PALETTE[boss.weakColor];
+    const floatY = isIdle ? Math.sin(time * 2.8) * 5 : 0;
 
-    // Position the active world boss prominently above the top wooden frame ledge so it
-    // towers over the bubble cluster without overlapping Row 0 bubbles or the Boss HP bar.
-    const centerX = CANVAS_LOGICAL_WIDTH / 2;
-    const centerY = -46 + floatY;
-    const drawSize = isSpecial ? 152 : 142;
+    // Position the giant boss right inside the center of the board arena (replacing the bubble wall).
+    const centerX = boss.x;
+    const centerY = boss.y + floatY;
+    const drawSize = isSpecial ? boss.drawSize * 1.09 : boss.drawSize;
 
     ctx.save();
     ctx.translate(centerX, centerY);
 
-    // Subtle throne shadow ledge grounded on the board top frame
+    // Subtle floor arena magic rune ring & shadow grounding the giant boss inside the board
     if (!boss.defeated) {
-      const shadow = ctx.createRadialGradient(0, 56, 6, 0, 56, 58);
-      shadow.addColorStop(0, 'rgba(16, 10, 32, 0.56)');
-      shadow.addColorStop(1, 'rgba(16, 10, 32, 0)');
+      const shadow = ctx.createRadialGradient(0, boss.hitRadius + 24, 14, 0, boss.hitRadius + 24, boss.hitRadius + 30);
+      shadow.addColorStop(0, 'rgba(12, 6, 26, 0.54)');
+      shadow.addColorStop(1, 'rgba(12, 6, 26, 0)');
       ctx.fillStyle = shadow;
       ctx.beginPath();
-      ctx.ellipse(0, 62, 64, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, boss.hitRadius + 24, boss.hitRadius + 22, 24, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Rotating arcane arena ring highlighting the boss hitbox & current weak-spot color
+      ctx.save();
+      ctx.rotate(time * 0.55);
+      ctx.strokeStyle = weakPalette.light + '88';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([16, 12]);
+      ctx.beginPath();
+      ctx.arc(0, 0, boss.hitRadius + 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // Pulsing magical aura behind the boss matching its unique world accent & state
-    const auraRadius = isSpecial ? 94 : isDamaged ? 84 : 74 + Math.sin(time * 3.4) * 5;
-    const aura = ctx.createRadialGradient(0, 4, 12, 0, 4, auraRadius);
+    // Pulsing massive aura behind the boss matching its unique world accent & hit state
+    const auraRadius = isSpecial
+      ? boss.hitRadius + 66
+      : isDamaged
+      ? boss.hitRadius + 52
+      : boss.hitRadius + 40 + Math.sin(time * 3.4) * 8;
+    const aura = ctx.createRadialGradient(0, 4, 24, 0, 4, auraRadius);
     const auraTint = isDamaged
-      ? 'rgba(255, 72, 96, 0.58)'
+      ? 'rgba(255, 72, 96, 0.65)'
       : isSpecial
-      ? 'rgba(255, 214, 70, 0.56)'
-      : `${phaseColor}77`;
+      ? 'rgba(255, 214, 70, 0.62)'
+      : `${phaseColor}88`;
     aura.addColorStop(0, auraTint);
-    aura.addColorStop(0.55, `${boss.accentHex}33`);
+    aura.addColorStop(0.55, `${weakPalette.main}36`);
     aura.addColorStop(1, `${boss.accentHex}00`);
     ctx.fillStyle = aura;
     ctx.beginPath();
@@ -488,84 +508,18 @@ export class CanvasRenderer {
 
     // Expanding shockwave ring during Attack / Special / Death bursts
     if (isSpecial || isAttack || isDeath) {
-      const ringProgress = Math.min(1, (boss.animTime * (isDeath ? 1.15 : 1.55)) % 1);
+      const ringProgress = Math.min(1, (boss.animTime * (isDeath ? 1.0 : 1.45)) % 1);
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - ringProgress) * 0.8;
+      ctx.globalAlpha = Math.max(0, 1 - ringProgress) * 0.88;
       ctx.strokeStyle = isDeath ? '#FFE66D' : isSpecial ? '#FFF08A' : boss.accentHex;
-      ctx.lineWidth = Math.max(2, (1 - ringProgress) * 8);
+      ctx.lineWidth = Math.max(3, (1 - ringProgress) * 12);
       ctx.beginPath();
-      ctx.arc(0, 0, 36 + ringProgress * (isDeath ? 86 : 64), 0, Math.PI * 2);
+      ctx.arc(0, 0, 56 + ringProgress * (isDeath ? 165 : 120), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Floating world-themed mini motes/bubbles orbiting the boss
-    if (!boss.defeated) {
-      const orbitColorA =
-        boss.worldId === 'ocean'
-          ? 'rgba(56, 189, 248, 0.72)'
-          : boss.worldId === 'snow'
-          ? 'rgba(186, 230, 253, 0.85)'
-          : boss.worldId === 'candy'
-          ? 'rgba(244, 114, 182, 0.75)'
-          : boss.worldId === 'galaxy'
-          ? 'rgba(232, 121, 249, 0.8)'
-          : 'rgba(168, 85, 247, 0.65)';
-      const orbitColorB =
-        boss.worldId === 'ocean'
-          ? 'rgba(45, 212, 191, 0.72)'
-          : boss.worldId === 'snow'
-          ? 'rgba(255, 255, 255, 0.9)'
-          : boss.worldId === 'candy'
-          ? 'rgba(250, 204, 21, 0.8)'
-          : boss.worldId === 'galaxy'
-          ? 'rgba(251, 191, 36, 0.85)'
-          : 'rgba(40, 217, 208, 0.65)';
-
-      for (let i = 0; i < 4; i++) {
-        const ang = time * 1.15 + (i * Math.PI) / 2;
-        const bx = Math.cos(ang) * 70;
-        const by = Math.sin(ang * 1.4) * 26 + 4;
-        const br = 4.5 + (i % 2) * 2;
-        ctx.fillStyle = i % 2 === 0 ? orbitColorA : orbitColorB;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        if (boss.worldId === 'snow' || boss.worldId === 'galaxy') {
-          ctx.moveTo(bx, by - br * 1.3);
-          ctx.lineTo(bx + br * 0.9, by);
-          ctx.lineTo(bx, by + br * 1.3);
-          ctx.lineTo(bx - br * 0.9, by);
-          ctx.closePath();
-        } else {
-          ctx.arc(bx, by, br, 0, Math.PI * 2);
-        }
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-
-    // Level 20 Forest Finale: Bubble King uses the full 5-sheet RGBA sprite animation
-    if (boss.worldId === 'forest') {
-      const sheetSpec = BUBBLE_KING_SHEET_MAP[boss.animState];
-      const rawIdx = Math.floor(Math.max(0, boss.animTime) * sheetSpec.defaultFps);
-      const frameIndex = sheetSpec.loop
-        ? rawIdx % sheetSpec.frameCount
-        : Math.min(sheetSpec.frameCount - 1, rawIdx);
-      const cachedFrame = this.getBossFrameCanvas(boss.animState, frameIndex);
-
-      if (cachedFrame) {
-        const drawY = boss.animState === 'idle' ? -drawSize * 0.5 : -drawSize * 0.54;
-        ctx.drawImage(cachedFrame, -drawSize / 2, drawY, drawSize, drawSize);
-      } else {
-        this.drawBossPlaceholder(ctx, boss.accentHex);
-      }
-      ctx.restore();
-      return;
-    }
-
-    // Levels 40, 60, 80, 100: Distinct 3D CGI boss portraits with lively procedural animations
-    const portrait = this.getBossPortraitCanvas(boss.portraitUrl);
+    // Draw the giant boss character (full 5-sheet sprite animation for Bubble King; procedural for world bosses)
     const t = Math.max(0, boss.animTime);
     let ox = 0;
     let oy = 0;
@@ -574,72 +528,111 @@ export class CanvasRenderer {
     let rot = 0;
     let alpha = 1;
 
-    if (isIdle) {
-      const breath = Math.sin(time * 2.6);
-      scaleX = 1 + breath * 0.025;
-      scaleY = 1 - breath * 0.025;
-      rot = Math.sin(time * 1.55) * 0.032;
-    } else if (isDamaged) {
-      const decay = Math.max(0, 1 - t / 0.72);
-      ox = Math.sin(t * 58) * 9 * decay;
-      const squash = Math.sin(Math.min(1, t / 0.35) * Math.PI);
-      scaleX = 1 + squash * 0.14;
-      scaleY = 1 - squash * 0.12;
-      rot = Math.sin(t * 36) * 0.08 * decay;
-    } else if (isAttack) {
-      const lunge = Math.sin(Math.min(1, t / 0.72) * Math.PI);
-      oy = -Math.sin(Math.min(1, t / 0.32) * Math.PI) * 14 + lunge * 18;
-      scaleX = 1 + lunge * 0.07;
-      scaleY = 1 + lunge * 0.1;
-      rot = Math.sin(t * 14) * 0.045;
-    } else if (isSpecial) {
-      const swell = Math.sin(Math.min(1, t / 0.85) * Math.PI);
-      const boost = 1 + swell * 0.16;
-      scaleX = boost;
-      scaleY = boost;
-      oy = -swell * 10;
-      rot = Math.sin(t * 18) * 0.05 * swell;
-    } else if (isDeath) {
-      const p = Math.min(1, t / 1.05);
-      ox = Math.sin(t * 72) * 12 * (1 - p * 0.4);
-      oy = -p * 18;
-      rot = p * (Math.PI * 0.28) * Math.sin(t * 16);
-      const growThenShrink = p < 0.35 ? 1 + p * 0.55 : Math.max(0.15, 1.2 - (p - 0.35) * 1.65);
-      scaleX = growThenShrink;
-      scaleY = growThenShrink;
-      alpha = Math.max(0, 1 - Math.max(0, (p - 0.25) / 0.75));
-    }
+    if (boss.worldId === 'forest') {
+      const sheetSpec = BUBBLE_KING_SHEET_MAP[boss.animState];
+      const rawIdx = Math.floor(t * sheetSpec.defaultFps);
+      const frameIndex = sheetSpec.loop
+        ? rawIdx % sheetSpec.frameCount
+        : Math.min(sheetSpec.frameCount - 1, rawIdx);
+      const cachedFrame = this.getBossFrameCanvas(boss.animState, frameIndex);
 
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(ox, oy);
-    ctx.rotate(rot);
-    ctx.scale(scaleX, scaleY);
-
-    if (portrait) {
-      const drawY = -drawSize * 0.52;
-      ctx.drawImage(portrait, -drawSize / 2, drawY, drawSize, drawSize);
-
-      // Subtle crimson flash glow ring when hit
-      if (isDamaged) {
-        const flash = Math.max(0, Math.sin(t * 28)) * Math.max(0, 1 - t / 0.65);
-        if (flash > 0.05) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = flash * 0.45;
-          const hitGlow = ctx.createRadialGradient(0, -4, 8, 0, -4, drawSize * 0.5);
-          hitGlow.addColorStop(0, '#FF4D6D');
-          hitGlow.addColorStop(1, 'rgba(255,77,109,0)');
-          ctx.fillStyle = hitGlow;
-          ctx.beginPath();
-          ctx.arc(0, -4, drawSize * 0.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
+      if (cachedFrame) {
+        const drawY = -drawSize * 0.5;
+        ctx.drawImage(cachedFrame, -drawSize / 2, drawY, drawSize, drawSize);
+      } else {
+        this.drawBossPlaceholder(ctx, boss.accentHex);
       }
     } else {
-      this.drawBossPlaceholder(ctx, boss.accentHex);
+      const portrait = this.getBossPortraitCanvas(boss.portraitUrl);
+      if (isIdle) {
+        const breath = Math.sin(time * 2.6);
+        scaleX = 1 + breath * 0.032;
+        scaleY = 1 - breath * 0.032;
+        rot = Math.sin(time * 1.55) * 0.038;
+      } else if (isDamaged) {
+        const decay = Math.max(0, 1 - t / 0.72);
+        ox = Math.sin(t * 58) * 14 * decay;
+        const squash = Math.sin(Math.min(1, t / 0.35) * Math.PI);
+        scaleX = 1 + squash * 0.16;
+        scaleY = 1 - squash * 0.14;
+        rot = Math.sin(t * 36) * 0.09 * decay;
+      } else if (isAttack) {
+        const lunge = Math.sin(Math.min(1, t / 0.72) * Math.PI);
+        oy = -Math.sin(Math.min(1, t / 0.32) * Math.PI) * 18 + lunge * 24;
+        scaleX = 1 + lunge * 0.08;
+        scaleY = 1 + lunge * 0.12;
+        rot = Math.sin(t * 14) * 0.05;
+      } else if (isSpecial) {
+        const swell = Math.sin(Math.min(1, t / 0.85) * Math.PI);
+        const boost = 1 + swell * 0.18;
+        scaleX = boost;
+        scaleY = boost;
+        oy = -swell * 12;
+        rot = Math.sin(t * 18) * 0.055 * swell;
+      } else if (isDeath) {
+        const p = Math.min(1, t / 1.15);
+        ox = Math.sin(t * 72) * 16 * (1 - p * 0.4);
+        oy = -p * 24;
+        rot = p * (Math.PI * 0.32) * Math.sin(t * 16);
+        const growThenShrink = p < 0.35 ? 1 + p * 0.55 : Math.max(0.12, 1.2 - (p - 0.35) * 1.65);
+        scaleX = growThenShrink;
+        scaleY = growThenShrink;
+        alpha = Math.max(0, 1 - Math.max(0, (p - 0.25) / 0.75));
+      }
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(ox, oy);
+      ctx.rotate(rot);
+      ctx.scale(scaleX, scaleY);
+
+      if (portrait) {
+        ctx.drawImage(portrait, -drawSize / 2, -drawSize * 0.5, drawSize, drawSize);
+        if (isDamaged) {
+          const flash = Math.max(0, Math.sin(t * 28)) * Math.max(0, 1 - t / 0.65);
+          if (flash > 0.05) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = flash * 0.48;
+            const hitGlow = ctx.createRadialGradient(0, 0, 16, 0, 0, drawSize * 0.48);
+            hitGlow.addColorStop(0, '#FF4D6D');
+            hitGlow.addColorStop(1, 'rgba(255,77,109,0)');
+            ctx.fillStyle = hitGlow;
+            ctx.beginPath();
+            ctx.arc(0, 0, drawSize * 0.48, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        this.drawBossPlaceholder(ctx, boss.accentHex);
+      }
+      ctx.restore();
     }
 
-    ctx.restore();
+    // Orbiting glossy weak-color target orbs showing players which color deals 2× Critical Damage!
+    if (!boss.defeated) {
+      const orbitCount = 3;
+      const orbitRx = boss.hitRadius + 24;
+      const orbitRy = 42;
+      for (let i = 0; i < orbitCount; i++) {
+        const ang = time * 1.45 + (i * Math.PI * 2) / orbitCount;
+        const bx = Math.cos(ang) * orbitRx;
+        const by = Math.sin(ang) * orbitRy + 12;
+        const br = 12 + Math.sin(time * 5 + i) * 1.4;
+        const orbGrad = ctx.createRadialGradient(bx - br * 0.35, by - br * 0.35, 1.5, bx, by, br);
+        orbGrad.addColorStop(0, '#FFFFFF');
+        orbGrad.addColorStop(0.32, weakPalette.light);
+        orbGrad.addColorStop(0.8, weakPalette.main);
+        orbGrad.addColorStop(1, weakPalette.dark);
+        ctx.fillStyle = orbGrad;
+        ctx.strokeStyle = '#FFF9C4';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
     ctx.restore();
   }
 
@@ -1022,12 +1015,15 @@ export class CanvasRenderer {
     ctx: CanvasRenderingContext2D,
     world: WorldDef,
     dangerActive: boolean,
-    time: number
+    time: number,
+    showDangerLine: boolean
   ): void {
     const cached = this.getBoardFrameCache(world);
     if (cached) {
       ctx.drawImage(cached, 0, 0, CANVAS_LOGICAL_WIDTH, CANVAS_LOGICAL_HEIGHT);
     }
+
+    if (!showDangerLine) return;
 
     // Dashed warning line near launcher with clear warning glow when close
     ctx.save();

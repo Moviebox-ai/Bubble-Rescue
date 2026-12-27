@@ -38,7 +38,19 @@ import {
   WORLDS,
 } from './constants';
 import { createLevelAttempt, getLevelConfig } from './level-manager';
-import { calculateBossDamage, getBossAttackProfile, getBossPhase, isBossAttackDue } from './boss-system';
+import {
+  BOSS_ARENA_X,
+  BOSS_ARENA_Y,
+  BOSS_DRAW_SIZE,
+  BOSS_HIT_RADIUS,
+  calculateBossDamage,
+  computeBossArenaDamage,
+  computeBossArenaTrajectory,
+  computeExpectedRescuedFromBoss,
+  getBossAttackProfile,
+  getBossPhase,
+  isBossAttackDue,
+} from './boss-system';
 import { BUBBLE_KING_SHEET_MAP, BubbleKingAnimationId } from './bubble-king-atlas';
 import {
   AIM_BOOSTER_MAX_BOUNCES,
@@ -139,6 +151,10 @@ export class GameController {
   private bossAnimState: BubbleKingAnimationId = 'idle';
   private bossAnimTime = 0;
   private bossAnimHoldTimer = 0;
+  private bossX = BOSS_ARENA_X;
+  private bossY = BOSS_ARENA_Y;
+  private bossWeakColor: BubbleColor = 'red';
+  private bossArenaAnimals: AnimalId[] = [];
 
   private currentColor: BubbleColor = 'red';
   private nextColor: BubbleColor = 'blue';
@@ -244,16 +260,25 @@ export class GameController {
     this.level = createLevelAttempt(levelNumber);
     this.grid.clear();
     this.nextId = 1;
-    for (const b of this.level.bubbles) {
-      this.grid.set(cellKey(b.row, b.col), {
-        id: this.nextId++,
-        row: b.row,
-        col: b.col,
-        color: b.color,
-        animal: b.animal,
-        frost: b.frost,
-        wobble: 0,
-      });
+    this.bossArenaAnimals = [];
+    if (this.level.boss) {
+      // Pure Boss Arena: clear the bubble wall so the giant animated boss dominates the board.
+      // Trapped baby friends sit inside the boss belly and burst free as the boss loses HP!
+      for (const b of this.level.bubbles) {
+        if (b.animal) this.bossArenaAnimals.push(b.animal);
+      }
+    } else {
+      for (const b of this.level.bubbles) {
+        this.grid.set(cellKey(b.row, b.col), {
+          id: this.nextId++,
+          row: b.row,
+          col: b.col,
+          color: b.color,
+          animal: b.animal,
+          frost: b.frost,
+          wobble: 0,
+        });
+      }
     }
 
     this.skin = options.skin;
@@ -276,6 +301,9 @@ export class GameController {
     this.bossAnimState = 'idle';
     this.bossAnimTime = 0;
     this.bossAnimHoldTimer = 0;
+    this.bossX = BOSS_ARENA_X;
+    this.bossY = BOSS_ARENA_Y;
+    this.bossWeakColor = pickRandomColor(this.level.colors);
     this.activeSpecial = null;
     this.aimBoosterShots = 0;
     this.aimAngle = -Math.PI / 2;
@@ -441,7 +469,9 @@ export class GameController {
   }
 
   public getHudSnapshot(): HudSnapshot {
-    const remainingAnimals = getRemainingAnimals(this.grid);
+    const remainingAnimals = this.level.boss
+      ? this.bossArenaAnimals.slice(this.rescuedCount)
+      : getRemainingAnimals(this.grid);
     return {
       phase: this.phase,
       levelNumber: this.level.levelNumber,
@@ -481,6 +511,7 @@ export class GameController {
       bossMaxHealth: this.level.boss?.health ?? 0,
       bossAttacks: this.bossAttacks,
       bossPhase: getBossPhase(this.bossHealth, this.level.boss?.health ?? 0),
+      bossWeakColor: this.level.boss ? this.bossWeakColor : null,
     };
   }
 
@@ -720,9 +751,16 @@ export class GameController {
       }
     }
 
-    // Always advance Bubble King's live sprite animation (idle/damage/attack/special/death)
+    // Always advance the giant boss's live animation and gentle arena patrol sway
     if (this.level.boss) {
       this.bossAnimTime += dt;
+      if (this.bossHealth > 0) {
+        const phase = getBossPhase(this.bossHealth, this.level.boss.health);
+        const swayAmp = phase === 3 ? 42 : phase === 2 ? 26 : 14;
+        const swaySpeed = 0.85 + phase * 0.28;
+        this.bossX = BOSS_ARENA_X + Math.sin(this.elapsed * swaySpeed) * swayAmp;
+        this.bossY = BOSS_ARENA_Y + Math.sin(this.elapsed * 2.1) * 10;
+      }
       if (this.bossAnimState !== 'idle' && this.bossAnimState !== 'death') {
         this.bossAnimHoldTimer -= dt;
         if (this.bossAnimHoldTimer <= 0) {
@@ -780,6 +818,25 @@ export class GameController {
         proj.vx = -proj.vx;
         this.audio.playBounce();
         this.spawnParticles(maxX, proj.y, '#FFFFFF', 4, 90, 'circle');
+      }
+
+      // In pure Boss Arena mode, detect direct projectile impacts against the giant boss hitbox
+      if (this.level.boss && this.bossHealth > 0) {
+        const distToBoss = Math.hypot(proj.x - this.bossX, proj.y - this.bossY);
+        if (distToBoss <= BOSS_HIT_RADIUS + proj.radius * 0.65) {
+          this.resolveBossArenaHit(proj.x, proj.y, proj.color, proj.special);
+          return;
+        }
+        if (proj.y <= ceilingY) {
+          this.projectile = null;
+          this.spawnParticles(proj.x, ceilingY, BUBBLE_PALETTE[proj.color].light, 10, 150, 'circle');
+          this.spawnPopup('MISS!', proj.x, ceilingY + 26, '#FFE0B2', 0.95);
+          this.combo = 0;
+          this.resolveBossTurn(0, { x: proj.x, y: ceilingY }, false);
+          this.advanceTurnAfterResolution(false);
+          return;
+        }
+        continue;
       }
 
       const hit = findBubbleCollision(proj.x, proj.y, this.grid, BUBBLE_COLLISION_FACTOR);
@@ -1064,13 +1121,108 @@ export class GameController {
     this.bossAnimHoldTimer = spec.frameCount / spec.defaultFps;
   }
 
+  private resolveBossArenaHit(
+    x: number,
+    y: number,
+    color: BubbleColor,
+    special?: SpecialBubbleType
+  ): void {
+    const boss = this.level.boss;
+    if (!boss) return;
+    this.projectile = null;
+
+    const hit = computeBossArenaDamage(color, this.bossWeakColor, Boolean(special));
+    this.bossHealth = Math.max(0, this.bossHealth - hit.damage);
+    this.combo = hit.isCritical ? this.combo + 1 : 1;
+    this.maxCombo = Math.max(this.maxCombo, this.combo);
+
+    const gained = Math.round(hit.damage * 240 * (hit.isCritical ? 1.5 : 1) + this.combo * 45);
+    this.score += gained;
+
+    this.hitstopTimer = hit.isCritical ? 0.06 : 0.035;
+    this.trauma = Math.min(1, this.trauma + (hit.isCritical ? 0.52 : 0.25));
+    this.audio.playPop(hit.isCritical ? Math.max(3, this.combo) : 1);
+    if (special === 'bomb' || special === 'fire') {
+      this.audio.playExplosion();
+    } else if (special === 'lightning') {
+      this.audio.playLightning();
+      this.lightningBeam = { active: true, x: this.bossX, life: 0.34, maxLife: 0.34 };
+    }
+
+    this.spawnShockwave(x, y, hit.isCritical ? 128 : 88, hit.isCritical ? '#FFE66D' : BUBBLE_PALETTE[color].light);
+    this.spawnParticles(x, y, hit.isCritical ? '#FFE46B' : BUBBLE_PALETTE[color].light, hit.isCritical ? 24 : 14, 240, 'star');
+    this.spawnPopup(`-${hit.damage} HP`, x, Math.max(96, y - 34), hit.isCritical ? '#FFE66D' : '#FFFFFF', hit.isCritical ? 1.32 : 1.08);
+    if (hit.label) {
+      this.spawnPopup(hit.label, this.bossX, Math.max(118, this.bossY - 64), special ? '#FF9BF5' : '#8AFFB8', 1.24);
+    }
+
+    // Release trapped baby friends straight out of the boss's belly as it takes damage!
+    const expectedRescued = computeExpectedRescuedFromBoss(
+      this.bossHealth,
+      boss.health,
+      this.level.rescueTarget
+    );
+    const newlyFreedCount = Math.max(0, expectedRescued - this.rescuedCount);
+    if (newlyFreedCount > 0) {
+      this.audio.playRescue();
+      const events = [];
+      for (let i = 0; i < newlyFreedCount; i++) {
+        const animal = this.bossArenaAnimals[this.rescuedCount + i] ?? 'panda';
+        this.rescuedThisLevel.push(animal);
+        events.push({
+          animal,
+          x: this.bossX + (i - (newlyFreedCount - 1) / 2) * 28,
+          y: this.bossY + 18,
+          color: this.bossWeakColor,
+        });
+      }
+      this.rescuedCount += newlyFreedCount;
+      this.rescuedAnims.push(...createRescueAnimations(events, LAUNCHER_X, 24));
+    }
+
+    if (this.bossHealth === 0) {
+      this.triggerBossAnimation('death');
+      this.spawnPopup(`${boss.name.toUpperCase()} DEFEATED!`, this.bossX, Math.max(108, this.bossY - 40), '#8AFFB8', 1.48);
+      this.spawnShockwave(this.bossX, this.bossY, 175, '#8AFFB8');
+      this.spawnParticles(this.bossX, this.bossY, '#8AFFB8', 40, 340, 'star');
+      this.audio.playReward();
+    } else {
+      this.triggerBossAnimation('damage');
+      // Shift the boss's weak-color aura after a critical/special hit so players actively swap bubbles!
+      if (hit.isCritical) {
+        const alt = this.level.colors.filter((c) => c !== this.bossWeakColor);
+        this.bossWeakColor = pickRandomColor(alt.length > 0 ? alt : this.level.colors);
+      }
+      const phase = getBossPhase(this.bossHealth, boss.health);
+      const attack = getBossAttackProfile(phase, boss.attackEveryShots);
+      this.bossShotsSinceAttack++;
+      if (isBossAttackDue(this.bossShotsSinceAttack, attack.shotsRequired)) {
+        this.bossShotsSinceAttack = 0;
+        this.bossAttacks++;
+        this.triggerBossAnimation(phase >= 2 ? 'special' : 'attack');
+        this.spawnShockwave(this.bossX, this.bossY, phase === 3 ? 165 : 132, phase === 3 ? '#FF6B85' : boss.accentHex);
+        this.spawnParticles(this.bossX, this.bossY, phase === 3 ? '#FF9BAE' : '#C9F0FF', 18, 220, 'spark');
+        this.spawnPopup(
+          phase === 3 ? 'BOSS ENRAGED!' : phase === 2 ? 'POWER SURGE!' : 'BOSS ROAR!',
+          this.bossX,
+          Math.max(112, this.bossY - 76),
+          phase === 3 ? '#FF9BAE' : '#A8EFFF',
+          1.22
+        );
+        this.audio.playLightning();
+      }
+    }
+
+    this.advanceTurnAfterResolution(true);
+  }
+
   private advanceTurnAfterResolution(_didClear: boolean): void {
-    const remaining = getRemainingAnimals(this.grid);
+    const remaining = this.level.boss ? [] : getRemainingAnimals(this.grid);
     const outcome = evaluateBoardOutcome({
-      remainingRescueCount: Math.max(remaining.length, this.bossHealth),
+      remainingRescueCount: this.level.boss ? this.bossHealth : remaining.length,
       movesLeft: this.movesLeft,
-      dangerLineCrossed: hasBubbleCrossedDangerLine(this.grid),
-      totalRemainingBubbles: this.grid.size,
+      dangerLineCrossed: this.level.boss ? false : hasBubbleCrossedDangerLine(this.grid),
+      totalRemainingBubbles: this.level.boss ? this.bossHealth : this.grid.size,
     });
 
     if (outcome === 'victory') {
@@ -1278,15 +1430,31 @@ export class GameController {
     const world = WORLDS.find((w) => w.id === this.level.worldId) ?? WORLDS[0];
 
     const boosted = this.aimBoosterShots > 0;
-    const trajectory = computeAimTrajectory(
-      this.aimAngle,
-      this.grid,
-      boosted ? AIM_BOOSTER_MAX_BOUNCES : DEFAULT_AIM_MAX_BOUNCES,
-      boosted ? AIM_BOOSTER_MAX_STEPS : DEFAULT_AIM_MAX_STEPS
-    );
-    const snapPreview = trajectory.snapCoord
-      ? gridToPixel(trajectory.snapCoord.row, trajectory.snapCoord.col)
-      : null;
+    let trajectoryPoints: Array<{ x: number; y: number }>;
+    let snapPreview: { x: number; y: number } | null;
+    if (this.level.boss) {
+      const bossTraj = computeBossArenaTrajectory(
+        this.aimAngle,
+        this.bossX,
+        this.bossY,
+        BOSS_HIT_RADIUS,
+        boosted ? AIM_BOOSTER_MAX_BOUNCES : DEFAULT_AIM_MAX_BOUNCES,
+        boosted ? AIM_BOOSTER_MAX_STEPS : DEFAULT_AIM_MAX_STEPS
+      );
+      trajectoryPoints = bossTraj.points;
+      snapPreview = bossTraj.hitPoint;
+    } else {
+      const trajectory = computeAimTrajectory(
+        this.aimAngle,
+        this.grid,
+        boosted ? AIM_BOOSTER_MAX_BOUNCES : DEFAULT_AIM_MAX_BOUNCES,
+        boosted ? AIM_BOOSTER_MAX_STEPS : DEFAULT_AIM_MAX_STEPS
+      );
+      trajectoryPoints = trajectory.points;
+      snapPreview = trajectory.snapCoord
+        ? gridToPixel(trajectory.snapCoord.row, trajectory.snapCoord.col)
+        : null;
+    }
 
     const shakeMag = this.trauma * this.trauma * 9;
     const shakeX = (Math.random() - 0.5) * 2 * shakeMag;
@@ -1312,7 +1480,7 @@ export class GameController {
         shockwaves: this.shockwaves,
         lightningBeam: this.lightningBeam,
         aimAngle: this.aimAngle,
-        trajectory: trajectory.points,
+        trajectory: trajectoryPoints,
         snapPreview,
         currentColor: this.currentColor,
         nextColor: this.nextColor,
@@ -1322,13 +1490,18 @@ export class GameController {
         launcherRecoil: this.launcherRecoil,
         shakeX,
         shakeY,
-        dangerActive: hasBubbleCrossedDangerLine(this.grid) || this.movesLeft <= 4,
+        dangerActive: (!this.level.boss && hasBubbleCrossedDangerLine(this.grid)) || this.movesLeft <= 4,
         boss: this.level.boss ? {
           worldId: this.level.boss.worldId,
           name: this.level.boss.name,
           icon: this.level.boss.icon,
           portraitUrl: this.level.boss.portraitUrl,
           accentHex: this.level.boss.accentHex,
+          weakColor: this.bossWeakColor,
+          x: this.bossX,
+          y: this.bossY,
+          drawSize: BOSS_DRAW_SIZE,
+          hitRadius: BOSS_HIT_RADIUS,
           phase: getBossPhase(this.bossHealth, this.level.boss.health),
           healthRatio: this.bossHealth / this.level.boss.health,
           defeated: this.bossHealth <= 0,
@@ -1337,7 +1510,7 @@ export class GameController {
         } : null,
       },
       {
-        top: this.level.boss ? (isNarrow ? 236 : 246) : (isNarrow ? 64 : 72),
+        top: this.level.boss ? (isNarrow ? 128 : 138) : (isNarrow ? 64 : 72),
         bottom: isNarrow ? 76 : 84,
       }
     );

@@ -1,9 +1,93 @@
+import { BOARD_LEFT, BOARD_RIGHT, BOARD_TOP, BUBBLE_RADIUS, LAUNCHER_X, LAUNCHER_Y } from './constants';
+import type { BubbleColor } from './types';
+
+export const BOSS_ARENA_X = LAUNCHER_X;
+export const BOSS_ARENA_Y = 236;
+export const BOSS_HIT_RADIUS = 94;
+export const BOSS_DRAW_SIZE = 286;
+
 /** Calculate boss damage from a successful bubble clear. */
 export function calculateBossDamage(clearedBubbleCount: number, isSpecialShot: boolean): number {
   if (!Number.isFinite(clearedBubbleCount) || clearedBubbleCount <= 0) return 0;
   const cleared = Math.floor(clearedBubbleCount);
   if (cleared <= 0) return 0;
   return isSpecialShot ? Math.max(2, Math.ceil(cleared / 4)) : Math.max(1, Math.ceil(cleared / 6));
+}
+
+/** Calculate direct-hit damage when shooting the boss inside the pure boss arena. */
+export function computeBossArenaDamage(
+  shotColor: BubbleColor,
+  weakColor: BubbleColor,
+  isSpecialShot: boolean
+): { damage: number; isCritical: boolean; label: string } {
+  if (isSpecialShot) {
+    return { damage: 3, isCritical: true, label: 'SUPER HIT!' };
+  }
+  if (shotColor === weakColor) {
+    return { damage: 2, isCritical: true, label: 'WEAK SPOT!' };
+  }
+  return { damage: 1, isCritical: false, label: '' };
+}
+
+/** Compute how many baby friends burst free from the boss belly at a given HP ratio. */
+export function computeExpectedRescuedFromBoss(
+  bossHealth: number,
+  bossMaxHealth: number,
+  rescueTarget: number
+): number {
+  if (!Number.isFinite(bossMaxHealth) || bossMaxHealth <= 0 || rescueTarget <= 0) return 0;
+  const safeHp = Math.max(0, Math.min(bossMaxHealth, bossHealth));
+  const progress = 1 - safeHp / bossMaxHealth;
+  if (safeHp === 0) return rescueTarget;
+  return Math.min(rescueTarget, Math.floor(progress * rescueTarget));
+}
+
+/** Compute a wall-bouncing aim trajectory that locks onto the giant boss inside the arena. */
+export function computeBossArenaTrajectory(
+  aimAngle: number,
+  bossX: number = BOSS_ARENA_X,
+  bossY: number = BOSS_ARENA_Y,
+  bossRadius: number = BOSS_HIT_RADIUS,
+  maxBounces = 2,
+  maxSteps = 180
+): { points: Array<{ x: number; y: number; bounceIndex: number }>; hitPoint: { x: number; y: number } | null } {
+  const stepSize = 8;
+  const minX = BOARD_LEFT + BUBBLE_RADIUS;
+  const maxX = BOARD_RIGHT - BUBBLE_RADIUS;
+  const ceilingY = BOARD_TOP + BUBBLE_RADIUS;
+
+  let x = LAUNCHER_X;
+  let y = LAUNCHER_Y;
+  let vx = Math.cos(aimAngle) * stepSize;
+  let vy = Math.sin(aimAngle) * stepSize;
+  let bounceIndex = 0;
+  const points: Array<{ x: number; y: number; bounceIndex: number }> = [{ x, y, bounceIndex }];
+
+  for (let i = 0; i < maxSteps; i++) {
+    x += vx;
+    y += vy;
+    if (x < minX) {
+      x = minX + (minX - x);
+      vx = -vx;
+      bounceIndex++;
+      if (bounceIndex > maxBounces) break;
+    } else if (x > maxX) {
+      x = maxX - (x - maxX);
+      vx = -vx;
+      bounceIndex++;
+      if (bounceIndex > maxBounces) break;
+    }
+    if (Math.hypot(x - bossX, y - bossY) <= bossRadius + BUBBLE_RADIUS * 0.65) {
+      points.push({ x, y, bounceIndex });
+      return { points, hitPoint: { x, y } };
+    }
+    if (y <= ceilingY) {
+      points.push({ x, y: ceilingY, bounceIndex });
+      return { points, hitPoint: null };
+    }
+    points.push({ x, y, bounceIndex });
+  }
+  return { points, hitPoint: null };
 }
 
 /** True once the boss has reached its configured shot interval. */

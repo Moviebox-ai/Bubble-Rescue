@@ -13,7 +13,18 @@ import {
 import { BUBBLE_COLLISION_FACTOR, cellKey, clampAimAngle, computeAimTrajectory, findBubbleCollision, getNeighbors, gridToPixel } from './collision';
 import { ANIMALS, BUBBLE_DIAMETER, resolveAssetUrl } from './constants';
 import { createLevelAttempt, getAllLevels, getBossConfig } from './level-manager';
-import { calculateBossDamage, getBossAttackProfile, getBossPhase, isBossAttackDue } from './boss-system';
+import {
+  BOSS_ARENA_X,
+  BOSS_ARENA_Y,
+  BOSS_HIT_RADIUS,
+  calculateBossDamage,
+  computeBossArenaDamage,
+  computeBossArenaTrajectory,
+  computeExpectedRescuedFromBoss,
+  getBossAttackProfile,
+  getBossPhase,
+  isBossAttackDue,
+} from './boss-system';
 import {
   advanceAnimationTime,
   BUBBLE_KING_SHEETS,
@@ -656,5 +667,34 @@ test('resolveAssetUrl builds valid root and GitHub Pages subpath URLs', () => {
   for (const sheet of BUBBLE_KING_SHEETS) {
     assert.ok(sheet.fileUrl.endsWith(`src/assets/sprites/${sheet.fileName}`));
   }
+});
+
+test('boss arena damage, rescue progression, and bouncing aim lock behave accurately', () => {
+  assert.deepEqual(computeBossArenaDamage('red', 'blue', false), {
+    damage: 1,
+    isCritical: false,
+    label: '',
+  });
+  assert.deepEqual(computeBossArenaDamage('blue', 'blue', false), {
+    damage: 2,
+    isCritical: true,
+    label: 'WEAK SPOT!',
+  });
+  assert.deepEqual(computeBossArenaDamage('red', 'blue', true), {
+    damage: 3,
+    isCritical: true,
+    label: 'SUPER HIT!',
+  });
+
+  assert.equal(computeExpectedRescuedFromBoss(12, 12, 6), 0);
+  assert.equal(computeExpectedRescuedFromBoss(6, 12, 6), 3);
+  assert.equal(computeExpectedRescuedFromBoss(0, 12, 6), 6);
+
+  const straightHit = computeBossArenaTrajectory(-Math.PI / 2, BOSS_ARENA_X, BOSS_ARENA_Y, BOSS_HIT_RADIUS, 2, 180);
+  assert.ok(straightHit.hitPoint !== null, 'Straight upward shot must lock onto boss inside the arena');
+  assert.ok(straightHit.points.length > 5);
+
+  const missFarCorner = computeBossArenaTrajectory(-0.18, BOSS_ARENA_X, BOSS_ARENA_Y, BOSS_HIT_RADIUS, 0, 180);
+  assert.equal(missFarCorner.hitPoint, null);
 });
 

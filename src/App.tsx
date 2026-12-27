@@ -77,6 +77,7 @@ function createInitialHud(save: SaveData): HudSnapshot {
     bossMaxHealth: 0,
     bossAttacks: 0,
     bossPhase: 1,
+    bossWeakColor: null,
   };
 }
 
