@@ -396,31 +396,31 @@ export class CanvasRenderer {
     boss: NonNullable<RenderSceneState['boss']>,
     time: number
   ): void {
-    const x = CANVAS_LOGICAL_WIDTH / 2;
-    const y = 67 + Math.sin(time * 2.1) * 2.5;
     const phaseColor = boss.phase === 3 ? '#FF4B59' : boss.phase === 2 ? '#C66BFF' : '#52D7D0';
     const glow = 0.22 + Math.sin(time * 3.4) * 0.06;
 
+    // Keep the complete character inside the dedicated top gutter, clear of the bubble grid.
     ctx.save();
+    ctx.translate(CANVAS_LOGICAL_WIDTH / 2, 27 + Math.sin(time * 2.1) * 1.4);
+    ctx.scale(0.72, 0.72);
     ctx.globalAlpha = boss.defeated ? 0.3 : 1;
     ctx.shadowColor = phaseColor;
     ctx.shadowBlur = 18;
-    const aura = ctx.createRadialGradient(x, y, 7, x, y, 53);
+    const aura = ctx.createRadialGradient(0, 0, 7, 0, 0, 53);
     aura.addColorStop(0, phaseColor + '66');
     aura.addColorStop(1, phaseColor + '00');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.ellipse(x, y, 58, 42, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 58, 42, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    // Heavy shoulders and animated claws make the boss read as a character, not a HUD icon.
     for (const side of [-1, 1]) {
-      const clawX = x + side * (35 + Math.sin(time * 4 + side) * 3);
-      const clawY = y + 9 + Math.cos(time * 3 + side) * 3;
+      const clawX = side * (35 + Math.sin(time * 4 + side) * 3);
+      const clawY = 9 + Math.cos(time * 3 + side) * 3;
       ctx.fillStyle = boss.phase === 3 ? '#741D38' : '#263B68';
       ctx.beginPath();
-      ctx.ellipse(x + side * 31, y + 12, 15, 19, side * 0.35, 0, Math.PI * 2);
+      ctx.ellipse(side * 31, 12, 15, 19, side * 0.35, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = phaseColor;
       ctx.beginPath();
@@ -433,7 +433,7 @@ export class CanvasRenderer {
       ctx.fill();
     }
 
-    const body = ctx.createRadialGradient(x - 13, y - 17, 3, x, y + 3, 39);
+    const body = ctx.createRadialGradient(-13, -17, 3, 0, 3, 39);
     body.addColorStop(0, boss.phase === 3 ? '#FFB1A1' : '#B7FFF0');
     body.addColorStop(0.42, boss.phase === 2 ? '#7447B7' : '#286F83');
     body.addColorStop(1, '#17233F');
@@ -441,60 +441,31 @@ export class CanvasRenderer {
     ctx.strokeStyle = phaseColor;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(x, y + 2, 34, 31, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2, 34, 31, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Crown horns and a bright vulnerable core.
     ctx.fillStyle = '#E8D8A0';
     ctx.beginPath();
-    ctx.moveTo(x - 22, y - 19);
-    ctx.lineTo(x - 34, y - 39);
-    ctx.lineTo(x - 10, y - 27);
-    ctx.moveTo(x + 22, y - 19);
-    ctx.lineTo(x + 34, y - 39);
-    ctx.lineTo(x + 10, y - 27);
+    ctx.moveTo(-22, -19);
+    ctx.lineTo(-34, -39);
+    ctx.lineTo(-10, -27);
+    ctx.moveTo(22, -19);
+    ctx.lineTo(34, -39);
+    ctx.lineTo(10, -27);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = boss.phase === 3 ? '#FFF16A' : '#FF4D6D';
-    for (const eyeX of [x - 12, x + 12]) {
+    for (const eyeX of [-12, 12]) {
       ctx.beginPath();
-      ctx.ellipse(eyeX, y - 3, 5.5, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(eyeX, -3, 5.5, 8, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.fillStyle = '#FFF4A8';
     ctx.globalAlpha *= 0.7 + glow;
     ctx.beginPath();
-    ctx.arc(x, y + 15, 6 + Math.sin(time * 5) * 1.3, 0, Math.PI * 2);
+    ctx.arc(0, 15, 6 + Math.sin(time * 5) * 1.3, 0, Math.PI * 2);
     ctx.fill();
-    ctx.globalAlpha = boss.defeated ? 0.3 : 1;
-
-    ctx.font = '900 11px "Fredoka", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(20, 18, 35, 0.9)';
-    ctx.strokeText(boss.name.toUpperCase(), x, y + 47);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(boss.name.toUpperCase(), x, y + 47);
-
-    if (!boss.defeated) {
-      ctx.fillStyle = 'rgba(12, 18, 35, 0.72)';
-      ctx.beginPath();
-      ctx.roundRect(x - 35, y + 56, 70, 5, 3);
-      ctx.fill();
-      ctx.fillStyle = phaseColor;
-      ctx.beginPath();
-      ctx.roundRect(x - 35, y + 56, 70 * Math.max(0, Math.min(1, boss.healthRatio)), 5, 3);
-      ctx.fill();
-      ctx.font = '800 8px "Fredoka", sans-serif';
-      ctx.fillStyle = phaseColor;
-      ctx.fillText(boss.phase === 3 ? 'ENRAGED' : boss.phase === 2 ? 'AWAKENED' : 'PHASE I', x, y + 69);
-    } else {
-      ctx.font = '900 10px "Fredoka", sans-serif';
-      ctx.fillStyle = '#B8FFD4';
-      ctx.fillText('DEFEATED', x, y + 61);
-    }
     ctx.restore();
   }
 
