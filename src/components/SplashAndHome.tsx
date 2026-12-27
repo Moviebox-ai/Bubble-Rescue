@@ -27,6 +27,28 @@ function useDeveloperCredit(): string {
   return name;
 }
 
+function DeveloperSignature({ name, className = '' }: { name: string; className?: string }) {
+  return (
+    <div
+      className={`flex items-center justify-center gap-2.5 select-none ${className}`}
+      style={{
+        filter: 'drop-shadow(0 2px 3px rgba(32, 16, 4, 0.92)) drop-shadow(0 0 10px rgba(251, 191, 36, 0.42))',
+      }}
+    >
+      <span className="w-6 sm:w-9 h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-amber-300/90 to-amber-100" />
+      <p className="font-display text-[11px] sm:text-xs font-bold tracking-[0.26em] uppercase flex items-baseline gap-1.5">
+        <span className="text-[#FFF3C4]/95">Developer</span>
+        <span
+          className="font-extrabold tracking-[0.28em] bg-gradient-to-b from-[#FFFDF2] via-[#FFD54F] to-[#D97706] bg-clip-text text-transparent"
+        >
+          {name}
+        </span>
+      </p>
+      <span className="w-6 sm:w-9 h-[1.5px] rounded-full bg-gradient-to-l from-transparent via-amber-300/90 to-amber-100" />
+    </div>
+  );
+}
+
 interface SplashScreenProps {
   progress: number;
 }
@@ -62,24 +84,19 @@ export function SplashScreen({ progress }: SplashScreenProps) {
           />
         </div>
 
+        {/* Premium metallic gold developer credit directly under GUBLOO */}
+        <DeveloperSignature name={developerName} className="-mt-1 mb-1.5" />
+
         {/* Separately animated Bubble Rescue Adventure banner */}
         <BubbleRescueAdventureBanner className="mt-1" />
 
         <p
-          className="font-display text-sm sm:text-base font-bold tracking-[0.2em] text-[#FFFDF2] mt-3 uppercase"
+          className="font-display text-sm sm:text-base font-bold tracking-[0.2em] text-[#FFFDF2] mt-3 mb-5 uppercase"
           style={{
             textShadow: '0 2px 0 #3A2111, 1px 0 0 #3A2111, -1px 0 0 #3A2111',
           }}
         >
           Pop. Play. Rescue!
-        </p>
-        <p
-          className="font-display text-[11px] sm:text-xs font-bold tracking-[0.24em] text-[#FFE899] mt-1 mb-5 uppercase"
-          style={{
-            textShadow: '0 2px 0 #3A2111, 1px 0 0 #3A2111, -1px 0 0 #3A2111',
-          }}
-        >
-          Developer {developerName}
         </p>
 
         {/* Emerald-Gold-Sky loading progress bar matching game UI */}
@@ -234,8 +251,11 @@ export function HomeScreen({
             />
           </div>
 
+          {/* Premium metallic gold developer credit directly under GUBLOO */}
+          <DeveloperSignature name={developerName} className="-mt-1 mb-1.5" />
+
           {/* Separately animated Bubble Rescue Adventure banner */}
-          <BubbleRescueAdventureBanner className="mt-1.5" />
+          <BubbleRescueAdventureBanner className="mt-1" />
 
           <p
             className="font-display text-xs sm:text-sm font-bold tracking-[0.22em] text-[#FFFDF2] mt-2 uppercase"
@@ -244,14 +264,6 @@ export function HomeScreen({
             }}
           >
             Pop. Play. Rescue!
-          </p>
-          <p
-            className="font-display text-[10px] sm:text-xs font-bold tracking-[0.24em] text-[#FFE899] mt-0.5 uppercase"
-            style={{
-              textShadow: '0 2px 0 #3A2111, 1px 0 0 #3A2111, -1px 0 0 #3A2111',
-            }}
-          >
-            Developer {developerName}
           </p>
 
           {/* Warm sunlit animal trio with crowned mascot */}
