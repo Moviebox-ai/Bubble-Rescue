@@ -229,7 +229,7 @@ export function GameplayHud({
             <div className="h-full rounded-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-300 transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(100, (hud.bossHealth / hud.bossMaxHealth) * 100))}%` }} />
           </div>
           <div className="text-[8px] sm:text-[9px] font-bold text-amber-900/70 text-center mt-0.5">
-            Match bubbles to damage the boss · Frost curse every 3 shots · Attacks: {hud.bossAttacks}
+            Phase {hud.bossPhase} · {hud.bossPhase === 3 ? 'Enraged: 3 frost targets / 2 shots' : hud.bossPhase === 2 ? 'Awakened: 2 frost targets / 2 shots' : 'Frost curse: 1 target / 3 shots'} · Attacks: {hud.bossAttacks}
           </div>
         </div>
       )}

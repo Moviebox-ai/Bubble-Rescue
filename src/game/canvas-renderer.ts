@@ -24,6 +24,7 @@ import {
   SpecialBubbleType,
   WorldDef,
 } from './types';
+import type { BossPhase } from './boss-system';
 
 export interface PooledParticle {
   active: boolean;
@@ -90,6 +91,7 @@ export interface RenderSceneState {
   shakeX: number;
   shakeY: number;
   dangerActive: boolean;
+  boss: { name: string; icon: string; phase: BossPhase; healthRatio: number; defeated: boolean } | null;
   ambientOnly?: boolean; // For decorative floating title background if needed
 }
 
@@ -174,6 +176,9 @@ export class CanvasRenderer {
 
     // 3. Ornate 3D carved wood & gold-trim board frame
     this.drawBoardFrame(ctx, state.world, state.dangerActive, state.time);
+
+    // 3b. A visible, animated boss anchors every finale encounter.
+    if (state.boss) this.drawBoss(ctx, state.boss, state.time);
 
     // 4. Aiming trajectory preview & ghost snap circle
     if (state.canShoot && !state.projectile && state.trajectory.length > 1) {
@@ -384,6 +389,84 @@ export class CanvasRenderer {
 
     ctx.restore();
     return { scale, offsetX, offsetY };
+  }
+
+  private drawBoss(
+    ctx: CanvasRenderingContext2D,
+    boss: NonNullable<RenderSceneState['boss']>,
+    time: number
+  ): void {
+    const phaseColor = boss.phase === 3 ? '#FF4B59' : boss.phase === 2 ? '#C66BFF' : '#52D7D0';
+    const glow = 0.22 + Math.sin(time * 3.4) * 0.06;
+
+    // Keep the complete character inside the dedicated top gutter, clear of the bubble grid.
+    ctx.save();
+    ctx.translate(CANVAS_LOGICAL_WIDTH / 2, 27 + Math.sin(time * 2.1) * 1.4);
+    ctx.scale(0.72, 0.72);
+    ctx.globalAlpha = boss.defeated ? 0.3 : 1;
+    ctx.shadowColor = phaseColor;
+    ctx.shadowBlur = 18;
+    const aura = ctx.createRadialGradient(0, 0, 7, 0, 0, 53);
+    aura.addColorStop(0, phaseColor + '66');
+    aura.addColorStop(1, phaseColor + '00');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 58, 42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    for (const side of [-1, 1]) {
+      const clawX = side * (35 + Math.sin(time * 4 + side) * 3);
+      const clawY = 9 + Math.cos(time * 3 + side) * 3;
+      ctx.fillStyle = boss.phase === 3 ? '#741D38' : '#263B68';
+      ctx.beginPath();
+      ctx.ellipse(side * 31, 12, 15, 19, side * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = phaseColor;
+      ctx.beginPath();
+      ctx.moveTo(clawX - side * 8, clawY);
+      ctx.lineTo(clawX + side * 8, clawY + 5);
+      ctx.lineTo(clawX + side * 13, clawY + 19);
+      ctx.lineTo(clawX + side * 2, clawY + 12);
+      ctx.lineTo(clawX - side * 7, clawY + 20);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const body = ctx.createRadialGradient(-13, -17, 3, 0, 3, 39);
+    body.addColorStop(0, boss.phase === 3 ? '#FFB1A1' : '#B7FFF0');
+    body.addColorStop(0.42, boss.phase === 2 ? '#7447B7' : '#286F83');
+    body.addColorStop(1, '#17233F');
+    ctx.fillStyle = body;
+    ctx.strokeStyle = phaseColor;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 34, 31, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#E8D8A0';
+    ctx.beginPath();
+    ctx.moveTo(-22, -19);
+    ctx.lineTo(-34, -39);
+    ctx.lineTo(-10, -27);
+    ctx.moveTo(22, -19);
+    ctx.lineTo(34, -39);
+    ctx.lineTo(10, -27);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = boss.phase === 3 ? '#FFF16A' : '#FF4D6D';
+    for (const eyeX of [-12, 12]) {
+      ctx.beginPath();
+      ctx.ellipse(eyeX, -3, 5.5, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#FFF4A8';
+    ctx.globalAlpha *= 0.7 + glow;
+    ctx.beginPath();
+    ctx.arc(0, 15, 6 + Math.sin(time * 5) * 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   private cellPos(row: number, col: number): { x: number; y: number } {
