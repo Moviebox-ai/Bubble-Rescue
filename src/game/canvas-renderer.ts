@@ -33,6 +33,7 @@ import {
   drawBossAbilityTelegraph,
   drawBossAbilityVfx,
 } from './boss-abilities';
+import { ActiveBossDefenseVfx, drawBossDefenseVfx } from './boss-defense';
 import {
   BOSS_SHIELD_RING_RADIUS,
   BossPhase,
@@ -129,6 +130,8 @@ export interface RenderSceneState {
   blastColor?: string;
   bossAbilityTelegraph?: BossAbilityTelegraph | null;
   bossAbilityVfx?: ActiveBossAbilityVfx[];
+  bossDefenseVfx?: ActiveBossDefenseVfx[];
+  bossDefenseReady?: boolean;
   boss: {
     worldId: WorldId;
     name: string;
@@ -302,6 +305,17 @@ export class CanvasRenderer {
       if (!state.boss.defeated && state.bossAbilityTelegraph) {
         drawBossAbilityTelegraph(ctx, state.bossAbilityTelegraph);
       }
+      if (!state.boss.defeated && state.bossDefenseReady) {
+        const readyPulse = 0.24 + (0.5 + 0.5 * Math.sin(state.time * 4.4)) * 0.2;
+        ctx.save();
+        ctx.strokeStyle = state.boss.accentHex;
+        ctx.globalAlpha = readyPulse;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(state.boss.x, state.boss.y + 10, state.boss.hitRadius + 16, Math.PI * 0.22, Math.PI * 0.78);
+        ctx.stroke();
+        ctx.restore();
+      }
       this.drawBoss(ctx, state.boss, state.time);
       if (!state.boss.defeated && state.boss.shieldBubbles && state.boss.shieldBubbles.length > 0) {
         this.drawBossShieldRing(
@@ -313,6 +327,11 @@ export class CanvasRenderer {
           state.showSymbols,
           state.time
         );
+      }
+      if (state.bossDefenseVfx && state.bossDefenseVfx.length > 0) {
+        for (const dvfx of state.bossDefenseVfx) {
+          drawBossDefenseVfx(ctx, dvfx);
+        }
       }
       if (state.bossAbilityVfx && state.bossAbilityVfx.length > 0) {
         for (const vfx of state.bossAbilityVfx) {

@@ -298,6 +298,23 @@ export function GameplayHud({
               <span>·</span>
               <span>{hud.bossPhase === 3 ? 'Enraged' : `Roars: ${hud.bossAttacks}`}</span>
             </div>
+            {hud.bossDefenseName && (
+              <div className="flex items-center gap-1.5 text-[8px] sm:text-[9px] font-bold text-cyan-100/90 mt-0.5">
+                <span className="truncate">
+                  {hud.bossDefenseReady ? '🛡' : '⏳'} {hud.bossDefenseName}
+                </span>
+                <span
+                  data-testid="boss-defense-status"
+                  className={`px-1 rounded text-[7.5px] sm:text-[8px] uppercase tracking-wider shrink-0 ${
+                    hud.bossDefenseReady
+                      ? 'bg-emerald-500/80 text-white'
+                      : 'bg-white/15 text-amber-200'
+                  }`}
+                >
+                  {hud.bossDefenseReady ? 'Ready' : 'Cooldown'}
+                </span>
+              </div>
+            )}
           </div>
           {hud.bossAbilityCharging && hud.bossAbilityTitle && (
             <div

@@ -314,4 +314,7 @@ export interface HudSnapshot {
   bossAbilityTitle?: string | null;
   bossAbilityCharging?: boolean;
   bossChargeProgress?: number;
+  bossDefenseName?: string | null;
+  bossDefenseReady?: boolean;
+  bossDefenseCooldownRatio?: number;
 }

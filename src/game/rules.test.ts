@@ -36,6 +36,12 @@ import {
 } from './boss-system';
 import { createBossAbilityVfx } from './boss-abilities';
 import {
+  BOSS_DEFENSE_PROFILES,
+  evaluateBossDefense,
+  getBossDefenseCooldown,
+  getBossDefenseProfile,
+} from './boss-defense';
+import {
   BOSS_PERSONALITIES,
   BossAnimationController,
   getBossHealthStage,
@@ -1021,5 +1027,90 @@ test('all 10 bosses map to distinct signature ability profiles and valid VFX pay
     assert.ok(normalVfx.secondaryHex.startsWith('#'));
   }
   assert.equal(seenEffects.size, 10);
+});
+
+test('every boss has a unique reactive defense power with fair cooldowns and pierce counters', () => {
+  const seenKinds = new Set<string>();
+  const seenNames = new Set<string>();
+
+  assert.equal(Object.keys(BOSS_DEFENSE_PROFILES).length, 10);
+  for (const entry of BOSS_ROSTER_100) {
+    const profile = getBossDefenseProfile(entry.personality);
+    assert.ok(!seenKinds.has(profile.kind), `Duplicate defense kind: ${profile.kind}`);
+    assert.ok(!seenNames.has(profile.name), `Duplicate defense name: ${profile.name}`);
+    seenKinds.add(profile.kind);
+    seenNames.add(profile.name);
+
+    const cd1 = getBossDefenseCooldown(profile, 1);
+    const cd3 = getBossDefenseCooldown(profile, 3);
+    assert.ok(cd3 <= cd1 && cd3 >= 2.6, `Expected fair phase-3 cooldown for ${entry.name}`);
+
+    // Approaching normal shot triggers the boss's signature defense when off cooldown
+    const resNormal = evaluateBossDefense({
+      profile,
+      phase: 1,
+      bossX: BOSS_ARENA_X,
+      bossY: BOSS_ARENA_Y,
+      boardLeft: 24,
+      boardRight: 464,
+      bossHitRadius: BOSS_HIT_RADIUS,
+      projectile: { x: BOSS_ARENA_X + 12, y: BOSS_ARENA_Y + 96, vx: 0, vy: -900, color: 'red' },
+      weakColor: 'blue',
+      cooldownRemaining: 0,
+    });
+    assert.equal(resNormal.triggered, true, `${entry.name} defense should trigger on normal shot`);
+    assert.notEqual(resNormal.outcome, 'none');
+    assert.notEqual(resNormal.outcome, 'pierced');
+    assert.ok(resNormal.nextCooldown >= 2.6);
+
+    // On cooldown, shots pass cleanly through
+    const resCooldown = evaluateBossDefense({
+      profile,
+      phase: 1,
+      bossX: BOSS_ARENA_X,
+      bossY: BOSS_ARENA_Y,
+      boardLeft: 24,
+      boardRight: 464,
+      bossHitRadius: BOSS_HIT_RADIUS,
+      projectile: { x: BOSS_ARENA_X + 12, y: BOSS_ARENA_Y + 96, vx: 0, vy: -900, color: 'red' },
+      weakColor: 'blue',
+      cooldownRemaining: 1.5,
+    });
+    assert.equal(resCooldown.triggered, false);
+
+    // Weak-color orb pierces through with PIERCE!
+    const resWeak = evaluateBossDefense({
+      profile,
+      phase: 1,
+      bossX: BOSS_ARENA_X,
+      bossY: BOSS_ARENA_Y,
+      boardLeft: 24,
+      boardRight: 464,
+      bossHitRadius: BOSS_HIT_RADIUS,
+      projectile: { x: BOSS_ARENA_X, y: BOSS_ARENA_Y + 96, vx: 0, vy: -900, color: 'blue' },
+      weakColor: 'blue',
+      cooldownRemaining: 0,
+    });
+    assert.equal(resWeak.outcome, 'pierced');
+    assert.equal(resWeak.popupText, 'PIERCE!');
+
+    // Special power-up breaks through with GUARD BREAK! and longer cooldown
+    const resSpecial = evaluateBossDefense({
+      profile,
+      phase: 1,
+      bossX: BOSS_ARENA_X,
+      bossY: BOSS_ARENA_Y,
+      boardLeft: 24,
+      boardRight: 464,
+      bossHitRadius: BOSS_HIT_RADIUS,
+      projectile: { x: BOSS_ARENA_X, y: BOSS_ARENA_Y + 96, vx: 0, vy: -900, color: 'red', special: 'bomb' },
+      weakColor: 'blue',
+      cooldownRemaining: 0,
+    });
+    assert.equal(resSpecial.outcome, 'pierced');
+    assert.equal(resSpecial.popupText, 'GUARD BREAK!');
+    assert.ok(resSpecial.nextCooldown > resNormal.nextCooldown);
+  }
+  assert.equal(seenKinds.size, 10);
 });
 

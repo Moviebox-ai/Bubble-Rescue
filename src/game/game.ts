@@ -66,6 +66,13 @@ import {
   BossAbilityTelegraph,
   createBossAbilityVfx,
 } from './boss-abilities';
+import {
+  ActiveBossDefenseVfx,
+  BossDefenseProfile,
+  evaluateBossDefense,
+  getBossDefenseCooldown,
+  getBossDefenseProfile,
+} from './boss-defense';
 import { BossAnimationController, BossHealthStage } from './boss-animation';
 import { BubbleKingAnimationId } from './bubble-king-atlas';
 import {
@@ -171,6 +178,12 @@ export class GameController {
   private pendingBossAttackSpecial = false;
   private bossAbilityVfx: ActiveBossAbilityVfx[] = [];
   private bossAbilityVfxNextId = 1;
+  private bossDefenseProfile: BossDefenseProfile | null = null;
+  private bossDefenseCooldown = 0;
+  private bossDefenseMaxCooldown = 4.5;
+  private bossDefenseVfx: ActiveBossDefenseVfx[] = [];
+  private bossDefenseVfxNextId = 1;
+  private bossDefenseEvaluatedShot: FlyingProjectile | null = null;
   private bossVoidPhaseOffset = 0;
   private bossShieldSpeedBoost = 0;
   private bossIntroTimer = 0;
@@ -344,6 +357,15 @@ export class GameController {
     this.pendingBossAttackDuration = 0;
     this.pendingBossAttackSpecial = false;
     this.bossAbilityVfx = [];
+    this.bossDefenseProfile = this.level.boss
+      ? getBossDefenseProfile(this.level.boss.personality ?? '')
+      : null;
+    this.bossDefenseMaxCooldown = this.bossDefenseProfile
+      ? getBossDefenseCooldown(this.bossDefenseProfile, 1)
+      : 4.5;
+    this.bossDefenseCooldown = this.level.boss ? 0.8 : 0;
+    this.bossDefenseVfx = [];
+    this.bossDefenseEvaluatedShot = null;
     this.bossVoidPhaseOffset = 0;
     this.bossShieldSpeedBoost = 0;
     this.bossIntroTimer = this.level.boss?.cinematicIntro ? 2.6 : 0;
@@ -607,6 +629,12 @@ export class GameController {
       bossChargeProgress:
         this.pendingBossAttackDuration > 0 && this.pendingBossAttackTimer > 0
           ? Math.max(0, Math.min(1, 1 - this.pendingBossAttackTimer / this.pendingBossAttackDuration))
+          : 0,
+      bossDefenseName: this.bossDefenseProfile?.name ?? null,
+      bossDefenseReady: Boolean(this.level.boss && this.bossHealth > 0 && this.bossDefenseCooldown <= 0),
+      bossDefenseCooldownRatio:
+        this.bossDefenseMaxCooldown > 0
+          ? Math.max(0, Math.min(1, this.bossDefenseCooldown / this.bossDefenseMaxCooldown))
           : 0,
     };
   }
@@ -950,6 +978,28 @@ export class GameController {
         }
       }
 
+      // Tick active boss defense cooldown & emit HUD cleanly when it comes back online
+      if (this.bossHealth > 0 && this.bossDefenseCooldown > 0) {
+        const wasCooling = this.bossDefenseCooldown > 0;
+        this.bossDefenseCooldown = Math.max(0, this.bossDefenseCooldown - dt);
+        if (wasCooling && this.bossDefenseCooldown === 0) {
+          this.emitHud();
+        }
+      }
+
+      // Advance active signature boss defense barrier VFX instances
+      for (let i = this.bossDefenseVfx.length - 1; i >= 0; i--) {
+        const dvfx = this.bossDefenseVfx[i];
+        dvfx.age += dt;
+        if (dvfx.kind !== 'void_blink' && dvfx.kind !== 'ice_mirror') {
+          dvfx.bossX = this.bossX;
+          dvfx.bossY = this.bossY;
+        }
+        if (dvfx.age >= dvfx.duration) {
+          this.bossDefenseVfx.splice(i, 1);
+        }
+      }
+
       // Advance active signature boss ability VFX instances
       for (let i = this.bossAbilityVfx.length - 1; i >= 0; i--) {
         const vfx = this.bossAbilityVfx[i];
@@ -1038,9 +1088,19 @@ export class GameController {
         this.spawnParticles(maxX, proj.y, '#FFFFFF', 4, 90, 'circle');
       }
 
-      // In Boss Arena mode, check protective shield bubbles first, then the boss hitbox
+      // In Boss Arena mode, check protective shield bubbles first, then active defense power, then the boss hitbox
       if (this.level.boss && this.bossHealth > 0) {
-        if (this.bossShield.length > 0) {
+        // Handle projectiles deflected downward off the boss's active defense barrier
+        if (proj.vy > 0 && proj.y > LAUNCHER_Y + 46) {
+          this.projectile = null;
+          this.bossDefenseEvaluatedShot = null;
+          this.spawnParticles(proj.x, LAUNCHER_Y + 18, BUBBLE_PALETTE[proj.color].light, 10, 150, 'circle');
+          this.combo = 0;
+          this.advanceTurnAfterResolution(false);
+          return;
+        }
+
+        if (this.bossShield.length > 0 && proj.vy < 0) {
           const shieldHit = findBossShieldHit(
             proj.x,
             proj.y,
@@ -1057,13 +1117,119 @@ export class GameController {
             return;
           }
         }
+
+        // Reactive per-boss active defense power!
+        if (
+          this.bossDefenseProfile &&
+          this.bossDefenseCooldown <= 0 &&
+          proj !== this.bossDefenseEvaluatedShot &&
+          this.bossIntroTimer <= 0
+        ) {
+          const phase = getBossPhase(this.bossHealth, this.level.boss.health);
+          const defRes = evaluateBossDefense({
+            profile: this.bossDefenseProfile,
+            phase,
+            bossX: this.bossX,
+            bossY: this.bossY,
+            boardLeft: BOARD_LEFT,
+            boardRight: BOARD_RIGHT,
+            bossHitRadius: BOSS_HIT_RADIUS,
+            projectile: proj,
+            weakColor: this.bossWeakColor,
+            cooldownRemaining: this.bossDefenseCooldown,
+          });
+          if (defRes.triggered) {
+            this.bossDefenseEvaluatedShot = proj;
+            this.bossDefenseCooldown = defRes.nextCooldown;
+            this.bossDefenseMaxCooldown = Math.max(0.5, defRes.nextCooldown);
+            const oldBossX = this.bossX;
+            const oldBossY = this.bossY;
+
+            if (defRes.outcome === 'blunk' && defRes.blinkTargetX !== undefined) {
+              this.bossX = defRes.blinkTargetX;
+              this.bossDodgeTarget = 0;
+              this.bossDodgeOffset = 0;
+            }
+
+            this.bossDefenseVfx.push({
+              id: this.bossDefenseVfxNextId++,
+              kind: this.bossDefenseProfile.kind,
+              bossX: this.bossX,
+              bossY: this.bossY,
+              impactX: defRes.outcome === 'blunk' ? oldBossX : proj.x,
+              impactY: defRes.outcome === 'blunk' ? oldBossY : proj.y,
+              color: this.bossDefenseProfile.color,
+              accentColor: this.bossDefenseProfile.accentColor,
+              age: 0,
+              duration: defRes.vfxDuration,
+              side: proj.x >= oldBossX ? 1 : -1,
+            });
+            this.bossGuardPulse = 1.0;
+            this.spawnPopup(
+              defRes.popupText,
+              defRes.outcome === 'blunk' ? oldBossX : proj.x,
+              Math.max(92, proj.y - 26),
+              defRes.popupColor,
+              defRes.outcome === 'pierced' ? 1.24 : 1.08
+            );
+            this.emitHud();
+
+            if (defRes.outcome === 'pierced') {
+              this.hitstopTimer = 0.04;
+              this.trauma = Math.min(1, this.trauma + 0.25);
+              this.spawnShockwave(proj.x, proj.y, 72, defRes.popupColor);
+              this.spawnParticles(proj.x, proj.y, defRes.popupColor, 14, 240, 'spark');
+              this.audio.playPop(4);
+              // Fall through so the weak-color or special shot smashes right into the boss!
+            } else if (defRes.outcome === 'deflected') {
+              if (defRes.newVx !== undefined) proj.vx = defRes.newVx;
+              if (defRes.newVy !== undefined) proj.vy = defRes.newVy;
+              this.combo = 0;
+              this.trauma = Math.min(1, this.trauma + 0.16);
+              this.spawnShockwave(proj.x, proj.y, 58, this.bossDefenseProfile.color);
+              this.spawnParticles(proj.x, proj.y, this.bossDefenseProfile.accentColor, 12, 200, 'spark');
+              this.audio.playBounce();
+              continue;
+            } else if (defRes.outcome === 'burned') {
+              this.projectile = null;
+              this.bossDefenseEvaluatedShot = null;
+              this.combo = 0;
+              this.trauma = Math.min(1, this.trauma + 0.22);
+              this.spawnShockwave(proj.x, proj.y, 68, '#F97316');
+              this.spawnParticles(proj.x, proj.y, '#FDE047', 16, 220, 'spark');
+              this.spawnParticles(proj.x, proj.y, '#EF4444', 12, 180, 'circle');
+              this.audio.playExplosion();
+              this.advanceTurnAfterResolution(false);
+              return;
+            } else if (defRes.outcome === 'absorbed') {
+              this.projectile = null;
+              this.bossDefenseEvaluatedShot = null;
+              this.combo = 0;
+              this.trauma = Math.min(1, this.trauma + 0.24);
+              this.spawnShockwave(this.bossX, this.bossY + 6, 124, '#EF4444');
+              this.spawnParticles(proj.x, proj.y, '#FCD34D', 18, 240, 'spark');
+              this.audio.playBounce();
+              this.advanceTurnAfterResolution(false);
+              return;
+            } else if (defRes.outcome === 'blunk') {
+              this.spawnShockwave(oldBossX, oldBossY, 84, '#E879F9');
+              this.spawnParticles(oldBossX, oldBossY, '#F0ABFC', 14, 210, 'star');
+              this.spawnParticles(this.bossX, this.bossY, '#E879F9', 14, 210, 'star');
+              this.audio.playSwap();
+              continue;
+            }
+          }
+        }
+
         const distToBoss = Math.hypot(proj.x - this.bossX, proj.y - this.bossY);
-        if (distToBoss <= BOSS_HIT_RADIUS + proj.radius * 0.65) {
+        if (proj.vy < 0 && distToBoss <= BOSS_HIT_RADIUS + proj.radius * 0.65) {
+          this.bossDefenseEvaluatedShot = null;
           this.resolveBossArenaHit(proj.x, proj.y, proj.color, proj.special);
           return;
         }
         if (proj.y <= ceilingY) {
           this.projectile = null;
+          this.bossDefenseEvaluatedShot = null;
           this.spawnParticles(proj.x, ceilingY, BUBBLE_PALETTE[proj.color].light, 10, 150, 'circle');
           this.spawnPopup('MISS!', proj.x, ceilingY + 26, '#FFE0B2', 0.95);
           this.combo = 0;
@@ -2097,6 +2263,9 @@ export class GameController {
     this.pendingBossAttackTimer = 0;
     this.pendingBossAttackDuration = 0;
     this.bossAbilityVfx = [];
+    this.bossDefenseVfx = [];
+    this.bossDefenseCooldown = 0;
+    this.bossDefenseEvaluatedShot = null;
     // Pop any leftover protective shield bubbles into instant fireworks during the blast
     for (const sb of this.bossShield) {
       const p = getBossShieldBubblePos(
@@ -2394,6 +2563,10 @@ export class GameController {
         blastColor: this.bossBlastColor,
         bossAbilityTelegraph,
         bossAbilityVfx: this.bossAbilityVfx,
+        bossDefenseVfx: this.bossDefenseVfx,
+        bossDefenseReady: Boolean(
+          this.level.boss && this.bossHealth > 0 && this.bossDefenseCooldown <= 0
+        ),
         boss: this.level.boss ? {
           worldId: this.level.boss.worldId,
           name: this.level.boss.name,
@@ -2437,7 +2610,7 @@ export class GameController {
         } : null,
       },
       {
-        top: this.level.boss ? (isNarrow ? 128 : 138) : (isNarrow ? 64 : 72),
+        top: this.level.boss ? (isNarrow ? 140 : 152) : (isNarrow ? 64 : 72),
         bottom: isNarrow ? 76 : 84,
       }
     );
