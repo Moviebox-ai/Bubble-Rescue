@@ -72,11 +72,9 @@ import {
   AIM_BOOSTER_MAX_BOUNCES,
   AIM_BOOSTER_MAX_STEPS,
   AIM_BOOSTER_SHOTS,
-  AimImpactPreview,
   DEFAULT_AIM_MAX_BOUNCES,
   DEFAULT_AIM_MAX_STEPS,
   EXTRA_MOVES_AMOUNT,
-  previewAimImpactTargets,
   resolveSpecialPowerUpTargets,
 } from './powerups';
 import { collectRescueEvents, createRescueAnimations, getRescueEventBonus } from './rescue-system';
@@ -2302,7 +2300,6 @@ export class GameController {
     const boosted = this.aimBoosterShots > 0;
     let trajectoryPoints: Array<{ x: number; y: number }>;
     let snapPreview: { x: number; y: number } | null;
-    let aimPreview: AimImpactPreview | undefined;
     const shieldTime = this.elapsed + this.bossVoidPhaseOffset;
     if (this.level.boss) {
       const shieldCircles = this.bossShield
@@ -2337,15 +2334,7 @@ export class GameController {
         boosted ? AIM_BOOSTER_MAX_STEPS : DEFAULT_AIM_MAX_STEPS
       );
       trajectoryPoints = trajectory.points;
-      snapPreview = trajectory.snapCoord
-        ? gridToPixel(trajectory.snapCoord.row, trajectory.snapCoord.col)
-        : null;
-      aimPreview = previewAimImpactTargets(
-        trajectory.snapCoord,
-        this.currentColor,
-        this.activeSpecial,
-        this.grid
-      );
+      snapPreview = null;
     }
 
     const shakeMag = this.trauma * this.trauma * 9;
@@ -2391,7 +2380,6 @@ export class GameController {
         aimAngle: this.aimAngle,
         trajectory: trajectoryPoints,
         snapPreview,
-        aimPreview,
         swapAnim: this.swapAnim,
         currentColor: this.currentColor,
         nextColor: this.nextColor,

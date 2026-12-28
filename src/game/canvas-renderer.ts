@@ -15,7 +15,6 @@ import {
   LAUNCHER_Y,
   spriteAssetUrl,
 } from './constants';
-import { AimImpactPreview, LIGHTNING_HALF_BAND } from './powerups';
 import {
   BubbleCell,
   BubbleColor,
@@ -116,7 +115,6 @@ export interface RenderSceneState {
   aimAngle: number;
   trajectory: AimPoint[];
   snapPreview: { x: number; y: number } | null;
-  aimPreview?: AimImpactPreview;
   swapAnim?: number;
   currentColor: BubbleColor;
   nextColor: BubbleColor;
@@ -323,10 +321,7 @@ export class CanvasRenderer {
       }
     }
 
-    // 4. Aiming trajectory preview & ghost snap circle
-    const bossWeakMatch = Boolean(
-      state.boss && !state.boss.defeated && (state.activeSpecial || state.currentColor === state.boss.weakColor)
-    );
+    // 4. Aiming trajectory preview (no target/match hints so players pick their own target)
     if (state.canShoot && !state.projectile && state.trajectory.length > 1) {
       this.drawTrajectory(
         ctx,
@@ -334,9 +329,7 @@ export class CanvasRenderer {
         state.currentColor,
         state.activeSpecial,
         state.aimBoosterActive,
-        state.time,
-        state.snapPreview,
-        Boolean(state.boss && !state.boss.defeated && bossWeakMatch)
+        state.time
       );
     }
 
@@ -376,18 +369,6 @@ export class CanvasRenderer {
         cell.animal,
         cell.frost,
         cell.special
-      );
-    }
-
-    // 5b-ii. Live aim impact preview (matching clusters, bomb/fire blast radius, lightning column)
-    if (state.canShoot && !state.projectile && state.aimPreview && state.aimPreview.willMatch) {
-      this.drawAimImpactPreview(
-        ctx,
-        state.aimPreview,
-        state.snapPreview,
-        state.currentColor,
-        state.activeSpecial,
-        state.time
       );
     }
 
@@ -513,8 +494,7 @@ export class CanvasRenderer {
       state.launcherRecoil,
       state.time,
       !state.projectile && state.canShoot,
-      state.swapAnim ?? 0,
-      bossWeakMatch
+      state.swapAnim ?? 0
     );
 
     // 12. Happy rescued animal parachute / leap celebration animations
@@ -2135,9 +2115,7 @@ export class CanvasRenderer {
     color: BubbleColor,
     special: SpecialBubbleType | null,
     boosted: boolean,
-    time: number,
-    snapPreview: { x: number; y: number } | null,
-    bossWeakMatch = false
+    time: number
   ): void {
     const dotColor = special
       ? special === 'lightning'
@@ -2145,23 +2123,20 @@ export class CanvasRenderer {
         : special === 'fire'
         ? '#FFA447'
         : '#FFFFFF'
-      : bossWeakMatch
-      ? '#FFE66D'
       : BUBBLE_PALETTE[color].light;
 
     const animOffset = (time * 36) % 18;
     ctx.save();
 
     // A soft continuous guide makes the bank-shot path easier to read on small screens.
-    // Keep it behind the dots so the existing color-coded markers remain clear.
     ctx.beginPath();
     ctx.moveTo(points[0].x, points[0].y);
     for (let i = 1; i < points.length; i++) {
       ctx.lineTo(points[i].x, points[i].y);
     }
     ctx.strokeStyle = dotColor;
-    ctx.globalAlpha = boosted ? 0.24 : bossWeakMatch ? 0.22 : 0.14;
-    ctx.lineWidth = boosted ? 5 : bossWeakMatch ? 4 : 3.5;
+    ctx.globalAlpha = boosted ? 0.24 : 0.14;
+    ctx.lineWidth = boosted ? 5 : 3.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.stroke();
@@ -2181,139 +2156,6 @@ export class CanvasRenderer {
       ctx.fill();
       ctx.stroke();
     }
-
-    if (snapPreview) {
-      const pulse = 0.5 + (0.5 + 0.5 * Math.sin(time * 7)) * 0.22;
-      const previewRadius = bossWeakMatch ? BUBBLE_RADIUS + 2 : BUBBLE_RADIUS - 2;
-      const previewGlow = ctx.createRadialGradient(
-        snapPreview.x, snapPreview.y, previewRadius * 0.18,
-        snapPreview.x, snapPreview.y, previewRadius * 1.45
-      );
-      previewGlow.addColorStop(0, bossWeakMatch ? 'rgba(255,230,109,0.38)' : 'rgba(255,255,255,0.2)');
-      previewGlow.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.globalAlpha = pulse;
-      ctx.fillStyle = previewGlow;
-      ctx.beginPath();
-      ctx.arc(snapPreview.x, snapPreview.y, previewRadius * 1.45, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.globalAlpha = 0.94;
-      ctx.strokeStyle = bossWeakMatch ? '#FFE66D' : '#FFFFFF';
-      ctx.lineWidth = bossWeakMatch ? 3.2 : 2.8;
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.arc(snapPreview.x, snapPreview.y, previewRadius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      if (bossWeakMatch) {
-        // Crisp 2x weak-spot crosshair ticks
-        for (let k = 0; k < 4; k++) {
-          const ang = (k * Math.PI) / 2 + time * 1.4;
-          const r1 = previewRadius - 4;
-          const r2 = previewRadius + 6;
-          ctx.beginPath();
-          ctx.moveTo(snapPreview.x + Math.cos(ang) * r1, snapPreview.y + Math.sin(ang) * r1);
-          ctx.lineTo(snapPreview.x + Math.cos(ang) * r2, snapPreview.y + Math.sin(ang) * r2);
-          ctx.stroke();
-        }
-      }
-      ctx.globalAlpha = 0.8;
-      ctx.fillStyle = dotColor;
-      ctx.beginPath();
-      ctx.arc(snapPreview.x, snapPreview.y, 3.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  private drawAimImpactPreview(
-    ctx: CanvasRenderingContext2D,
-    preview: AimImpactPreview,
-    snapPreview: { x: number; y: number } | null,
-    color: BubbleColor,
-    special: SpecialBubbleType | null,
-    time: number
-  ): void {
-    const pulse = 0.55 + 0.45 * Math.sin(time * 9);
-    const ringColor = special
-      ? special === 'lightning'
-        ? '#8CE8FF'
-        : special === 'fire'
-        ? '#FF9633'
-        : special === 'bomb'
-        ? '#FFE066'
-        : '#FF8AE2'
-      : BUBBLE_PALETTE[color].light;
-
-    ctx.save();
-
-    // Blast zone aura for Bomb / Fire
-    if (preview.blastRadius && snapPreview) {
-      const fillGrad = ctx.createRadialGradient(
-        snapPreview.x,
-        snapPreview.y,
-        BUBBLE_RADIUS * 0.4,
-        snapPreview.x,
-        snapPreview.y,
-        preview.blastRadius
-      );
-      fillGrad.addColorStop(0, special === 'fire' ? 'rgba(255, 118, 36, 0.22)' : 'rgba(255, 224, 102, 0.2)');
-      fillGrad.addColorStop(1, 'rgba(255, 224, 102, 0)');
-      ctx.fillStyle = fillGrad;
-      ctx.beginPath();
-      ctx.arc(snapPreview.x, snapPreview.y, preview.blastRadius, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = ringColor;
-      ctx.globalAlpha = 0.5 + pulse * 0.35;
-      ctx.lineWidth = 2.6;
-      ctx.setLineDash([10, 6]);
-      ctx.beginPath();
-      ctx.arc(snapPreview.x, snapPreview.y, preview.blastRadius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    // Vertical column highlight for Lightning
-    if (preview.lightningColumnX !== null) {
-      const lx = preview.lightningColumnX;
-      const beamGrad = ctx.createLinearGradient(lx - LIGHTNING_HALF_BAND, 0, lx + LIGHTNING_HALF_BAND, 0);
-      beamGrad.addColorStop(0, 'rgba(110, 220, 255, 0)');
-      beamGrad.addColorStop(0.5, `rgba(140, 232, 255, ${0.14 + pulse * 0.1})`);
-      beamGrad.addColorStop(1, 'rgba(110, 220, 255, 0)');
-      ctx.fillStyle = beamGrad;
-      ctx.fillRect(lx - LIGHTNING_HALF_BAND, BOARD_TOP, LIGHTNING_HALF_BAND * 2, LAUNCHER_Y - BOARD_TOP - 30);
-
-      ctx.strokeStyle = '#9CE8FF';
-      ctx.globalAlpha = 0.45 + pulse * 0.35;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.moveTo(lx - LIGHTNING_HALF_BAND, BOARD_TOP);
-      ctx.lineTo(lx - LIGHTNING_HALF_BAND, LAUNCHER_Y - 30);
-      ctx.moveTo(lx + LIGHTNING_HALF_BAND, BOARD_TOP);
-      ctx.lineTo(lx + LIGHTNING_HALF_BAND, LAUNCHER_Y - 30);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    // Crisp pulsing selection ring around every bubble guaranteed to pop / melt
-    for (const coord of preview.targets) {
-      const { x, y } = this.cellPos(coord.row, coord.col);
-      ctx.globalAlpha = 0.55 + pulse * 0.4;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(x, y, BUBBLE_RADIUS + 1.5 + pulse * 1.4, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = ringColor;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(x, y, BUBBLE_RADIUS - 0.5, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
     ctx.restore();
   }
 
@@ -2901,8 +2743,7 @@ export class CanvasRenderer {
     recoil: number,
     time: number,
     hasLoadedBubble: boolean,
-    swapAnim = 0,
-    bossWeakMatch = false
+    swapAnim = 0
   ): void {
     const nextX = LAUNCHER_X - 84;
     const nextY = LAUNCHER_Y + 6;
@@ -2925,14 +2766,14 @@ export class CanvasRenderer {
       ctx.drawImage(pedestal, LAUNCHER_X - 148, LAUNCHER_Y - 52, 240, 110);
     }
 
-    // Animated glowing socket halo for loaded projectile (pulses golden when matching boss weak orb!)
-    const haloAlpha = 0.55 + Math.sin(time * (bossWeakMatch ? 8 : 5)) * 0.25;
-    ctx.strokeStyle = activeSpecial || bossWeakMatch
-      ? `rgba(255, 224, 92, ${Math.min(1, haloAlpha + 0.35)})`
+    // Animated glowing socket halo for loaded projectile
+    const haloAlpha = 0.55 + Math.sin(time * 5) * 0.25;
+    ctx.strokeStyle = activeSpecial
+      ? `rgba(255, 224, 92, ${Math.min(1, haloAlpha + 0.3)})`
       : `rgba(255, 246, 198, ${haloAlpha})`;
-    ctx.lineWidth = activeSpecial || bossWeakMatch ? 4 : 2.5;
+    ctx.lineWidth = activeSpecial ? 3.5 : 2.5;
     ctx.beginPath();
-    ctx.arc(LAUNCHER_X, LAUNCHER_Y, BUBBLE_RADIUS + 5.5 + (bossWeakMatch ? Math.sin(time * 8) * 1.6 : 0), 0, Math.PI * 2);
+    ctx.arc(LAUNCHER_X, LAUNCHER_Y, BUBBLE_RADIUS + 5.5, 0, Math.PI * 2);
     ctx.stroke();
 
     // Loaded bubble sitting snugly inside ornate launcher socket
