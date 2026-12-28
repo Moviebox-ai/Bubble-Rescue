@@ -38,6 +38,7 @@ import {
   WORLDS,
 } from './constants';
 import { createLevelAttempt, getLevelConfig } from './level-manager';
+import { getMapBackgroundUrls, getMapForLevel } from './level-maps';
 import {
   BOSS_ARENA_X,
   BOSS_ARENA_Y,
@@ -253,8 +254,8 @@ export class GameController {
       });
     }
 
-    for (const w of WORLDS) {
-      this.renderer.preloadWorldBackground(w.backgroundUrl);
+    for (const url of getMapBackgroundUrls()) {
+      this.renderer.preloadWorldBackground(url);
     }
 
     this.attachEvents();
@@ -624,7 +625,8 @@ export class GameController {
   };
 
   private handlePointerDown = (e: PointerEvent): void => {
-    if (this.phase !== 'playing' || e.button !== 0 || !e.isPrimary || this.isPointerAiming) return;
+    if (this.phase !== 'playing' || !e.isPrimary || this.isPointerAiming) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     const pt = this.screenToWorld(e.clientX, e.clientY);
 
@@ -719,9 +721,15 @@ export class GameController {
     this.activePointerId = null;
   };
 
+  private handleTouchBlock = (e: TouchEvent): void => {
+    if (e.cancelable) e.preventDefault();
+  };
+
   private attachEvents(): void {
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.addEventListener('touchstart', this.handleTouchBlock, { passive: false });
+    this.canvas.addEventListener('touchmove', this.handleTouchBlock, { passive: false });
     window.addEventListener('pointercancel', this.handlePointerCancel);
     window.addEventListener('pointerup', this.handlePointerUp);
     window.addEventListener('keydown', this.handleKeyDown);
@@ -837,15 +845,16 @@ export class GameController {
       const snap = this.bossAnim.snapshot;
       if (this.bossHealth > 0) {
         const phase = getBossPhase(this.bossHealth, this.level.boss.health);
+        const tierBoost = 1 + Math.min(0.45, Math.floor((this.level.levelNumber - 1) / 100) * 0.05);
         const stageBoost =
-          snap.healthStage === 'critical'
+          (snap.healthStage === 'critical'
             ? 1.38
             : snap.healthStage === 'angry'
             ? 1.18
             : snap.healthStage === 'aggressive'
             ? 1.06
-            : 1.0;
-        const swayAmp = phase === 3 ? 42 : phase === 2 ? 26 : 14;
+            : 1.0) * tierBoost;
+        const swayAmp = Math.min(54, (phase === 3 ? 42 : phase === 2 ? 26 : 14) + Math.floor((this.level.levelNumber - 1) / 200) * 3);
         const swaySpeed = (0.85 + phase * 0.28) * stageBoost;
         const patrolX = BOSS_ARENA_X + Math.sin(this.elapsed * swaySpeed) * swayAmp;
         this.bossY = BOSS_ARENA_Y + Math.sin(this.elapsed * 2.1 * stageBoost) * 10;
@@ -865,7 +874,10 @@ export class GameController {
             this.bossDodgeShot = shot;
             this.bossDodgeTarget = direction * (phase === 3 ? 66 : phase === 2 ? 52 : 40);
             this.bossDodgeHold = 0.28;
-            this.bossDodgeCooldown = phase === 3 ? 1.05 : phase === 2 ? 1.38 : 1.75;
+            this.bossDodgeCooldown = Math.max(
+              0.7,
+              (phase === 3 ? 1.05 : phase === 2 ? 1.38 : 1.75) / tierBoost
+            );
             this.bossGuardPulse = Math.max(this.bossGuardPulse, 0.85);
             this.spawnParticles(this.bossX - direction * 34, this.bossY + 18, this.level.boss.accentHex, 7, 150, 'spark');
             this.spawnPopup('DODGE!', this.bossX, Math.max(96, this.bossY - 88), '#E0F2FE', 0.92);
@@ -1332,7 +1344,8 @@ export class GameController {
       1.18
     );
     const regenBase = this.bossShieldProfile?.regenCount ?? 1;
-    this.regenerateBossShieldBubbles(phase === 3 ? regenBase + 1 : regenBase);
+    const tierRegenBonus = this.level.levelNumber >= 600 ? 2 : this.level.levelNumber >= 300 ? 1 : 0;
+    this.regenerateBossShieldBubbles(regenBase + (phase === 3 ? 1 : 0) + tierRegenBonus);
     this.audio.playLightning();
   }
 
@@ -2094,7 +2107,7 @@ export class GameController {
     const parent = this.canvas.parentElement;
     const viewW = parent ? parent.clientWidth : window.innerWidth;
     const viewH = parent ? parent.clientHeight : window.innerHeight;
-    const world = WORLDS.find((w) => w.id === this.level.worldId) ?? WORLDS[0];
+    const world = getMapForLevel(this.level.levelNumber);
 
     const boosted = this.aimBoosterShots > 0;
     let trajectoryPoints: Array<{ x: number; y: number }>;
@@ -2230,6 +2243,8 @@ export class GameController {
     this.canvas.style.touchAction = this.previousTouchAction;
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.removeEventListener('touchstart', this.handleTouchBlock);
+    this.canvas.removeEventListener('touchmove', this.handleTouchBlock);
     window.removeEventListener('pointercancel', this.handlePointerCancel);
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('keydown', this.handleKeyDown);

@@ -1,4 +1,4 @@
-import { spriteAssetUrl } from './constants';
+import { spriteAssetUrl, TOTAL_LEVELS } from './constants';
 import type { WorldId } from './types';
 
 export type BossPersonalityId =
@@ -290,9 +290,62 @@ export const PRESERVED_LEGACY_BOSS_ASSETS = [
   'src/assets/sprites/boss-candy-monarch.png',
 ];
 
+const ROMAN_TIERS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
 export function getBossRosterEntryByLevel(levelNumber: number): BossRosterEntry | undefined {
-  if (!Number.isInteger(levelNumber) || levelNumber < 10 || levelNumber > 100 || levelNumber % 10 !== 0) {
+  if (
+    !Number.isInteger(levelNumber) ||
+    levelNumber < 10 ||
+    levelNumber > TOTAL_LEVELS ||
+    levelNumber % 10 !== 0
+  ) {
     return undefined;
   }
-  return BOSS_ROSTER_100.find((b) => b.level === levelNumber);
+  const bossIndex = Math.floor(levelNumber / 10) - 1; // 0..99
+  const slot = bossIndex % BOSS_ROSTER_100.length; // 0..9
+  const tier = Math.floor(bossIndex / BOSS_ROSTER_100.length); // 0..9
+  const base = BOSS_ROSTER_100[slot];
+
+  // Keep Tier 1 (levels 10–100) exact names & identities while raising difficulty slightly.
+  if (tier === 0) {
+    return {
+      ...base,
+      healthConfig: {
+        ...base.healthConfig,
+        baseHealth: base.healthConfig.baseHealth + 2,
+      },
+    };
+  }
+
+  const tierNumeral = ROMAN_TIERS[tier] ?? String(tier + 1);
+  // Smoothly escalating HP across Tiers 2–10: 33 (L110) -> 77 (L990) -> 87 (Grand Finale L1000)
+  const scaledHealth = 32 + Math.ceil((bossIndex - 9) * 0.5) + (levelNumber === TOTAL_LEVELS ? 10 : 0);
+  const attackEveryShots = levelNumber === TOTAL_LEVELS ? 1 : 2;
+  const worldId: WorldId =
+    levelNumber <= 250
+      ? 'volcano'
+      : levelNumber <= 400
+      ? 'desert'
+      : levelNumber <= 550
+      ? 'jungle'
+      : levelNumber <= 700
+      ? 'crystal'
+      : levelNumber <= 850
+      ? 'sakura'
+      : 'throne';
+
+  return {
+    ...base,
+    id: `${base.id}-t${tier + 1}`,
+    name: `${base.name} ${tierNumeral}`,
+    level: levelNumber,
+    zone: `Levels ${levelNumber - 9}–${levelNumber}`,
+    worldId,
+    cinematicIntro: levelNumber % 100 === 0 || base.cinematicIntro,
+    healthConfig: {
+      ...base.healthConfig,
+      baseHealth: scaledHealth,
+      attackEveryShots,
+    },
+  };
 }

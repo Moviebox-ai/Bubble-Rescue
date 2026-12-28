@@ -13,7 +13,7 @@ import {
   ArrowRight,
   Video,
 } from 'lucide-react';
-import { ANIMALS, BUBBLE_PALETTE, POWER_UPS, spriteAssetUrl } from '../game/constants';
+import { ANIMALS, BUBBLE_PALETTE, POWER_UPS, spriteAssetUrl, TOTAL_LEVELS } from '../game/constants';
 import { AnimalId, HudSnapshot, PowerUpType } from '../game/types';
 import { AnimalSvg } from './AnimalSvg';
 import { PowerUpIcon } from './PowerUpIcons';
@@ -539,7 +539,7 @@ export function VictoryModal({
   onOpenWorlds,
 }: VictoryModalProps) {
   const uniqueRescued = Array.from(new Set(hud.rescuedThisLevel)).slice(0, 5);
-  const hasNext = hud.levelNumber < 100;
+  const hasNext = hud.levelNumber < TOTAL_LEVELS;
 
   const dialogPanelRef = useDialogFocus();
 

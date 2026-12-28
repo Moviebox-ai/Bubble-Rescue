@@ -24,7 +24,18 @@ export type AnimalId =
   | 'hamster'
   | 'unicorn';
 
-export type WorldId = 'forest' | 'ocean' | 'snow' | 'candy' | 'galaxy';
+export type WorldId =
+  | 'forest'
+  | 'ocean'
+  | 'snow'
+  | 'candy'
+  | 'galaxy'
+  | 'volcano'
+  | 'desert'
+  | 'jungle'
+  | 'crystal'
+  | 'sakura'
+  | 'throne';
 
 export type BubbleSkinId = 'classic' | 'crystal' | 'starry' | 'pearl' | 'candy';
 
@@ -65,6 +76,10 @@ export interface WorldDef {
   tintOverlay: string;
   description: string;
   ambientParticle: 'pollen' | 'sparkle' | 'snow' | 'sprinkle' | 'star';
+  mapNumber?: number;
+  mapKey?: string;
+  bgFilter?: string;
+  biomeId?: WorldId;
 }
 
 export interface AnimalDef {

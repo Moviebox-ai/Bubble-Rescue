@@ -12,7 +12,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { HomeScreen, SplashScreen } from './components/SplashAndHome';
 import { WorldMapScreen } from './components/WorldMapScreen';
 import { AudioManager, shouldPlayBackgroundMusic } from './game/audio-manager';
-import { ANIMALS, BUBBLE_SKINS, POWER_UPS } from './game/constants';
+import { ANIMALS, BUBBLE_SKINS, POWER_UPS, TOTAL_LEVELS } from './game/constants';
 import { GameController } from './game/game';
 import { monetizationService, RewardedPlacement } from './game/monetization';
 import { logAnalyticsEvent } from './firebase';
@@ -95,7 +95,7 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const parsedLevel = Number(params.get('level'));
     const validLevel =
-      Number.isInteger(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 100
+      Number.isInteger(parsedLevel) && parsedLevel >= 1 && parsedLevel <= TOTAL_LEVELS
         ? parsedLevel
         : null;
     return { isAutoStart: params.get('autostart') === '1', requestedLevel: validLevel };
@@ -183,6 +183,45 @@ export default function App() {
       window.removeEventListener('pageshow', handlePageShow);
     };
   }, [screen, hud.phase, save.settings.musicEnabled]);
+
+  // Keep latest navigation state in a ref so edge-swipe / back-button interception never closes the app
+  const navStateRef = useRef({ screen, phase: hud.phase, hasPendingAd: Boolean(pendingAd) });
+  useEffect(() => {
+    navStateRef.current = { screen, phase: hud.phase, hasPendingAd: Boolean(pendingAd) };
+  }, [screen, hud.phase, pendingAd]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const guardState = { gublooGuard: true };
+    if (!window.history.state?.gublooGuard) {
+      window.history.pushState(guardState, '');
+    }
+
+    const handlePopState = () => {
+      const current = navStateRef.current;
+      // Re-push the guard immediately so accidental edge swipes never exit the game
+      window.history.pushState(guardState, '');
+
+      if (current.hasPendingAd) return;
+
+      if (current.screen === 'playing') {
+        if (current.phase === 'playing') {
+          controllerRef.current?.setPhase('paused');
+        } else if (current.phase === 'paused') {
+          controllerRef.current?.setPhase('playing');
+        }
+      } else if (
+        current.screen === 'worlds' ||
+        current.screen === 'collection' ||
+        current.screen === 'rewards'
+      ) {
+        setScreen('home');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // Splash loading bar -> Home screen transition
   useEffect(() => {
@@ -404,7 +443,7 @@ export default function App() {
         return next;
       });
     }
-    const nextLvl = Math.min(100, activeLevel + 1);
+    const nextLvl = Math.min(TOTAL_LEVELS, activeLevel + 1);
     setActiveLevel(nextLvl);
   }, [activeLevel]);
 
@@ -715,8 +754,8 @@ export default function App() {
       )}
 
       {screen === 'playing' && (
-        <div className="fixed inset-0 flex flex-col overflow-hidden">
-          <div className="relative flex-1 w-full h-full">
+        <div className="fixed inset-0 flex flex-col overflow-hidden overscroll-none touch-none select-none">
+          <div className="relative flex-1 w-full h-full overflow-hidden overscroll-none touch-none">
             <canvas
               ref={canvasRef}
               data-testid="game-canvas"

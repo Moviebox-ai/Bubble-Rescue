@@ -11,8 +11,9 @@ import {
   findRainbowMatches,
 } from './bubble-engine';
 import { BUBBLE_COLLISION_FACTOR, cellKey, clampAimAngle, computeAimTrajectory, findBubbleCollision, getNeighbors, gridToPixel } from './collision';
-import { ANIMALS, BUBBLE_DIAMETER, resolveAssetUrl } from './constants';
+import { ANIMALS, BUBBLE_DIAMETER, resolveAssetUrl, TOTAL_LEVELS, WORLDS } from './constants';
 import { createLevelAttempt, getAllLevels, getBossConfig } from './level-manager';
+import { getMapBackgroundUrls, getMapForLevel, LEVEL_MAPS } from './level-maps';
 import {
   BOSS_ARENA_X,
   BOSS_ARENA_Y,
@@ -330,6 +331,21 @@ test('boss encounters assign 10 unique bosses every 10 levels with increasing he
   }
   assert.equal(getBossConfig(0), undefined);
   assert.equal(getBossConfig(101), undefined);
+  assert.equal(getBossConfig(1001), undefined);
+
+  // Verify tiered scaling across levels 110–1000 with Nebulord X Grand Finale
+  const midBoss = getBossConfig(500);
+  assert.ok(midBoss);
+  assert.equal(midBoss.name, 'Nebulord V');
+  assert.ok(midBoss.health > prevHp);
+  assert.equal(midBoss.attackEveryShots, 2);
+
+  const finalBoss = getBossConfig(1000);
+  assert.ok(finalBoss);
+  assert.equal(finalBoss.name, 'Nebulord X');
+  assert.ok(finalBoss.health > midBoss.health);
+  assert.equal(finalBoss.attackEveryShots, 1);
+  assert.equal(finalBoss.cinematicIntro, true);
 });
 
 test('boss phases escalate attacks at two health thresholds', () => {
@@ -393,9 +409,9 @@ test('each level attempt randomizes bubble positions without losing anchors or r
   }
 });
 
-test('all 100 level configs are valid, balanced, and contain reachable rescue targets', () => {
+test('all 1000 level configs are valid, balanced, and contain reachable rescue targets', () => {
   const levels = getAllLevels();
-  assert.equal(levels.length, 100);
+  assert.equal(levels.length, TOTAL_LEVELS);
   assert.equal(levels.filter((l) => l.isHandcrafted).length, 20);
 
   for (const lvl of levels) {
@@ -410,13 +426,42 @@ test('all 100 level configs are valid, balanced, and contain reachable rescue ta
       `Level ${lvl.levelNumber} missing row 0 anchor bubbles`
     );
   }
+  // Confirm high-tier difficulty scaling (6 colors, higher frost, higher boss HP)
+  assert.equal(levels[499].colors.length, 6);
+  assert.ok(levels[999].bubbles.some((b) => b.frost));
+  assert.ok(levels[999].boss && levels[999].boss.health >= 80);
+
+  // Confirm 11 separate world maps (5 classic 20-level maps + 6 new 150-level maps with unique backgrounds)
+  assert.equal(WORLDS.length, 11);
+  assert.equal(new Set(WORLDS.map((w) => w.backgroundUrl)).size, 11);
+  for (const w of WORLDS.slice(0, 5)) {
+    assert.equal(levels.filter((l) => l.worldId === w.id).length, 20);
+  }
+  // Confirm 50 separate 20-level maps (1–20 ... 981–1000) with 17 unique painted backgrounds and zero adjacent repeats
+  assert.equal(LEVEL_MAPS.length, 50);
+  assert.equal(getMapBackgroundUrls().length, 17);
+  for (let i = 0; i < LEVEL_MAPS.length; i++) {
+    const m = LEVEL_MAPS[i];
+    assert.equal(m.startLevel, i * 20 + 1);
+    assert.equal(m.endLevel, (i + 1) * 20);
+    if (i > 0) {
+      assert.notEqual(
+        m.backgroundUrl,
+        LEVEL_MAPS[i - 1].backgroundUrl,
+        `Adjacent maps ${i} and ${i + 1} share the same background image`
+      );
+    }
+  }
+  assert.notEqual(getMapForLevel(100).mapKey, getMapForLevel(101).mapKey);
+  assert.notEqual(getMapForLevel(120).mapKey, getMapForLevel(121).mapKey);
+  assert.equal(getMapForLevel(1000).name, 'Astral Sovereign');
 });
 
 test('save sanitizer rejects malformed and tampered persisted values while preserving valid progress', () => {
   const clean = sanitizeSaveData({
     coins: -999,
-    highestUnlockedLevel: 999,
-    levelStars: { '1': 9, '101': 3 },
+    highestUnlockedLevel: 9999,
+    levelStars: { '1': 9, '1001': 3 },
     levelBestScores: { '2': Number.POSITIVE_INFINITY },
     animalRescueCounts: { panda: -1, rabbit: 8_000_000_000, unknown: 99 },
     unlockedAnimals: ['panda', 'not-an-animal'],
@@ -427,12 +472,12 @@ test('save sanitizer rejects malformed and tampered persisted values while prese
     claimedAchievements: ['first_rescue', 'admin'],
     dailyLogin: { lastClaimDate: '2026-99-99', streak: 999 },
     dailyMission: { dateKey: '2026-12-26', targetRescues: 2, progressRescues: 999, rewardCoins: 9_999_999, claimed: false },
-    leaderboard: [{ level: 999, score: -1, stars: 99, date: '2026-12-26' }, { level: 1, score: 50, stars: 2, date: 'invalid' }],
+    leaderboard: [{ level: 9999, score: -1, stars: 99, date: '2026-12-26' }, { level: 1, score: 50, stars: 2, date: 'invalid' }],
     settings: { soundEnabled: 'yes', musicEnabled: false, colorblindSymbols: true },
     monetization: { adsRemoved: 'yes', premiumPackOwned: false },
   }, '2026-12-26');
   assert.equal(clean.coins, 0);
-  assert.equal(clean.highestUnlockedLevel, 100);
+  assert.equal(clean.highestUnlockedLevel, TOTAL_LEVELS);
   assert.deepEqual(clean.levelStars, { 1: 3 });
   assert.deepEqual(clean.levelBestScores, {});
   assert.equal(clean.animalRescueCounts.panda, 0);
@@ -448,7 +493,7 @@ test('save sanitizer rejects malformed and tampered persisted values while prese
   assert.equal(clean.dailyLogin.streak, 7);
   assert.equal(clean.dailyMission.progressRescues, 2);
   assert.equal(clean.dailyMission.rewardCoins, 10_000);
-  assert.deepEqual(clean.leaderboard, [{ level: 100, score: 0, stars: 3, date: '2026-12-26' }]);
+  assert.deepEqual(clean.leaderboard, [{ level: TOTAL_LEVELS, score: 0, stars: 3, date: '2026-12-26' }]);
   assert.equal(clean.settings.soundEnabled, true);
   assert.equal(clean.settings.musicEnabled, false);
   assert.equal(clean.monetization.adsRemoved, false);

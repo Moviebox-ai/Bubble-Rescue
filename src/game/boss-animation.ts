@@ -293,7 +293,16 @@ export function getBossPersonality(worldId: WorldId): BossPersonality {
     case 'candy':
       return 'gummy';
     case 'galaxy':
+    case 'throne':
       return 'sentinel';
+    case 'volcano':
+    case 'desert':
+      return 'bubble_king';
+    case 'jungle':
+    case 'sakura':
+      return 'gummy';
+    case 'crystal':
+      return 'colossus';
     default:
       return 'bubble_king';
   }

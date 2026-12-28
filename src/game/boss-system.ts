@@ -377,17 +377,21 @@ export function getBossShieldProfile(personalityOrLevel?: BossPersonalityId | st
     return BOSS_SHIELD_PROFILES[personalityOrLevel as BossPersonalityId];
   }
   if (typeof personalityOrLevel === 'number') {
-    const mapped = LEVEL_TO_PERSONALITY[personalityOrLevel];
+    const normalized =
+      personalityOrLevel > 100
+        ? (((Math.floor(personalityOrLevel / 10) - 1) % 10) + 1) * 10
+        : personalityOrLevel;
+    const mapped = LEVEL_TO_PERSONALITY[normalized];
     if (mapped) return BOSS_SHIELD_PROFILES[mapped];
-    if (personalityOrLevel <= 10) return BOSS_SHIELD_PROFILES.bubble_king;
-    if (personalityOrLevel <= 20) return BOSS_SHIELD_PROFILES.emberjaw;
-    if (personalityOrLevel <= 30) return BOSS_SHIELD_PROFILES.voltix;
-    if (personalityOrLevel <= 40) return BOSS_SHIELD_PROFILES.glopzilla;
-    if (personalityOrLevel <= 50) return BOSS_SHIELD_PROFILES.cryonix;
-    if (personalityOrLevel <= 60) return BOSS_SHIELD_PROFILES.voidmancer;
-    if (personalityOrLevel <= 70) return BOSS_SHIELD_PROFILES.tentaclaw;
-    if (personalityOrLevel <= 80) return BOSS_SHIELD_PROFILES.gravok;
-    if (personalityOrLevel <= 90) return BOSS_SHIELD_PROFILES.pyrocore;
+    if (normalized <= 10) return BOSS_SHIELD_PROFILES.bubble_king;
+    if (normalized <= 20) return BOSS_SHIELD_PROFILES.emberjaw;
+    if (normalized <= 30) return BOSS_SHIELD_PROFILES.voltix;
+    if (normalized <= 40) return BOSS_SHIELD_PROFILES.glopzilla;
+    if (normalized <= 50) return BOSS_SHIELD_PROFILES.cryonix;
+    if (normalized <= 60) return BOSS_SHIELD_PROFILES.voidmancer;
+    if (normalized <= 70) return BOSS_SHIELD_PROFILES.tentaclaw;
+    if (normalized <= 80) return BOSS_SHIELD_PROFILES.gravok;
+    if (normalized <= 90) return BOSS_SHIELD_PROFILES.pyrocore;
     return BOSS_SHIELD_PROFILES.nebulord;
   }
   return BOSS_SHIELD_PROFILES.bubble_king;

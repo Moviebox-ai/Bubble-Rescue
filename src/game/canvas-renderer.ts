@@ -1773,7 +1773,7 @@ export class CanvasRenderer {
   ): void {
     const iw = Math.max(1, Math.round(w));
     const ih = Math.max(1, Math.round(h));
-    const key = `${world.id}:${iw}x${ih}`;
+    const key = `${world.mapKey ?? world.id}:${iw}x${ih}`;
 
     if (this.bgCacheCanvas && this.bgCacheKey === key) {
       ctx.drawImage(this.bgCacheCanvas, 0, 0, iw, ih);
@@ -1809,7 +1809,13 @@ export class CanvasRenderer {
             dw = ih * imgAspect;
             dx = (iw - dw) / 2;
           }
+          if (world.bgFilter && 'filter' in bctx) {
+            bctx.filter = world.bgFilter;
+          }
           bctx.drawImage(img, dx, dy, dw, dh);
+          if ('filter' in bctx) {
+            bctx.filter = 'none';
+          }
         }
 
         bctx.fillStyle = world.tintOverlay;

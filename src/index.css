@@ -21,17 +21,24 @@
   html,
   body,
   #root {
+    position: fixed;
+    inset: 0;
     width: 100%;
     height: 100%;
     margin: 0;
     padding: 0;
     overflow: hidden;
+    overscroll-behavior: none;
+    overscroll-behavior-x: none;
+    overscroll-behavior-y: none;
     font-family: var(--font-body);
     color: var(--ink);
     background-color: #1c3d32;
     -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
     user-select: none;
-    touch-action: manipulation;
+    touch-action: none;
   }
 }
 
@@ -243,6 +250,14 @@
 
 .animate-sheen-sweep {
   animation: sheenSweep 3.8s ease-in-out infinite;
+}
+
+@layer components {
+  .scroll-clean {
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 .scroll-clean::-webkit-scrollbar {

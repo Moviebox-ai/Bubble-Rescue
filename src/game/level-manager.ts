@@ -1,4 +1,4 @@
-import { ANIMAL_IDS, ALL_COLORS, spriteAssetUrl, WORLDS } from './constants';
+import { ANIMAL_IDS, ALL_COLORS, spriteAssetUrl, TOTAL_LEVELS, WORLDS } from './constants';
 import { getBossRosterEntryByLevel } from './boss-roster';
 import { getRowCols } from './collision';
 import { AnimalId, BubbleColor, LevelConfig, WorldId } from './types';
@@ -29,7 +29,7 @@ const ANIMAL_CODES: Record<string, AnimalId> = {
 
 function getWorldForLevel(levelNumber: number): WorldId {
   const found = WORLDS.find((w) => levelNumber >= w.startLevel && levelNumber <= w.endLevel);
-  return found ? found.id : 'galaxy';
+  return found ? found.id : 'throne';
 }
 
 export const WORLD_BOSS_DEFS: Record<
@@ -82,6 +82,54 @@ export const WORLD_BOSS_DEFS: Record<
     accentHex: '#E879F9',
     barGradient: 'linear-gradient(90deg, #6366f1 0%, #e879f9 55%, #fbbf24 100%)',
     barBackground: 'linear-gradient(180deg, rgba(36,18,86,0.95) 0%, rgba(16,10,48,0.95) 100%)',
+  },
+  volcano: {
+    name: 'Emberjaw',
+    icon: '🔥',
+    portraitUrl: spriteAssetUrl('boss-emberjaw.png'),
+    accentHex: '#F97316',
+    barGradient: 'linear-gradient(90deg, #ea580c 0%, #ef4444 55%, #facc15 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(68,20,10,0.95) 0%, rgba(32,10,6,0.95) 100%)',
+  },
+  desert: {
+    name: 'Gravok',
+    icon: '🪨',
+    portraitUrl: spriteAssetUrl('boss-gravok.png'),
+    accentHex: '#EAB308',
+    barGradient: 'linear-gradient(90deg, #a16207 0%, #f59e0b 55%, #fde047 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(64,44,12,0.95) 0%, rgba(32,22,8,0.95) 100%)',
+  },
+  jungle: {
+    name: 'Glopzilla',
+    icon: '🧪',
+    portraitUrl: spriteAssetUrl('boss-glopzilla.png'),
+    accentHex: '#10B981',
+    barGradient: 'linear-gradient(90deg, #059669 0%, #84cc16 52%, #a855f7 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(16,52,32,0.95) 0%, rgba(12,32,22,0.95) 100%)',
+  },
+  crystal: {
+    name: 'Cryonix',
+    icon: '❄️',
+    portraitUrl: spriteAssetUrl('boss-snow-colossus.png'),
+    accentHex: '#06B6D4',
+    barGradient: 'linear-gradient(90deg, #06b6d4 0%, #818cf8 55%, #f0abfc 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(22,30,78,0.95) 0%, rgba(14,16,48,0.95) 100%)',
+  },
+  sakura: {
+    name: 'Voidmancer',
+    icon: '🔮',
+    portraitUrl: spriteAssetUrl('boss-voidmancer.png'),
+    accentHex: '#F472B6',
+    barGradient: 'linear-gradient(90deg, #ec4899 0%, #f472b6 55%, #fde047 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(72,22,48,0.95) 0%, rgba(36,12,28,0.95) 100%)',
+  },
+  throne: {
+    name: 'Nebulord',
+    icon: '🌌',
+    portraitUrl: spriteAssetUrl('boss-galaxy-sentinel.png'),
+    accentHex: '#A855F7',
+    barGradient: 'linear-gradient(90deg, #4f46e5 0%, #e879f9 38%, #38bdf8 70%, #fde047 100%)',
+    barBackground: 'linear-gradient(180deg, rgba(28,16,76,0.96) 0%, rgba(12,8,38,0.96) 100%)',
   },
 };
 
@@ -141,25 +189,39 @@ function parseHandcraftedRows(
   });
 
   const colors = Array.from(usedColors);
-  const baseScore = Math.max(900, bubbles.length * 42 + rescueTarget * 280);
+  const boss = getBossConfig(levelNumber);
+  // Make early handcrafted levels noticeably harder with tighter move budgets and added frost bubbles from Level 6+
+  const tightenedMoves = Math.max(
+    18,
+    boss ? Math.max(20, moves - 2) : moves - (levelNumber >= 12 ? 5 : levelNumber >= 6 ? 4 : 3)
+  );
+  if (levelNumber >= 6) {
+    bubbles.forEach((b, idx) => {
+      if (b.row >= 1 && !b.animal && !b.frost) {
+        const stride = levelNumber >= 14 ? 5 : 7;
+        if ((idx + levelNumber) % stride === 0) b.frost = true;
+      }
+    });
+  }
+  const baseScore = Math.max(1050, bubbles.length * 48 + rescueTarget * 310);
   const starThresholds: [number, number, number] = [
-    Math.round(baseScore * 0.72),
-    Math.round(baseScore * 1.15),
-    Math.round(baseScore * 1.65),
+    Math.round(baseScore * 0.8),
+    Math.round(baseScore * 1.25),
+    Math.round(baseScore * 1.8),
   ];
 
   return {
     levelNumber,
     worldId: getWorldForLevel(levelNumber),
     name,
-    moves,
+    moves: tightenedMoves,
     colors: colors.length >= 3 ? colors : ['red', 'blue', 'yellow', 'green'],
     starThresholds,
     rewardCoins: 15 + Math.floor(levelNumber * 1.2) + rescueTarget * 4,
     isHandcrafted: true,
     bubbles,
     rescueTarget,
-    boss: getBossConfig(levelNumber),
+    boss,
   };
 }
 
@@ -466,25 +528,73 @@ const WORLD_LEVEL_NAMES: Record<WorldId, string[]> = {
     'Halo Crown', 'Twilight Spire', 'Prism Hollow', 'Aurora Path', 'Pulsar Twins',
     'Cloud Zenith', 'Nova Diamond', 'Celestial Dome', 'Starborne Hall', 'Galaxy Finale',
   ],
+  volcano: [
+    'Ember Gate', 'Lava Falls', 'Cinder Arch', 'Obsidian Step', 'Magma Bridge',
+    'Ash Hollow', 'Pyro Crest', 'Basalt Ring', 'Sulfur Ridge', 'Flame Spire',
+    'Scorched Path', 'Brimstone Bay', 'Inferno Steps', 'Molten Dome', 'Spark Crater',
+    'Soot Terrace', 'Heatwave Pass', 'Core Chamber', 'Blaze Citadel', 'Volcano Finale',
+  ],
+  desert: [
+    'Dune Gate', 'Oasis Pool', 'Sun Arch', 'Mirage Step', 'Sand Bridge',
+    'Palm Crest', 'Sphinx Hollow', 'Amber Drift', 'Canyon Ring', 'Cactus Spire',
+    'Solar Terrace', 'Dusty Pass', 'Scarab Hall', 'Gilded Dome', 'Sirocco Twin',
+    'Sandstone Way', 'Topaz Basin', 'Relic Vault', 'Sunfire Keep', 'Desert Finale',
+  ],
+  jungle: [
+    'Vine Gate', 'Moss Temple', 'Canopy Arch', 'Fern Steps', 'Lagoon Bridge',
+    'Orchid Crest', 'Totem Hollow', 'River Drift', 'Jade Ring', 'Emerald Spire',
+    'Rainforest Pass', 'Idol Terrace', 'Sunbeam Pool', 'Tangle Dome', 'Bamboo Twins',
+    'Mystic Altar', 'Mist Falls', 'Serpent Hall', 'Shrine Keep', 'Jungle Finale',
+  ],
+  crystal: [
+    'Prism Gate', 'Quartz Arch', 'Amethyst Step', 'Sapphire Pool', 'Geode Bridge',
+    'Shard Crest', 'Echo Hollow', 'Gem Drift', 'Opal Ring', 'Topaz Spire',
+    'Facet Terrace', 'Mirror Pass', 'Diamond Hall', 'Luster Dome', 'Ruby Twins',
+    'Glow Cavern', 'Crystal Falls', 'Vaulted Spire', 'Prism Throne', 'Cavern Finale',
+  ],
+  sakura: [
+    'Petal Gate', 'Blossom Arch', 'Lantern Step', 'Cloud Bridge', 'Torii Crest',
+    'Peach Hollow', 'Silk Drift', 'Breeze Ring', 'Lotus Spire', 'Shrine Path',
+    'Rose Terrace', 'Sky Pagoda', 'Dawn Pass', 'Feather Dome', 'Koi Twins',
+    'Twilight Gate', 'Wind Chime', 'Bloom Sanctum', 'Cloud Keep', 'Sakura Finale',
+  ],
+  throne: [
+    'Astral Gate', 'Crown Arch', 'Nova Steps', 'Zenith Bridge', 'Eclipse Crest',
+    'Comet Hall', 'Starlight Way', 'Orbit Vault', 'Halo Ring', 'Pulsar Spire',
+    'Aurora Steps', 'Prism Court', 'Nebula Keep', 'Sovereign Dome', 'Cosmic Twins',
+    'Eternal Arch', 'Radiant Hall', 'Apex Sanctum', 'Throne Approach', 'Grand Finale',
+  ],
 };
 
 function generateProceduralLevel(levelNumber: number): LevelConfig {
   const rng = createSeededRng(levelNumber * 9973 + 4219);
   const worldId = getWorldForLevel(levelNumber);
+  const worldDef = WORLDS.find((w) => w.id === worldId) ?? WORLDS[0];
   const worldIdx = WORLDS.findIndex((w) => w.id === worldId);
-  const localIdx = (levelNumber - 1) % 20;
+  const offsetInWorld = Math.max(0, levelNumber - worldDef.startLevel);
+  const localIdx = offsetInWorld % 20;
+  const tier = Math.floor((levelNumber - 1) / 100); // 0..9 across 1000 levels
   const worldNames = WORLD_LEVEL_NAMES[worldId];
-  const name = worldNames[localIdx] ?? `${worldId} Stage ${localIdx + 1}`;
+  const baseName = worldNames[localIdx] ?? `${worldDef.name} ${offsetInWorld + 1}`;
+  const stageNum = Math.floor(offsetInWorld / 20) + 1;
+  const name = stageNum > 1 ? `${baseName} ${stageNum}` : baseName;
 
-  // Smooth difficulty scaling across worlds
-  const colorCount = levelNumber <= 35 ? 4 : levelNumber <= 70 ? 5 : 6;
+  // Hard difficulty curve: 5 colors quickly (L21–40), full 6 colors from L41 onward!
+  const colorCount = levelNumber <= 40 ? 5 : 6;
   const palettePool = [...ALL_COLORS].sort(() => rng() - 0.5).slice(0, colorCount);
 
-  const rowCount = Math.min(8, 5 + Math.floor(localIdx / 7) + (worldIdx >= 2 ? 1 : 0));
-  const patternType = localIdx % 5; // 0: full scalloped, 1: twin towers, 2: diamond, 3: arches, 4: checkerboard
+  // Taller boards (6 to 9 rows) while staying safely above DANGER_LINE_ROW (11)
+  const rowCount = Math.min(
+    9,
+    6 + (levelNumber >= 60 ? 1 : 0) + (tier >= 2 ? 1 : 0) + (tier >= 5 || worldIdx >= 4 ? 1 : 0)
+  );
+  const patternType = (localIdx + tier) % 5; // 0: scalloped, 1: twin towers, 2: diamond, 3: arches, 4: checkerboard
 
   const bubbles: LevelConfig['bubbles'] = [];
   const candidatePositions: Array<{ row: number; col: number }> = [];
+
+  // Higher levels mix colors more tightly so giant accidental matches are rare
+  const chaos = Math.min(1, 0.35 + tier * 0.08 + (levelNumber / TOTAL_LEVELS) * 0.25);
 
   for (let row = 0; row < rowCount; row++) {
     const cols = getRowCols(row);
@@ -493,29 +603,32 @@ function generateProceduralLevel(levelNumber: number): LevelConfig {
       const center = (cols - 1) / 2;
       const dist = Math.abs(col - center);
 
-      if (patternType === 1 && row >= 1 && row <= rowCount - 2 && dist < 1.2) {
+      if (patternType === 1 && row >= 1 && row <= rowCount - 2 && dist < 1.0) {
         place = false;
       } else if (patternType === 2) {
-        const radius = Math.min(cols / 2, row + 2.2);
-        if (row > 2 && dist > radius - (row - 2) * 0.6) place = false;
-      } else if (patternType === 3 && row >= 2 && row <= rowCount - 2 && dist > 1.0 && dist < 2.6) {
+        const radius = Math.min(cols / 2, row + 2.4);
+        if (row > 2 && dist > radius - (row - 2) * 0.5) place = false;
+      } else if (patternType === 3 && row >= 2 && row <= rowCount - 2 && dist > 1.1 && dist < 2.4) {
         place = row % 2 === 0;
-      } else if (patternType === 4 && row >= 1 && (row + col) % 4 === 3 && row >= rowCount - 2) {
+      } else if (patternType === 4 && row >= 1 && (row + col) % 5 === 4 && row >= rowCount - 2) {
         place = false;
       }
 
-      if (row === 0 && (col === 0 || col === cols - 1) && rng() < 0.25) {
+      if (row === 0 && (col === 0 || col === cols - 1) && rng() < 0.2) {
         place = false;
       }
 
       if (!place) continue;
 
-      // Encourage matchable clusters so levels feel fair & gratifying
-      const clusterColorIdx = Math.floor(((col + row * 1.3) * 0.8 + rng() * 1.4)) % palettePool.length;
-      const color = palettePool[Math.abs(clusterColorIdx) % palettePool.length];
+      const color =
+        rng() < chaos
+          ? palettePool[Math.floor(rng() * palettePool.length)]
+          : palettePool[
+              Math.abs(Math.floor(((col + row * 1.45) * 0.95 + rng() * 1.8))) % palettePool.length
+            ];
 
-      // Introduce frost bubbles starting in Snow Kingdom (world 3+)
-      const frostChance = worldIdx >= 2 ? 0.08 + Math.min(0.14, (levelNumber - 40) * 0.002) : 0;
+      // Frost double-hit ice starts right at level 21 and ramps up to 38% in late tiers
+      const frostChance = Math.min(0.38, 0.1 + tier * 0.028 + (levelNumber / TOTAL_LEVELS) * 0.08);
       const frost = row >= 1 && row < rowCount - 1 && rng() < frostChance;
 
       bubbles.push({ row, col, color, frost });
@@ -532,10 +645,13 @@ function generateProceduralLevel(levelNumber: number): LevelConfig {
     }
   }
 
-  // Assign rescue animal targets (3 to 7 trapped baby friends)
+  // More rescue targets (4 up to 9 trapped baby friends)
   const rescueTarget = Math.min(
-    7,
-    Math.max(3, 3 + Math.floor(localIdx / 6) + (worldIdx >= 3 ? 1 : 0))
+    9,
+    Math.min(
+      candidatePositions.length,
+      Math.max(4, 4 + Math.floor(localIdx / 6) + Math.floor(tier / 2) + (worldIdx >= 3 ? 1 : 0))
+    )
   );
   const shuffledCandidates = [...candidatePositions].sort(() => rng() - 0.5);
   const chosenSet = new Set<string>();
@@ -545,10 +661,15 @@ function generateProceduralLevel(levelNumber: number): LevelConfig {
     snow: ['penguin', 'owl', 'fox', 'panda'],
     candy: ['kitten', 'hamster', 'rabbit', 'puppy'],
     galaxy: ['unicorn', 'fox', 'owl', 'kitten', 'panda'],
+    volcano: ['fox', 'bear', 'puppy', 'panda'],
+    desert: ['hamster', 'rabbit', 'kitten', 'duckling'],
+    jungle: ['koala', 'panda', 'owl', 'bear'],
+    crystal: ['penguin', 'unicorn', 'owl', 'rabbit'],
+    sakura: ['kitten', 'rabbit', 'hamster', 'unicorn'],
+    throne: ['unicorn', 'fox', 'owl', 'panda', 'penguin'],
   };
   const preferred = worldFavAnimals[worldId];
 
-  // Only spawn animals unlocked by or near this level so progression feels exciting
   const availablePool = ANIMAL_IDS.filter((id) => {
     if (levelNumber >= 70) return true;
     if (id === 'unicorn') return levelNumber >= 65;
@@ -578,8 +699,17 @@ function generateProceduralLevel(levelNumber: number): LevelConfig {
     placed++;
   }
 
-  const moves = Math.max(20, Math.min(36, 22 + Math.floor(rescueTarget * 1.8) + Math.floor(colorCount * 0.8) - (localIdx > 14 ? 2 : 0)));
-  const baseScore = Math.max(1200, bubbles.length * 46 + rescueTarget * 300);
+  const boss = getBossConfig(levelNumber);
+  // Tight move budgets on normal levels (18–28); fair scaled moves on high-HP boss battles
+  const normalMoves = Math.max(
+    18,
+    Math.min(28, 22 + Math.floor(rescueTarget * 0.9) - Math.floor(tier * 0.5) - (localIdx > 12 ? 2 : 0))
+  );
+  const moves = boss
+    ? Math.max(normalMoves, Math.ceil(boss.health * 0.62) + 8)
+    : normalMoves;
+
+  const baseScore = Math.max(1400, bubbles.length * 52 + rescueTarget * 340);
 
   return {
     levelNumber,
@@ -588,15 +718,16 @@ function generateProceduralLevel(levelNumber: number): LevelConfig {
     moves,
     colors: palettePool,
     starThresholds: [
-      Math.round(baseScore * 0.72),
-      Math.round(baseScore * 1.18),
-      Math.round(baseScore * 1.7),
+      Math.round(baseScore * 0.8),
+      Math.round(baseScore * 1.28),
+      Math.round(baseScore * 1.85),
     ],
-    rewardCoins: 20 + Math.floor(levelNumber * 0.8) + rescueTarget * 5,
+    // Keep coin economy balanced even up to level 1000
+    rewardCoins: Math.min(180, 18 + Math.floor(levelNumber * 0.14) + rescueTarget * 4),
     isHandcrafted: false,
     bubbles,
     rescueTarget: placed,
-    boss: getBossConfig(levelNumber),
+    boss,
   };
 }
 
@@ -679,7 +810,7 @@ export function getAllLevels(): LevelConfig[] {
     const bp = HANDCRAFTED_BLUEPRINTS[i];
     levels.push(parseHandcraftedRows(bp.rows, i + 1, bp.name, bp.moves));
   }
-  for (let n = 21; n <= 100; n++) {
+  for (let n = 21; n <= TOTAL_LEVELS; n++) {
     levels.push(generateProceduralLevel(n));
   }
   cachedLevels = levels;

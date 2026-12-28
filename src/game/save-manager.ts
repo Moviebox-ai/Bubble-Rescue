@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, ANIMAL_IDS, ANIMALS, BUBBLE_SKINS, DAILY_LOGIN_REWARDS, POWER_UPS } from './constants';
+import { ACHIEVEMENTS, ANIMAL_IDS, ANIMALS, BUBBLE_SKINS, DAILY_LOGIN_REWARDS, POWER_UPS, TOTAL_LEVELS } from './constants';
 import {
   AnimalId,
   BubbleSkinId,
@@ -113,12 +113,12 @@ function validDateKey(value: unknown): value is string {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-function sanitizeNumberRecord(value: unknown, allowedKeys: string[], maxValue: number): Record<number, number> {
+function sanitizeNumberRecord(value: unknown, maxLevel: number, maxValue: number): Record<number, number> {
   const result: Record<number, number> = {};
   if (!isRecord(value)) return result;
   for (const [key, entry] of Object.entries(value)) {
     const id = Number(key);
-    if (!Number.isInteger(id) || id < 1 || id > 100 || !allowedKeys.includes(key)) continue;
+    if (!Number.isInteger(id) || id < 1 || id > maxLevel || String(id) !== key) continue;
     if (typeof entry !== 'number' || !Number.isFinite(entry)) continue;
     result[id] = boundedInt(entry, 0, 0, maxValue);
   }
@@ -135,9 +135,8 @@ export function sanitizeSaveData(input: unknown, todayKey: string = getTodayKey(
   const fallback = createDefaultSave(todayKey);
   if (!isRecord(input)) return fallback;
 
-  const levelKeys = Array.from({ length: 100 }, (_, i) => String(i + 1));
-  const levelStars = sanitizeNumberRecord(input.levelStars, levelKeys, 3);
-  const levelBestScores = sanitizeNumberRecord(input.levelBestScores, levelKeys, 1_000_000_000);
+  const levelStars = sanitizeNumberRecord(input.levelStars, TOTAL_LEVELS, 3);
+  const levelBestScores = sanitizeNumberRecord(input.levelBestScores, TOTAL_LEVELS, 1_000_000_000);
   const rawAnimalCounts = isRecord(input.animalRescueCounts) ? input.animalRescueCounts : {};
   const animalRescueCounts = { ...fallback.animalRescueCounts };
   for (const id of ANIMAL_IDS) animalRescueCounts[id] = boundedInt(rawAnimalCounts[id], 0, 0, 1_000_000_000);
@@ -189,7 +188,7 @@ export function sanitizeSaveData(input: unknown, todayKey: string = getTodayKey(
         .slice(0, 10)
         .filter((entry) => validDateKey(entry.date))
         .map((entry) => ({
-          level: boundedInt(entry.level, 1, 1, 100),
+          level: boundedInt(entry.level, 1, 1, TOTAL_LEVELS),
           score: boundedInt(entry.score, 0, 0, 1_000_000_000),
           stars: boundedInt(entry.stars, 0, 0, 3),
           date: entry.date as string,
@@ -198,7 +197,7 @@ export function sanitizeSaveData(input: unknown, todayKey: string = getTodayKey(
 
   const rawSettings = isRecord(input.settings) ? input.settings : {};
   const rawMonetization = isRecord(input.monetization) ? input.monetization : {};
-  const highestUnlockedLevel = boundedInt(input.highestUnlockedLevel, 1, 1, 100);
+  const highestUnlockedLevel = boundedInt(input.highestUnlockedLevel, 1, 1, TOTAL_LEVELS);
   const levelUnlockedAnimals = new Set<AnimalId>(unlockedAnimals);
   for (const animal of ANIMALS) {
     if (animal.unlockLevel <= highestUnlockedLevel) levelUnlockedAnimals.add(animal.id);
@@ -378,7 +377,7 @@ export function recordLevelVictory(
   const prevStars = data.levelStars[params.levelNumber] ?? 0;
   const prevBest = data.levelBestScores[params.levelNumber] ?? 0;
 
-  const nextHighestLevel = Math.max(data.highestUnlockedLevel, Math.min(100, params.levelNumber + 1));
+  const nextHighestLevel = Math.max(data.highestUnlockedLevel, Math.min(TOTAL_LEVELS, params.levelNumber + 1));
   const newRescueCounts = { ...data.animalRescueCounts };
   const unlockedSet = new Set<AnimalId>(data.unlockedAnimals);
   for (const a of params.rescuedAnimals) {
