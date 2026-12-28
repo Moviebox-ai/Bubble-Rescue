@@ -341,7 +341,7 @@ export function HomeScreen({
 
       {/* Subtle studio footer + controls */}
       <footer className="relative z-10 pb-3 px-3 text-center text-[11px] sm:text-sm font-bold text-white/95 drop-shadow whitespace-nowrap">
-        Aim &amp; tap to shoot · S swap · 1–6 power-ups · Esc pause
+        Aim &amp; tap to shoot · Right-click / S swap · 1–6 power-ups · Esc pause
       </footer>
     </div>
   );

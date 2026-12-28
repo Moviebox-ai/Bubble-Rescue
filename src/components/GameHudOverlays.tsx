@@ -116,10 +116,10 @@ export function GameplayHud({
               {hud.score}
             </div>
             <div
-              className="hidden sm:flex items-center gap-1 mt-0.5 relative"
+              className="flex items-center gap-0.5 sm:gap-1 mt-0.5 relative"
               aria-hidden="true"
             >
-              <div className="flex-1 h-1.5 rounded-full bg-amber-950/15 overflow-hidden">
+              <div className="flex-1 h-1 sm:h-1.5 rounded-full bg-amber-950/15 overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
@@ -132,7 +132,7 @@ export function GameplayHud({
                 {hud.starThresholds.map((thr, idx) => (
                   <Star
                     key={idx}
-                    className={`w-2.5 h-2.5 ${
+                    className={`w-2 h-2 sm:w-2.5 sm:h-2.5 ${
                       hud.score >= thr
                         ? 'text-amber-500 fill-amber-400'
                         : 'text-amber-900/25 fill-amber-900/10'
@@ -144,8 +144,8 @@ export function GameplayHud({
           </div>
         </div>
 
-        {/* Center: Rescue Target + Remaining Moves */}
-        <div className="pointer-events-auto game-hud-plate rounded-xl sm:rounded-2xl px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-3 shrink-0">
+        {/* Center: Rescue Target + Remaining Moves (+ live Combo badge!) */}
+        <div className="pointer-events-auto game-hud-plate rounded-xl sm:rounded-2xl px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-3 shrink-0 relative">
           <div className="flex items-center gap-1 sm:gap-1.5">
             <AnimalSvg animal={hud.remainingAnimals[0] ?? 'panda'} className="w-5 h-5 sm:w-7 sm:h-7 shrink-0" happy />
             <div>
@@ -168,12 +168,26 @@ export function GameplayHud({
             <div
               data-testid="hud-moves"
               className={`font-display font-bold text-sm sm:text-xl leading-tight tabular-nums ${
-                lowMoves ? 'text-rose-600' : 'text-amber-950'
+                lowMoves ? 'text-rose-600 animate-pulse-gentle' : 'text-amber-950'
               }`}
             >
               {hud.movesLeft}
             </div>
           </div>
+          {hud.combo >= 2 && !hud.bossName && (
+            <div
+              data-testid="hud-combo"
+              className="absolute -bottom-3 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-display font-bold whitespace-nowrap shadow-md border border-white text-amber-950 animate-pop-in"
+              style={{
+                background:
+                  hud.combo >= 5
+                    ? 'linear-gradient(90deg, #ff70a6 0%, #ffd44d 100%)'
+                    : 'linear-gradient(90deg, #ffd44d 0%, #f59e0b 100%)',
+              }}
+            >
+              🔥 {hud.combo}x Combo
+            </div>
+          )}
         </div>
 
         {/* Right: Quick controls (always visible on 390px mobile!) */}
@@ -283,6 +297,20 @@ export function GameplayHud({
               <span>{hud.bossPhase === 3 ? 'Enraged' : `Roars: ${hud.bossAttacks}`}</span>
             </div>
           </div>
+          {hud.combo >= 2 && (
+            <div
+              data-testid="hud-combo"
+              className="absolute -bottom-3.5 right-3 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-display font-bold whitespace-nowrap shadow-md border border-white text-amber-950 animate-pop-in"
+              style={{
+                background:
+                  hud.combo >= 5
+                    ? 'linear-gradient(90deg, #ff70a6 0%, #ffd44d 100%)'
+                    : 'linear-gradient(90deg, #ffd44d 0%, #f59e0b 100%)',
+              }}
+            >
+              🔥 {hud.combo}x Combo
+            </div>
+          )}
         </div>
       )}
 
@@ -344,7 +372,6 @@ export function GameplayHud({
             const isUnlocked = hud.unlockedPowerUps.includes(pu.id);
             const needsAd = !isUnlocked || stock === 0;
             const isSelected = hud.activeSpecial === pu.id;
-            const canBuy = coins >= pu.coinCost;
             const shortLabel =
               pu.id === 'extra_moves'
                 ? '+5'
@@ -365,7 +392,7 @@ export function GameplayHud({
                     ? `${pu.name}: Watch a rewarded ad to unlock [${pu.keyHint}]`
                     : stock > 0
                     ? `${pu.name}: ${pu.shortDesc} [${pu.keyHint}]`
-                    : `${pu.name}: Watch a rewarded ad for +1 free${canBuy ? ` (or ${pu.coinCost} coins)` : ''}`
+                    : `${pu.name}: Watch a rewarded ad for +1 free [${pu.keyHint}]`
                 }
                 aria-pressed={
                   pu.id === 'rainbow' || pu.id === 'bomb' || pu.id === 'lightning' || pu.id === 'fire'

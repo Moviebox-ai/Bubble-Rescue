@@ -10,7 +10,7 @@ import {
   findMatchCluster,
   findRainbowMatches,
 } from './bubble-engine';
-import { BUBBLE_COLLISION_FACTOR, cellKey, clampAimAngle, computeAimTrajectory, findBubbleCollision, getNeighbors, gridToPixel } from './collision';
+import { BUBBLE_COLLISION_FACTOR, cellKey, clampAimAngle, computeAimTrajectory, findBestSnapCell, findBubbleCollision, getNeighbors, gridToPixel } from './collision';
 import { ANIMALS, BUBBLE_DIAMETER, resolveAssetUrl, TOTAL_LEVELS, WORLDS } from './constants';
 import { createLevelAttempt, getAllLevels, getBossConfig } from './level-manager';
 import { getMapBackgroundUrls, getMapForLevel, LEVEL_MAPS } from './level-maps';
@@ -48,7 +48,7 @@ import {
   validateSpriteSheetGrid,
 } from './bubble-king-atlas';
 import { monetizationService } from './monetization';
-import { resolveSpecialPowerUpTargets } from './powerups';
+import { BOMB_BLAST_RADIUS, FIRE_BLAST_RADIUS, previewAimImpactTargets, resolveSpecialPowerUpTargets } from './powerups';
 import { collectRescueEvents, getRescueEventBonus } from './rescue-system';
 import {
   claimAchievement,
@@ -964,3 +964,57 @@ test('every boss receives a unique protective shield formation and mechanic', ()
   assert.equal(Math.round(traj.hitPoint.x), Math.round(solidPos.x));
   assert.equal(Math.round(traj.hitPoint.y), Math.round(solidPos.y));
 });
+
+test('findBestSnapCell prefers anchored cells over closer unanchored floating positions', () => {
+  const grid = new Map<string, BubbleCell>();
+  // Single anchored bubble on ceiling at (0, 2)
+  grid.set(cellKey(0, 2), makeCell(0, 2, 'red'));
+
+  // Position near (2, 2), which is detached from (0, 2) — nearest anchored empty cell is in row 1 or row 0
+  const detachedPos = gridToPixel(2, 2);
+  const snapped = findBestSnapCell(detachedPos.x, detachedPos.y, grid);
+  assert.ok(snapped);
+  const isAnchored =
+    snapped.row === 0 || getNeighbors(snapped.row, snapped.col).some((n) => grid.has(cellKey(n.row, n.col)));
+  assert.equal(isAnchored, true, `Expected anchored snap cell, got (${snapped.row}, ${snapped.col})`);
+});
+
+test('previewAimImpactTargets highlights matches and special blast zones without mutating the live grid', () => {
+  const grid = new Map<string, BubbleCell>();
+  grid.set(cellKey(0, 2), makeCell(0, 2, 'red'));
+  grid.set(cellKey(0, 3), makeCell(0, 3, 'red'));
+  grid.set(cellKey(1, 3), makeCell(1, 3, 'blue'));
+  grid.set(cellKey(2, 2), makeCell(2, 2, 'blue'));
+  const sizeBefore = grid.size;
+
+  // Normal matching shot landing at (1, 2) completes a red cluster of 3 -> highlights the 2 existing reds
+  const matchPreview = previewAimImpactTargets({ row: 1, col: 2 }, 'red', null, grid);
+  assert.equal(matchPreview.willMatch, true);
+  assert.equal(matchPreview.targets.length, 2);
+  assert.equal(matchPreview.blastRadius, null);
+  assert.equal(matchPreview.lightningColumnX, null);
+  assert.equal(grid.size, sizeBefore, 'preview must not mutate the live grid');
+
+  // Non-matching yellow shot at (1, 2) shows no match preview
+  const missPreview = previewAimImpactTargets({ row: 1, col: 2 }, 'yellow', null, grid);
+  assert.equal(missPreview.willMatch, false);
+  assert.equal(missPreview.targets.length, 0);
+
+  // Bomb & Fire expose blast radii
+  const bombPreview = previewAimImpactTargets({ row: 1, col: 2 }, 'red', 'bomb', grid);
+  assert.equal(bombPreview.willMatch, true);
+  assert.equal(bombPreview.blastRadius, BOMB_BLAST_RADIUS);
+  assert.ok(bombPreview.targets.length >= 3);
+
+  const firePreview = previewAimImpactTargets({ row: 1, col: 2 }, 'red', 'fire', grid);
+  assert.equal(firePreview.willMatch, true);
+  assert.equal(firePreview.blastRadius, FIRE_BLAST_RADIUS);
+  assert.ok(firePreview.targets.length >= bombPreview.targets.length);
+
+  // Lightning exposes vertical column X
+  const boltPreview = previewAimImpactTargets({ row: 1, col: 2 }, 'red', 'lightning', grid);
+  assert.equal(boltPreview.willMatch, true);
+  assert.equal(boltPreview.lightningColumnX, gridToPixel(1, 2).x);
+  assert.equal(grid.size, sizeBefore);
+});
+

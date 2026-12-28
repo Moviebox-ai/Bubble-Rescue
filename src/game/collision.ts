@@ -106,8 +106,10 @@ export function findBestSnapCell(
   grid: Map<string, BubbleCell>
 ): GridCoord | null {
   const approxRow = Math.round((y - BOARD_TOP - BUBBLE_RADIUS) / ROW_HEIGHT);
-  let best: GridCoord | null = null;
-  let bestDistSq = Infinity;
+  let bestAnchored: GridCoord | null = null;
+  let bestAnchoredDistSq = Infinity;
+  let bestFallback: GridCoord | null = null;
+  let bestFallbackDistSq = Infinity;
 
   const minR = Math.max(0, approxRow - 2);
   const maxR = Math.min(MAX_VISIBLE_ROWS - 1, approxRow + 2);
@@ -120,14 +122,22 @@ export function findBestSnapCell(
       const dx = pos.x - x;
       const dy = pos.y - y;
       const distSq = dx * dx + dy * dy;
-      if (distSq < bestDistSq) {
-        bestDistSq = distSq;
-        best = { row: r, col: c };
+
+      if (distSq < bestFallbackDistSq) {
+        bestFallbackDistSq = distSq;
+        bestFallback = { row: r, col: c };
+      }
+
+      const isAnchored =
+        r === 0 || getNeighbors(r, c).some((n) => grid.has(cellKey(n.row, n.col)));
+      if (isAnchored && distSq < bestAnchoredDistSq) {
+        bestAnchoredDistSq = distSq;
+        bestAnchored = { row: r, col: c };
       }
     }
   }
 
-  return best;
+  return bestAnchored ?? bestFallback;
 }
 
 /**

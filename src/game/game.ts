@@ -67,9 +67,11 @@ import {
   AIM_BOOSTER_MAX_BOUNCES,
   AIM_BOOSTER_MAX_STEPS,
   AIM_BOOSTER_SHOTS,
+  AimImpactPreview,
   DEFAULT_AIM_MAX_BOUNCES,
   DEFAULT_AIM_MAX_STEPS,
   EXTRA_MOVES_AMOUNT,
+  previewAimImpactTargets,
   resolveSpecialPowerUpTargets,
 } from './powerups';
 import { collectRescueEvents, createRescueAnimations, getRescueEventBonus } from './rescue-system';
@@ -126,6 +128,7 @@ export class GameController {
   private hitstopTimer = 0;
   private trauma = 0;
   private launcherRecoil = 0;
+  private swapAnim = 0;
   private resizeObserver: ResizeObserver | null = null;
   private lastTransform = { scale: 1, offsetX: 0, offsetY: 0 };
   private previousTouchAction = '';
@@ -383,6 +386,7 @@ export class GameController {
     this.trauma = 0;
     this.hitstopTimer = 0;
     this.launcherRecoil = 0;
+    this.swapAnim = 0;
 
     for (const p of this.particles) p.active = false;
     for (const r of this.shockwaves) r.active = false;
@@ -414,6 +418,7 @@ export class GameController {
     const tmp = this.currentColor;
     this.currentColor = this.nextColor;
     this.nextColor = tmp;
+    this.swapAnim = 1;
     this.audio.playSwap();
     this.emitHud();
   }
@@ -493,6 +498,10 @@ export class GameController {
       this.pendingOutcome
     ) {
       return;
+    }
+
+    if (this.bossIntroTimer > 0) {
+      this.bossIntroTimer = 0;
     }
 
     this.audio.unlock();
@@ -721,6 +730,12 @@ export class GameController {
     this.activePointerId = null;
   };
 
+  private handleContextMenu = (e: MouseEvent): void => {
+    if (this.phase !== 'playing') return;
+    e.preventDefault();
+    this.swapBubbles();
+  };
+
   private handleTouchBlock = (e: TouchEvent): void => {
     if (e.cancelable) e.preventDefault();
   };
@@ -728,6 +743,7 @@ export class GameController {
   private attachEvents(): void {
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.addEventListener('contextmenu', this.handleContextMenu);
     this.canvas.addEventListener('touchstart', this.handleTouchBlock, { passive: false });
     this.canvas.addEventListener('touchmove', this.handleTouchBlock, { passive: false });
     window.addEventListener('pointercancel', this.handlePointerCancel);
@@ -801,6 +817,7 @@ export class GameController {
     // Smooth decay of juice timers even during hitstop
     this.trauma = Math.max(0, this.trauma - dt * 2.4);
     this.launcherRecoil = Math.max(0, this.launcherRecoil - dt * 6);
+    this.swapAnim = Math.max(0, this.swapAnim - dt * 4.5);
 
     if (this.phase === 'paused') return;
 
@@ -1070,6 +1087,12 @@ export class GameController {
       poppedCells = res.popped;
       crackedCells = res.cracked;
       didClear = poppedCells.length > 0;
+      if (didClear) {
+        this.combo++;
+        this.maxCombo = Math.max(this.maxCombo, this.combo);
+      } else {
+        this.combo = 0;
+      }
 
       if (special === 'bomb' || special === 'fire') {
         this.audio.playExplosion();
@@ -2112,6 +2135,7 @@ export class GameController {
     const boosted = this.aimBoosterShots > 0;
     let trajectoryPoints: Array<{ x: number; y: number }>;
     let snapPreview: { x: number; y: number } | null;
+    let aimPreview: AimImpactPreview | undefined;
     if (this.level.boss) {
       const shieldCircles = this.bossShield
         .filter((b) => !isBossShieldBubblePhased(b, this.bossShieldProfile ?? undefined, this.elapsed))
@@ -2148,6 +2172,12 @@ export class GameController {
       snapPreview = trajectory.snapCoord
         ? gridToPixel(trajectory.snapCoord.row, trajectory.snapCoord.col)
         : null;
+      aimPreview = previewAimImpactTargets(
+        trajectory.snapCoord,
+        this.currentColor,
+        this.activeSpecial,
+        this.grid
+      );
     }
 
     const shakeMag = this.trauma * this.trauma * 9;
@@ -2176,6 +2206,8 @@ export class GameController {
         aimAngle: this.aimAngle,
         trajectory: trajectoryPoints,
         snapPreview,
+        aimPreview,
+        swapAnim: this.swapAnim,
         currentColor: this.currentColor,
         nextColor: this.nextColor,
         activeSpecial: this.activeSpecial,
@@ -2243,6 +2275,7 @@ export class GameController {
     this.canvas.style.touchAction = this.previousTouchAction;
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
     this.canvas.removeEventListener('touchstart', this.handleTouchBlock);
     this.canvas.removeEventListener('touchmove', this.handleTouchBlock);
     window.removeEventListener('pointercancel', this.handlePointerCancel);

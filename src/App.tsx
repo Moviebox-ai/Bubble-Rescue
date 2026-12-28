@@ -407,7 +407,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, settingsOpen]);
+  }, [screen, settingsOpen, pendingAd]);
 
   const startLevel = useCallback((lvlNum: number) => {
     audioRef.current?.unlock();
