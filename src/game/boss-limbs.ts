@@ -10,6 +10,8 @@ export interface BossCombatPose {
   /** Normalized gaze direction pointing at the incoming bubble or player's aim. */
   aimX: number;
   aimY: number;
+  /** 0..1 ramps up while boss charges its signature counterattack ability. */
+  chargeProgress?: number;
 }
 
 /**
@@ -153,25 +155,67 @@ export function drawArticulatedBossLimbs(
       }
       case 'emberjaw':
       case 'pyrocore': {
-        // Flaring volcanic shoulder flame-wings erupting with anger/threat
+        // Multi-layered volumetric volcanic flame-wings with flickering incandescent cores
         const isPyro = personality === 'pyrocore';
         for (const side of [-1, 1]) {
-          const flap = Math.sin(time * 6.5 * speed + side) * 0.24 + guard * 0.32 + atkPulse * 0.45;
+          const flap = Math.sin(time * 6.5 * speed + side) * 0.22 + guard * 0.3 + atkPulse * 0.42;
+          const flick = Math.sin(time * 17 + side * 2.1) * 7;
           ctx.save();
-          ctx.translate(side * r * 0.52, -r * 0.12);
-          ctx.rotate(side * (-0.35 - flap + hitJolt * 0.38));
-          const grad = ctx.createLinearGradient(0, 0, side * r * 0.65, -r * 0.45);
-          grad.addColorStop(0, isPyro ? '#7F1D1D' : '#9A3412');
-          grad.addColorStop(0.55, isPyro ? '#EF4444' : '#F97316');
-          grad.addColorStop(1, '#FDE047');
-          ctx.fillStyle = grad;
+          ctx.translate(side * r * 0.48, -r * 0.14);
+          ctx.rotate(side * (-0.34 - flap + hitJolt * 0.36));
+
+          // Soft back glow behind wing plume
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const halo = ctx.createRadialGradient(side * r * 0.34, -r * 0.08, 4, side * r * 0.34, -r * 0.08, r * 0.56);
+          halo.addColorStop(0, isPyro ? 'rgba(255, 86, 86, 0.45)' : 'rgba(251, 146, 60, 0.42)');
+          halo.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = halo;
           ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.quadraticCurveTo(side * r * 0.42, -r * 0.52, side * r * 0.72, -r * 0.24);
-          ctx.quadraticCurveTo(side * r * 0.52, r * 0.1, side * r * 0.62, r * 0.24);
-          ctx.quadraticCurveTo(side * r * 0.24, r * 0.2, 0, r * 0.22);
+          ctx.arc(side * r * 0.34, -r * 0.08, r * 0.56, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Outer dark-crimson / charred obsidian flame tongues
+          const outer = ctx.createLinearGradient(0, r * 0.18, side * r * 0.78, -r * 0.48);
+          outer.addColorStop(0, '#1C1917');
+          outer.addColorStop(0.32, isPyro ? '#7F1D1D' : '#9A3412');
+          outer.addColorStop(0.75, isPyro ? '#DC2626' : '#EA580C');
+          outer.addColorStop(1, '#F97316');
+          ctx.fillStyle = outer;
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.08);
+          ctx.quadraticCurveTo(side * r * 0.34, -r * 0.58 + flick, side * r * 0.76, -r * 0.34 - flick * 0.6);
+          ctx.quadraticCurveTo(side * r * 0.52, -r * 0.06, side * r * 0.72, r * 0.08 + flick * 0.5);
+          ctx.quadraticCurveTo(side * r * 0.44, r * 0.16, side * r * 0.56, r * 0.3);
+          ctx.quadraticCurveTo(side * r * 0.22, r * 0.26, 0, r * 0.24);
           ctx.closePath();
           ctx.fill();
+
+          // Inner molten orange-gold flame layer
+          const mid = ctx.createLinearGradient(0, r * 0.1, side * r * 0.56, -r * 0.34);
+          mid.addColorStop(0, isPyro ? '#EF4444' : '#F97316');
+          mid.addColorStop(0.65, '#FACC15');
+          mid.addColorStop(1, 'rgba(254, 240, 138, 0.25)');
+          ctx.fillStyle = mid;
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.04);
+          ctx.quadraticCurveTo(side * r * 0.28, -r * 0.4 + flick * 0.6, side * r * 0.56, -r * 0.22 - flick * 0.4);
+          ctx.quadraticCurveTo(side * r * 0.38, r * 0.02, side * r * 0.46, r * 0.14);
+          ctx.quadraticCurveTo(side * r * 0.18, r * 0.18, 0, r * 0.18);
+          ctx.closePath();
+          ctx.fill();
+
+          // Bright white-hot plasma root near shoulder socket
+          const core = ctx.createRadialGradient(side * r * 0.1, r * 0.04, 2, side * r * 0.16, 0, r * 0.28);
+          core.addColorStop(0, 'rgba(255, 255, 240, 0.92)');
+          core.addColorStop(0.55, 'rgba(253, 224, 71, 0.52)');
+          core.addColorStop(1, 'rgba(253, 224, 71, 0)');
+          ctx.fillStyle = core;
+          ctx.beginPath();
+          ctx.arc(side * r * 0.14, r * 0.02, r * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+
           ctx.restore();
         }
         break;
@@ -360,7 +404,9 @@ export function drawArticulatedBossLimbs(
   }
 
   // ===== FRONT ARTICULATED ARMS / CLAWS / FISTS / GAUNTLETS =====
-  // Every boss raises & pulls hands inward when threatened/guarding, punches down on attack, flinches wide on hit!
+  // Every boss raises & pulls hands inward when threatened/guarding, winds up high while charging,
+  // punches down on attack, and flinches wide on hit!
+  const chargeWindup = Math.max(0, Math.min(1, pose.chargeProgress ?? 0));
   for (const side of [-1, 1]) {
     const wave = Math.sin(time * 3.8 * speed + side * 1.15);
     const baseShoulderX = side * r * 0.62;
@@ -369,16 +415,16 @@ export function drawArticulatedBossLimbs(
     // Reactive target position for each hand/claw
     const handX =
       baseShoulderX +
-      side * (r * (0.28 + hitJolt * 0.32) - guard * r * 0.48) +
+      side * (r * (0.28 + hitJolt * 0.32 - chargeWindup * 0.36) - guard * r * 0.48) +
       pose.aimX * 14 +
       wave * 6;
     const handY =
       baseShoulderY +
-      r * (0.12 - guard * 0.18 + atkPulse * 0.48 - hitJolt * 0.26) +
+      r * (0.12 - guard * 0.18 - chargeWindup * 0.46 + atkPulse * 0.48 - hitJolt * 0.26) +
       Math.cos(time * 3.4 * speed + side) * 9;
 
     const handRot =
-      side * (0.25 - guard * 0.72 + atkPulse * 0.55 + hitJolt * 0.65) +
+      side * (0.25 - guard * 0.72 - chargeWindup * 0.58 + atkPulse * 0.55 + hitJolt * 0.65) +
       wave * 0.12;
 
     ctx.save();
@@ -413,8 +459,12 @@ export function drawArticulatedBossLimbs(
 
     ctx.translate(handX, handY);
     ctx.rotate(handRot);
-    const scaleBoost = 1 + guard * 0.12 + atkPulse * 0.2;
+    const scaleBoost = 1 + guard * 0.12 + chargeWindup * 0.18 + atkPulse * 0.2;
     ctx.scale(scaleBoost, scaleBoost);
+    // Grounded soft contact shadow separates floating 3D hands from the sculpted torso
+    ctx.shadowColor = chargeWindup > 0.15 ? `${accentHex}CC` : 'rgba(10, 6, 22, 0.52)';
+    ctx.shadowBlur = chargeWindup > 0.15 ? 18 : 12;
+    ctx.shadowOffsetY = chargeWindup > 0.15 ? 0 : 6;
 
     // Custom sculpted hand / weapon silhouette per boss
     if (personality === 'bubble_king') {

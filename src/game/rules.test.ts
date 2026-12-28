@@ -15,6 +15,7 @@ import { ANIMALS, BUBBLE_DIAMETER, resolveAssetUrl, TOTAL_LEVELS, WORLDS } from 
 import { createLevelAttempt, getAllLevels, getBossConfig } from './level-manager';
 import { getMapBackgroundUrls, getMapForLevel, LEVEL_MAPS } from './level-maps';
 import {
+  BOSS_ABILITY_PROFILES,
   BOSS_ARENA_X,
   BOSS_ARENA_Y,
   BOSS_HIT_RADIUS,
@@ -24,6 +25,7 @@ import {
   computeBossArenaTrajectory,
   computeExpectedRescuedFromBoss,
   findBossShieldHit,
+  getBossAbilityProfile,
   getBossAttackProfile,
   getBossPhase,
   getBossShieldBubblePos,
@@ -32,6 +34,7 @@ import {
   isBossAttackDue,
   isBossShieldBubblePhased,
 } from './boss-system';
+import { createBossAbilityVfx } from './boss-abilities';
 import {
   BOSS_PERSONALITIES,
   BossAnimationController,
@@ -1016,5 +1019,46 @@ test('previewAimImpactTargets highlights matches and special blast zones without
   assert.equal(boltPreview.willMatch, true);
   assert.equal(boltPreview.lightningColumnX, gridToPixel(1, 2).x);
   assert.equal(grid.size, sizeBefore);
+});
+
+test('all 10 bosses map to distinct signature ability profiles and valid VFX payloads', () => {
+  const seenEffects = new Set<string>();
+  const seenIds = new Set<string>();
+
+  assert.equal(Object.keys(BOSS_ABILITY_PROFILES).length, 10);
+  for (const entry of BOSS_ROSTER_100) {
+    const ability = getBossAbilityProfile(entry.personality);
+    assert.ok(ability, `Missing ability profile for ${entry.name} (${entry.personality})`);
+    assert.ok(!seenEffects.has(ability.effect), `Duplicate ability effect: ${ability.effect}`);
+    assert.ok(!seenIds.has(ability.id), `Duplicate ability id: ${ability.id}`);
+    seenEffects.add(ability.effect);
+    seenIds.add(ability.id);
+
+    const normalVfx = createBossAbilityVfx({
+      id: 1,
+      effect: ability.effect,
+      title: ability.title,
+      bossX: BOSS_ARENA_X,
+      bossY: BOSS_ARENA_Y,
+      accentHex: entry.accentHex,
+      isSpecial: false,
+      phase: 1,
+    });
+    const specialVfx = createBossAbilityVfx({
+      id: 2,
+      effect: ability.effect,
+      title: ability.title,
+      bossX: BOSS_ARENA_X,
+      bossY: BOSS_ARENA_Y,
+      accentHex: entry.accentHex,
+      isSpecial: true,
+      phase: 3,
+    });
+    assert.equal(normalVfx.age, 0);
+    assert.ok(normalVfx.duration > 0.5);
+    assert.ok(specialVfx.duration > normalVfx.duration, `Special cast should hold longer for ${entry.name}`);
+    assert.ok(normalVfx.secondaryHex.startsWith('#'));
+  }
+  assert.equal(seenEffects.size, 10);
 });
 

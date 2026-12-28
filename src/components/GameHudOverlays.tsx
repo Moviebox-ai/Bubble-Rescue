@@ -232,7 +232,9 @@ export function GameplayHud({
       {hud.bossName && hud.bossMaxHealth > 0 && (
         <div
           data-testid="boss-hp-bar"
-          className="pointer-events-none fixed top-[56px] sm:top-[68px] left-1/2 -translate-x-1/2 z-20 w-[min(86vw,390px)] rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-2 border-2 border-amber-400 shadow-lg"
+          className={`pointer-events-none fixed top-[56px] sm:top-[68px] left-1/2 -translate-x-1/2 z-20 w-[min(86vw,390px)] rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-2 border-2 shadow-lg transition-transform ${
+            hud.bossAbilityCharging ? 'border-rose-300 ring-2 ring-amber-300/80 scale-[1.02]' : 'border-amber-400'
+          }`}
           style={{
             background:
               hud.bossBarBackground ??
@@ -297,6 +299,17 @@ export function GameplayHud({
               <span>{hud.bossPhase === 3 ? 'Enraged' : `Roars: ${hud.bossAttacks}`}</span>
             </div>
           </div>
+          {hud.bossAbilityCharging && hud.bossAbilityTitle && (
+            <div
+              data-testid="boss-ability-charge"
+              className="absolute -bottom-3.5 left-3 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-display font-bold whitespace-nowrap shadow-md border border-white text-white animate-pulse-gentle"
+              style={{
+                background: 'linear-gradient(90deg, #e11d48 0%, #f97316 100%)',
+              }}
+            >
+              ⚡ {hud.bossAbilityTitle}!
+            </div>
+          )}
           {hud.combo >= 2 && (
             <div
               data-testid="hud-combo"

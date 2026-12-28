@@ -311,4 +311,7 @@ export interface HudSnapshot {
   bossZone: string | null;
   bossSpecialAttack: string | null;
   bossIntroActive: boolean;
+  bossAbilityTitle?: string | null;
+  bossAbilityCharging?: boolean;
+  bossChargeProgress?: number;
 }

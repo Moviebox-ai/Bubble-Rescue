@@ -61,6 +61,11 @@ import {
   isBossAttackDue,
   isBossShieldBubblePhased,
 } from './boss-system';
+import {
+  ActiveBossAbilityVfx,
+  BossAbilityTelegraph,
+  createBossAbilityVfx,
+} from './boss-abilities';
 import { BossAnimationController, BossHealthStage } from './boss-animation';
 import { BubbleKingAnimationId } from './bubble-king-atlas';
 import {
@@ -164,7 +169,12 @@ export class GameController {
   private bossShotsSinceAttack = 0;
   private bossAnim = new BossAnimationController();
   private pendingBossAttackTimer = 0;
+  private pendingBossAttackDuration = 0;
   private pendingBossAttackSpecial = false;
+  private bossAbilityVfx: ActiveBossAbilityVfx[] = [];
+  private bossAbilityVfxNextId = 1;
+  private bossVoidPhaseOffset = 0;
+  private bossShieldSpeedBoost = 0;
   private bossIntroTimer = 0;
   private bossX = BOSS_ARENA_X;
   private bossY = BOSS_ARENA_Y;
@@ -333,7 +343,11 @@ export class GameController {
     this.bossAttacks = 0;
     this.bossShotsSinceAttack = 0;
     this.pendingBossAttackTimer = 0;
+    this.pendingBossAttackDuration = 0;
     this.pendingBossAttackSpecial = false;
+    this.bossAbilityVfx = [];
+    this.bossVoidPhaseOffset = 0;
+    this.bossShieldSpeedBoost = 0;
     this.bossIntroTimer = this.level.boss?.cinematicIntro ? 2.6 : 0;
     this.bossAnim.reset(
       this.level.boss?.worldId ?? 'forest',
@@ -588,6 +602,14 @@ export class GameController {
       bossZone: this.level.boss?.zone ?? null,
       bossSpecialAttack: this.level.boss?.specialAttack ?? null,
       bossIntroActive: this.bossIntroTimer > 0,
+      bossAbilityTitle: this.level.boss
+        ? (getBossAbilityProfile(this.level.boss.personality ?? '')?.title ?? this.level.boss.specialAttack ?? null)
+        : null,
+      bossAbilityCharging: Boolean(this.level.boss && this.bossHealth > 0 && this.pendingBossAttackTimer > 0),
+      bossChargeProgress:
+        this.pendingBossAttackDuration > 0 && this.pendingBossAttackTimer > 0
+          ? Math.max(0, Math.min(1, 1 - this.pendingBossAttackTimer / this.pendingBossAttackDuration))
+          : 0,
     };
   }
 
@@ -919,8 +941,9 @@ export class GameController {
         this.bossX = Math.max(BOARD_LEFT + BOSS_HIT_RADIUS, Math.min(BOARD_RIGHT - BOSS_HIT_RADIUS, patrolX + this.bossDodgeOffset));
         // Drive each boss's unique shield orbit motion (reverse, figure-8, dual-ring, sway, pulse)
         const sProfile = this.bossShieldProfile;
+        this.bossShieldSpeedBoost = Math.max(0, this.bossShieldSpeedBoost - dt * 0.45);
         if (sProfile) {
-          const speedBoost = (1 + (phase - 1) * 0.24) * stageBoost;
+          const speedBoost = (1 + (phase - 1) * 0.24) * stageBoost * (1 + this.bossShieldSpeedBoost * 0.85);
           const dir = sProfile.reverses ? Math.sin(this.elapsed * 0.55) : 1;
           this.bossShieldAngle += dt * sProfile.orbitSpeed * speedBoost * dir;
         }
@@ -929,14 +952,28 @@ export class GameController {
         }
       }
 
-      // Fire any queued boss counterattack right AFTER the hit reaction visibly lands
+      // Advance active signature boss ability VFX instances
+      for (let i = this.bossAbilityVfx.length - 1; i >= 0; i--) {
+        const vfx = this.bossAbilityVfx[i];
+        vfx.age += dt;
+        // Keep moving effects anchored cleanly to the boss during patrol/recoil
+        vfx.bossX = this.bossX;
+        vfx.bossY = this.bossY;
+        if (vfx.age >= vfx.duration) {
+          this.bossAbilityVfx.splice(i, 1);
+        }
+      }
+
+      // Fire any queued boss counterattack right AFTER the hit reaction & telegraph visibly complete
       if (this.pendingBossAttackTimer > 0 && this.bossHealth > 0) {
         this.pendingBossAttackTimer -= dt;
         if (this.pendingBossAttackTimer <= 0) {
           this.pendingBossAttackTimer = 0;
+          this.pendingBossAttackDuration = 0;
           const isSpecial = this.pendingBossAttackSpecial;
           this.pendingBossAttackSpecial = false;
           this.fireBossCounterattackVisuals(isSpecial);
+          this.emitHud();
         }
       }
 
@@ -1015,7 +1052,7 @@ export class GameController {
             this.bossShieldAngle,
             this.bossShield,
             this.bossShieldProfile ?? undefined,
-            this.elapsed
+            this.elapsed + this.bossVoidPhaseOffset
           );
           if (shieldHit) {
             this.resolveBossShieldHit(shieldHit.bubble, shieldHit.x, shieldHit.y, proj.color, proj.special);
@@ -1341,35 +1378,161 @@ export class GameController {
       this.bossAnim.onBossAttack();
     }
     const phase = getBossPhase(this.bossHealth, boss.health);
+    const ability = getBossAbilityProfile(boss.personality ?? '');
+    const effect = ability?.effect ?? 'burst';
+    const title = ability?.title ?? boss.specialAttack ?? 'BOSS ROAR';
+    const warning = ability?.warning ?? (phase === 3 ? 'BOSS ENRAGED!' : `${title.toUpperCase()}!`);
+
+    // Spawn the boss's unique multi-layered arena ability VFX
+    this.bossAbilityVfx.push(
+      createBossAbilityVfx({
+        id: this.bossAbilityVfxNextId++,
+        effect,
+        title,
+        bossX: this.bossX,
+        bossY: this.bossY,
+        accentHex: boss.accentHex,
+        isSpecial,
+        phase,
+      })
+    );
+
+    // Distinct tactile arena reaction, SFX, and fair gameplay twist per boss!
+    const repairOneCrackedShield = (color: string) => {
+      const cracked = this.bossShield.find((b) => b.cracked);
+      if (cracked) {
+        cracked.hp = cracked.maxHp;
+        cracked.cracked = false;
+        cracked.wobble = 1;
+        const pos = getBossShieldBubblePos(
+          this.bossX,
+          this.bossY,
+          cracked,
+          this.bossShieldAngle,
+          this.bossShieldProfile ?? undefined,
+          this.elapsed + this.bossVoidPhaseOffset
+        );
+        this.spawnShockwave(pos.x, pos.y, 48, color);
+        this.spawnParticles(pos.x, pos.y, color, 10, 175, 'spark');
+      }
+    };
+
+    switch (effect) {
+      case 'burst': {
+        // Bubble King: rainbow burst shifts weak orb & pops celebratory confetti ring
+        const alt = this.level.colors.filter((c) => c !== this.bossWeakColor);
+        if (alt.length > 0) this.bossWeakColor = pickRandomColor(alt);
+        this.bossBlastColor = '#FFE66D';
+        this.bossBlastFlash = Math.max(this.bossBlastFlash, isSpecial ? 0.36 : 0.22);
+        this.trauma = Math.min(1, this.trauma + 0.32);
+        this.spawnParticles(this.bossX, this.bossY, '#FFE66D', 18, 250, 'star');
+        this.audio.playPop(5);
+        break;
+      }
+      case 'fan': {
+        // Emberjaw: molten fire blast with orange heat flash & rising embers
+        this.bossBlastColor = '#F97316';
+        this.bossBlastFlash = Math.max(this.bossBlastFlash, isSpecial ? 0.45 : 0.28);
+        this.trauma = Math.min(1, this.trauma + 0.46);
+        this.spawnParticles(this.bossX, this.bossY + 68, '#FDE047', 20, 270, 'spark');
+        this.audio.playExplosion();
+        break;
+      }
+      case 'chain': {
+        // Voltix: jagged lightning storm beams flashing across the arena
+        this.lightningBeam = { active: true, x: this.bossX, life: 0.36, maxLife: 0.36 };
+        this.bossBlastColor = '#22D3EE';
+        this.bossBlastFlash = Math.max(this.bossBlastFlash, isSpecial ? 0.44 : 0.26);
+        this.trauma = Math.min(1, this.trauma + 0.42);
+        this.spawnParticles(this.bossX, this.bossY, '#E0F2FE', 22, 280, 'spark');
+        this.audio.playLightning();
+        break;
+      }
+      case 'rain': {
+        // Glopzilla: toxic slime splatter wobbles shield & bursts goo particles
+        for (const sb of this.bossShield) sb.wobble = 1;
+        this.spawnParticles(this.bossX, this.bossY + 120, '#A3E635', 22, 230, 'circle');
+        this.spawnParticles(this.bossX, this.bossY + 120, '#C084FC', 10, 180, 'circle');
+        this.trauma = Math.min(1, this.trauma + 0.28);
+        this.audio.playPop(3);
+        break;
+      }
+      case 'freeze': {
+        // Cryonix: glacial lance hardens a cracked shield back into full ice armor
+        repairOneCrackedShield('#BAE6FD');
+        this.bossBlastColor = '#7DD3FC';
+        this.bossBlastFlash = Math.max(this.bossBlastFlash, isSpecial ? 0.38 : 0.24);
+        this.trauma = Math.min(1, this.trauma + 0.34);
+        this.spawnParticles(this.bossX, this.bossY + 90, '#E0F2FE', 22, 240, 'spark');
+        this.audio.playLightning();
+        break;
+      }
+      case 'portal': {
+        // Voidmancer: dimensional rift immediately flips shield phase parity!
+        this.bossVoidPhaseOffset += this.bossShieldProfile?.phaseCycleSeconds ?? 2.6;
+        this.bossBlastColor = '#D946EF';
+        this.bossBlastFlash = Math.max(this.bossBlastFlash, isSpecial ? 0.42 : 0.26);
+        this.trauma = Math.min(1, this.trauma + 0.36);
+        this.spawnParticles(this.bossX, this.bossY + 42, '#F0ABFC', 22, 250, 'star');
+        this.audio.playSwap();
+        break;
+      }
+      case 'sweep': {
+        // Tentaclaw: sweeping aqua wave sends foam spray across the arena
+        this.spawnParticles(this.bossX, this.bossY + 95, '#67E8F9', 24, 290, 'circle');
+        this.trauma = Math.min(1, this.trauma + 0.38);
+        this.audio.playShoot();
+        break;
+      }
+      case 'slam': {
+        // Gravok: massive seismic quake + reinforces 1 stone monolith plate
+        repairOneCrackedShield('#F59E0B');
+        this.bossBlastColor = '#F59E0B';
+        this.bossBlastFlash = Math.max(this.bossBlastFlash, 0.32);
+        this.trauma = Math.min(1, this.trauma + 0.78);
+        this.spawnParticles(this.bossX, LAUNCHER_Y - 120, '#FDE68A', 22, 300, 'spark');
+        this.audio.playExplosion();
+        break;
+      }
+      case 'pulse': {
+        // Pyrocore: supernova reactor wave with heavy flash & crimson sparks
+        this.bossBlastColor = '#EF4444';
+        this.bossBlastFlash = Math.max(this.bossBlastFlash, isSpecial ? 0.56 : 0.34);
+        this.trauma = Math.min(1, this.trauma + 0.62);
+        this.spawnParticles(this.bossX, this.bossY, '#FDE047', 26, 310, 'star');
+        this.audio.playExplosion();
+        break;
+      }
+      case 'orbit': {
+        // Nebulord: cosmic alignment shifts weak orb & boosts dual-ring rotation speed!
+        const alt = this.level.colors.filter((c) => c !== this.bossWeakColor);
+        if (alt.length > 0) this.bossWeakColor = pickRandomColor(alt);
+        this.bossShieldSpeedBoost = 1.0;
+        this.bossBlastColor = '#E879F9';
+        this.bossBlastFlash = Math.max(this.bossBlastFlash, isSpecial ? 0.5 : 0.3);
+        this.trauma = Math.min(1, this.trauma + 0.48);
+        this.spawnParticles(this.bossX, this.bossY, '#7DD3FC', 24, 300, 'star');
+        this.audio.playReward();
+        break;
+      }
+    }
+
     this.spawnShockwave(
       this.bossX,
       this.bossY,
-      phase === 3 ? 168 : isSpecial ? 148 : 126,
+      phase === 3 ? 172 : isSpecial ? 152 : 128,
       phase === 3 ? '#FF6B85' : isSpecial ? '#FFE66D' : boss.accentHex
     );
-    this.spawnParticles(
-      this.bossX,
-      this.bossY,
-      phase === 3 ? '#FF9BAE' : isSpecial ? '#FFF59D' : '#C9F0FF',
-      isSpecial ? 22 : 16,
-      isSpecial ? 250 : 210,
-      'spark'
-    );
     this.spawnPopup(
-      isSpecial && boss.specialAttack
-        ? boss.specialAttack.toUpperCase() + '!'
-        : phase === 3
-        ? 'BOSS ENRAGED!'
-        : 'BOSS ROAR!',
+      warning,
       this.bossX,
       Math.max(112, this.bossY - 76),
-      phase === 3 ? '#FF9BAE' : '#A8EFFF',
-      1.18
+      phase === 3 ? '#FF9BAE' : (boss.accentHex ?? '#A8EFFF'),
+      1.22
     );
     const regenBase = this.bossShieldProfile?.regenCount ?? 1;
     const tierRegenBonus = this.level.levelNumber >= 600 ? 2 : this.level.levelNumber >= 300 ? 1 : 0;
     this.regenerateBossShieldBubbles(regenBase + (phase === 3 ? 1 : 0) + tierRegenBonus);
-    this.audio.playLightning();
   }
 
   private regenerateBossShieldBubbles(amount: number): void {
@@ -1404,7 +1567,7 @@ export class GameController {
       this.spawnShockwave(pos.x, pos.y, 44, profile.trackColor);
       this.spawnParticles(pos.x, pos.y, BUBBLE_PALETTE[newBubble.color].light, 7, 130, 'spark');
     }
-    this.spawnPopup(profile.labelOnRegen, this.bossX, Math.max(88, this.bossY - 102), profile.trackColor, 1.02);
+    this.spawnPopup(profile.labelOnRegen, this.bossX, Math.max(76, this.bossY - 126), profile.trackColor, 0.96);
   }
 
   private resolveBossShieldHit(
@@ -1456,7 +1619,8 @@ export class GameController {
         this.bossShotsSinceAttack = 0;
         this.bossAttacks++;
         this.pendingBossAttackSpecial = phase >= 2;
-        this.pendingBossAttackTimer = 0.36;
+        this.pendingBossAttackDuration = phase >= 2 ? 0.68 : 0.54;
+        this.pendingBossAttackTimer = this.pendingBossAttackDuration;
       }
       this.advanceTurnAfterResolution(false);
       return;
@@ -1787,7 +1951,8 @@ export class GameController {
         this.bossShotsSinceAttack = 0;
         this.bossAttacks++;
         this.pendingBossAttackSpecial = phase >= 2;
-        this.pendingBossAttackTimer = isCriticalHit ? 0.52 : 0.42;
+        this.pendingBossAttackDuration = isCriticalHit ? 0.72 : phase >= 2 ? 0.68 : 0.56;
+        this.pendingBossAttackTimer = this.pendingBossAttackDuration;
       }
     }
 
@@ -1932,6 +2097,8 @@ export class GameController {
    */
   private triggerBossBlastFinale(bossName: string, accentHex: string, originX: number, originY: number): void {
     this.pendingBossAttackTimer = 0;
+    this.pendingBossAttackDuration = 0;
+    this.bossAbilityVfx = [];
     // Pop any leftover protective shield bubbles into instant fireworks during the blast
     for (const sb of this.bossShield) {
       const p = getBossShieldBubblePos(
@@ -2136,9 +2303,10 @@ export class GameController {
     let trajectoryPoints: Array<{ x: number; y: number }>;
     let snapPreview: { x: number; y: number } | null;
     let aimPreview: AimImpactPreview | undefined;
+    const shieldTime = this.elapsed + this.bossVoidPhaseOffset;
     if (this.level.boss) {
       const shieldCircles = this.bossShield
-        .filter((b) => !isBossShieldBubblePhased(b, this.bossShieldProfile ?? undefined, this.elapsed))
+        .filter((b) => !isBossShieldBubblePhased(b, this.bossShieldProfile ?? undefined, shieldTime))
         .map((b) => {
           const pos = getBossShieldBubblePos(
             this.bossX,
@@ -2146,7 +2314,7 @@ export class GameController {
             b,
             this.bossShieldAngle,
             this.bossShieldProfile ?? undefined,
-            this.elapsed
+            shieldTime
           );
           return { x: pos.x, y: pos.y, radius: b.radius };
         });
@@ -2184,6 +2352,23 @@ export class GameController {
     const shakeX = (Math.random() - 0.5) * 2 * shakeMag;
     const shakeY = (Math.random() - 0.5) * 2 * shakeMag;
 
+    const bossChargeProgress =
+      this.level.boss && this.bossHealth > 0 && this.pendingBossAttackDuration > 0 && this.pendingBossAttackTimer > 0
+        ? Math.max(0, Math.min(1, 1 - this.pendingBossAttackTimer / this.pendingBossAttackDuration))
+        : 0;
+    const bossAbilityTelegraph: BossAbilityTelegraph | null =
+      this.level.boss && bossChargeProgress > 0
+        ? {
+            effect: getBossAbilityProfile(this.level.boss.personality ?? '')?.effect ?? 'burst',
+            bossX: this.bossX,
+            bossY: this.bossY,
+            accentHex: this.level.boss.accentHex,
+            progress: bossChargeProgress,
+            isSpecial: this.pendingBossAttackSpecial,
+            time: this.elapsed,
+          }
+        : null;
+
     const isNarrow = viewW < 640;
     this.lastTransform = this.renderer.render(
       this.ctx,
@@ -2219,6 +2404,8 @@ export class GameController {
         dangerActive: (!this.level.boss && hasBubbleCrossedDangerLine(this.grid)) || this.movesLeft <= 4,
         blastFlash: this.bossBlastFlash,
         blastColor: this.bossBlastColor,
+        bossAbilityTelegraph,
+        bossAbilityVfx: this.bossAbilityVfx,
         boss: this.level.boss ? {
           worldId: this.level.boss.worldId,
           name: this.level.boss.name,
@@ -2246,11 +2433,12 @@ export class GameController {
           shieldBubbles: this.bossShield,
           shieldRotation: this.bossShieldAngle,
           shieldProfile: this.bossShieldProfile ?? undefined,
-          shieldTime: this.elapsed,
+          shieldTime,
           combatPose: {
             threat: this.bossThreatLevel,
             guardPulse: this.bossGuardPulse,
             dodgeDir: this.bossDodgeDir,
+            chargeProgress: bossChargeProgress,
             aimX: this.projectile
               ? (this.projectile.x - this.bossX) / Math.max(1, Math.hypot(this.projectile.x - this.bossX, this.projectile.y - this.bossY))
               : Math.cos(this.aimAngle) * 0.72,

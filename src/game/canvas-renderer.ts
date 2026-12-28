@@ -29,6 +29,12 @@ import {
   WorldId,
 } from './types';
 import {
+  ActiveBossAbilityVfx,
+  BossAbilityTelegraph,
+  drawBossAbilityTelegraph,
+  drawBossAbilityVfx,
+} from './boss-abilities';
+import {
   BOSS_SHIELD_RING_RADIUS,
   BossPhase,
   BossShieldBubble,
@@ -123,6 +129,8 @@ export interface RenderSceneState {
   dangerActive: boolean;
   blastFlash?: number;
   blastColor?: string;
+  bossAbilityTelegraph?: BossAbilityTelegraph | null;
+  bossAbilityVfx?: ActiveBossAbilityVfx[];
   boss: {
     worldId: WorldId;
     name: string;
@@ -293,6 +301,9 @@ export class CanvasRenderer {
 
     // 3b. A visible, animated boss anchors every finale encounter.
     if (state.boss) {
+      if (!state.boss.defeated && state.bossAbilityTelegraph) {
+        drawBossAbilityTelegraph(ctx, state.bossAbilityTelegraph);
+      }
       this.drawBoss(ctx, state.boss, state.time);
       if (!state.boss.defeated && state.boss.shieldBubbles && state.boss.shieldBubbles.length > 0) {
         this.drawBossShieldRing(
@@ -304,6 +315,11 @@ export class CanvasRenderer {
           state.showSymbols,
           state.time
         );
+      }
+      if (state.bossAbilityVfx && state.bossAbilityVfx.length > 0) {
+        for (const vfx of state.bossAbilityVfx) {
+          drawBossAbilityVfx(ctx, vfx);
+        }
       }
     }
 
@@ -809,7 +825,8 @@ export class CanvasRenderer {
     ctx: CanvasRenderingContext2D,
     personality: BossPersonality,
     snap: BossAnimationSnapshot,
-    drawSize: number
+    drawSize: number,
+    gaze?: { x: number; y: number }
   ): void {
     const isHit =
       snap.state === 'HIT' || snap.state === 'HEAVY_HIT' || snap.state === 'CRITICAL_HIT';
@@ -840,6 +857,24 @@ export class CanvasRenderer {
         ? drawSize * 0.046
         : drawSize * 0.056;
 
+    // Subtle live gaze-tracking specular glint so every boss appears to follow the player's aim/shot
+    if (!isHit && snap.state !== 'DEATH' && gaze) {
+      const gx = Math.max(-1, Math.min(1, gaze.x)) * drawSize * 0.014;
+      const gy = Math.max(-1, Math.min(1, gaze.y)) * drawSize * 0.01;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.58;
+      ctx.fillStyle = '#FFFFFF';
+      for (const side of [-1, 1]) {
+        const ex = side * eyeSpread + gx;
+        const ey = eyeY + gy;
+        ctx.beginPath();
+        ctx.arc(ex, ey, Math.max(2.2, drawSize * 0.011), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // Subtle volumetric eye glow flares during enraged / attack / special states (preserves 3D sculpt detail)
     if (
       !isHit &&
@@ -852,13 +887,19 @@ export class CanvasRenderer {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const pulse = 0.6 + 0.4 * Math.sin(snap.idleTime * 11);
-      const r = drawSize * (snap.state === 'SPECIAL_ATTACK' ? 0.075 : 0.055) * (0.9 + pulse * 0.2);
+      const r = drawSize * (snap.state === 'SPECIAL_ATTACK' ? 0.078 : 0.056) * (0.9 + pulse * 0.22);
       const glowColor =
         snap.healthStage === 'critical'
-          ? 'rgba(255, 65, 95, 0.72)'
+          ? 'rgba(255, 65, 95, 0.78)'
           : snap.state === 'SPECIAL_ATTACK'
-          ? 'rgba(255, 240, 140, 0.78)'
-          : 'rgba(255, 210, 90, 0.52)';
+          ? 'rgba(255, 240, 140, 0.82)'
+          : personality === 'voltix'
+          ? 'rgba(34, 211, 238, 0.66)'
+          : personality === 'cryonix' || personality === 'colossus'
+          ? 'rgba(186, 230, 253, 0.68)'
+          : personality === 'voidmancer'
+          ? 'rgba(232, 121, 249, 0.66)'
+          : 'rgba(255, 210, 90, 0.58)';
       for (const side of [-1, 1]) {
         const ex = side * eyeSpread;
         const g = ctx.createRadialGradient(ex, eyeY, 1, ex, eyeY, r);
@@ -873,24 +914,34 @@ export class CanvasRenderer {
       ctx.restore();
     }
 
-    // Glowing energy fracture lines across the boss only at angry/critical HP or defeat
+    // Glowing elemental energy fracture veins across the boss at angry/critical HP or defeat
     if (snap.healthStage === 'angry' || snap.healthStage === 'critical' || snap.state === 'DEATH') {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const pulse = 0.5 + 0.5 * Math.sin(snap.idleTime * (snap.healthStage === 'critical' ? 14 : 6));
       ctx.globalAlpha =
         snap.state === 'DEATH'
-          ? 0.9
+          ? 0.92
           : snap.healthStage === 'critical'
-          ? 0.48 + pulse * 0.35
-          : 0.24 + pulse * 0.2;
+          ? 0.54 + pulse * 0.36
+          : 0.28 + pulse * 0.22;
       ctx.strokeStyle =
-        personality === 'cryonix' || personality === 'colossus'
-          ? '#BAE6FD'
-          : snap.state === 'DEATH'
+        snap.state === 'DEATH'
           ? '#FFF59D'
+          : personality === 'cryonix' || personality === 'colossus'
+          ? '#BAE6FD'
+          : personality === 'voltix'
+          ? '#22D3EE'
+          : personality === 'glopzilla'
+          ? '#A3E635'
+          : personality === 'voidmancer'
+          ? '#E879F9'
+          : personality === 'gravok'
+          ? '#FBBF24'
+          : personality === 'emberjaw' || personality === 'pyrocore'
+          ? '#FB923C'
           : '#FF6B85';
-      ctx.lineWidth = snap.state === 'DEATH' ? 3.5 : 2.2;
+      ctx.lineWidth = snap.state === 'DEATH' ? 3.8 : 2.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-26, -12);
@@ -1023,21 +1074,24 @@ export class CanvasRenderer {
     ctx.save();
     ctx.translate(centerX, centerY);
 
-    // Subtle floor arena magic rune ring & shadow grounding the giant boss inside the board
+    // Subtle floor arena magic rune ring & height-reactive shadow grounding the giant boss inside the board
     if (!boss.defeated) {
+      const shadowScale = 1 - Math.max(-10, Math.min(10, floatY)) * 0.012;
+      const shadowRx = (boss.hitRadius + 24) * shadowScale;
+      const shadowRy = 24 * shadowScale;
       const shadow = ctx.createRadialGradient(
         0,
-        boss.hitRadius + 24,
+        boss.hitRadius + 24 - floatY * 0.45,
         14,
         0,
-        boss.hitRadius + 24,
-        boss.hitRadius + 32
+        boss.hitRadius + 24 - floatY * 0.45,
+        shadowRx + 8
       );
-      shadow.addColorStop(0, 'rgba(12, 6, 26, 0.56)');
+      shadow.addColorStop(0, `rgba(12, 6, 26, ${0.58 * shadowScale})`);
       shadow.addColorStop(1, 'rgba(12, 6, 26, 0)');
       ctx.fillStyle = shadow;
       ctx.beginPath();
-      ctx.ellipse(0, boss.hitRadius + 24, boss.hitRadius + 24, 24, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, boss.hitRadius + 24 - floatY * 0.45, shadowRx, shadowRy, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Rotating arcane arena ring highlighting the boss hitbox & current weak-spot color
@@ -1246,12 +1300,31 @@ export class CanvasRenderer {
         }
       }
 
-      // Subtle volumetric belly energy pulse highlighting the translucent bubble core
+      // Subtle volumetric rim-sheen + warm bottom bounce light makes the 3D sculpt pop realistically
       if (!boss.defeated) {
+        const rimGrad = ctx.createRadialGradient(
+          -renderSize * 0.2,
+          -renderSize * 0.24,
+          6,
+          0,
+          0,
+          renderSize * 0.44
+        );
+        rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+        rimGrad.addColorStop(0.42, 'rgba(255, 255, 255, 0)');
+        rimGrad.addColorStop(1, `${boss.accentHex}1F`);
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = rimGrad;
+        ctx.beginPath();
+        ctx.arc(0, -renderSize * 0.02, renderSize * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
         const bellyGlowR = renderSize * (0.2 + Math.sin(time * 3.2) * 0.015 + charge * 0.03 + pose.threat * 0.03);
         const bellyGrad = ctx.createRadialGradient(0, renderSize * 0.08, 4, 0, renderSize * 0.08, bellyGlowR);
-        bellyGrad.addColorStop(0, `${weakPalette.light}66`);
-        bellyGrad.addColorStop(0.5, `${boss.accentHex}28`);
+        bellyGrad.addColorStop(0, `${weakPalette.light}78`);
+        bellyGrad.addColorStop(0.5, `${boss.accentHex}30`);
         bellyGrad.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
@@ -1277,7 +1350,7 @@ export class CanvasRenderer {
       }
 
       if (snap) {
-        this.drawBossExpressionOverlay(ctx, personality, snap, renderSize);
+        this.drawBossExpressionOverlay(ctx, personality, snap, renderSize, boss.gaze);
       }
     } else {
       // Seamless loading fallback while the 3D PNG sprite decodes
