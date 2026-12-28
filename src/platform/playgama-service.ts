@@ -1,0 +1,307 @@
+import bridge, {
+  EVENT_NAME,
+  INTERSTITIAL_STATE,
+  PLATFORM_ID,
+  PLATFORM_MESSAGE,
+  REWARDED_STATE,
+  type PlatformMessage,
+} from '@playgama/bridge';
+
+export interface PlaygamaPlatformListeners {
+  onAudioStateChanged?: (isEnabled: boolean) => void;
+  onPauseStateChanged?: (isPaused: boolean) => void;
+}
+
+export interface PlaygamaRewardedOutcome {
+  completed: boolean;
+  rewarded: boolean;
+  state: string;
+}
+
+/**
+ * Pure helper enforcing Playgama's mandatory rewarded-ad rule:
+ * rewards may only be granted when the SDK emitted the `rewarded` state.
+ */
+export function resolveRewardedStateResult(
+  sawRewarded: boolean,
+  finalState: string
+): PlaygamaRewardedOutcome {
+  return {
+    completed: sawRewarded,
+    rewarded: sawRewarded,
+    state: finalState,
+  };
+}
+
+let initPromise: Promise<boolean> | null = null;
+let initialized = false;
+let gameReadySent = false;
+
+export function isPlaygamaRuntimeAvailable(): boolean {
+  return typeof window !== 'undefined' && typeof window.bridge !== 'undefined';
+}
+
+export function isPlaygamaInitialized(): boolean {
+  return initialized && isPlaygamaRuntimeAvailable();
+}
+
+/**
+ * True when running inside a real Playgama-distributed host platform
+ * (Playgama, Sandbox, QA Tool, CrazyGames, Poki, Yandex, MSN, etc.) rather
+ * than plain local browser / native Android WebView mock fallback.
+ */
+export function isPlaygamaPlatformActive(): boolean {
+  if (!isPlaygamaInitialized()) return false;
+  try {
+    const id = bridge.platform.id;
+    return Boolean(id) && id !== PLATFORM_ID.MOCK;
+  } catch {
+    return false;
+  }
+}
+
+export async function initPlaygamaBridge(): Promise<boolean> {
+  if (!isPlaygamaRuntimeAvailable()) return false;
+  if (initPromise) return initPromise;
+
+  initPromise = (async () => {
+    try {
+      await bridge.initialize();
+      initialized = true;
+      return true;
+    } catch {
+      initialized = false;
+      return false;
+    }
+  })();
+
+  return initPromise;
+}
+
+export function reportPlaygamaLoadingProgress(percent: number): void {
+  if (!isPlaygamaInitialized()) return;
+  try {
+    const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+    bridge.setGameLoadingProgress(clamped);
+  } catch {
+    // Ignore host errors during loading progress updates
+  }
+}
+
+export function sendPlaygamaGameReady(): void {
+  if (gameReadySent || !isPlaygamaInitialized()) return;
+  gameReadySent = true;
+  try {
+    void bridge.platform.sendMessage(PLATFORM_MESSAGE.GAME_READY);
+  } catch {
+    // Ignore host errors
+  }
+}
+
+export function sendPlaygamaMessage(
+  message: PlatformMessage | string,
+  options?: Record<string, unknown>
+): void {
+  if (!isPlaygamaInitialized()) return;
+  try {
+    void bridge.platform.sendMessage(message, options);
+  } catch {
+    // Ignore host errors
+  }
+}
+
+export function getPlaygamaLanguage(): string {
+  if (!isPlaygamaInitialized()) return 'en';
+  try {
+    return bridge.platform.language || 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+export function isPlaygamaAudioEnabled(): boolean {
+  if (!isPlaygamaInitialized()) return true;
+  try {
+    return bridge.platform.isAudioEnabled !== false;
+  } catch {
+    return true;
+  }
+}
+
+export function isPlaygamaPaused(): boolean {
+  if (!isPlaygamaInitialized()) return false;
+  try {
+    return bridge.platform.isPaused === true;
+  } catch {
+    return false;
+  }
+}
+
+export function isPlaygamaInterstitialSupported(): boolean {
+  if (!isPlaygamaInitialized()) return false;
+  try {
+    return Boolean(bridge.advertisement.isInterstitialSupported);
+  } catch {
+    return false;
+  }
+}
+
+export function isPlaygamaRewardedSupported(): boolean {
+  if (!isPlaygamaInitialized()) return false;
+  try {
+    return Boolean(bridge.advertisement.isRewardedSupported);
+  } catch {
+    return false;
+  }
+}
+
+export function isPlaygamaExternalLinksAllowed(): boolean {
+  if (!isPlaygamaPlatformActive()) return true;
+  try {
+    return Boolean(bridge.platform.isExternalLinksAllowed);
+  } catch {
+    return false;
+  }
+}
+
+export function subscribePlaygamaPlatformEvents(
+  listeners: PlaygamaPlatformListeners
+): () => void {
+  if (!isPlaygamaInitialized()) return () => {};
+
+  const handleAudio = (isEnabled: unknown) => {
+    listeners.onAudioStateChanged?.(Boolean(isEnabled));
+  };
+  const handlePause = (isPaused: unknown) => {
+    listeners.onPauseStateChanged?.(Boolean(isPaused));
+  };
+
+  try {
+    bridge.platform.on(EVENT_NAME.AUDIO_STATE_CHANGED, handleAudio);
+    bridge.platform.on(EVENT_NAME.PAUSE_STATE_CHANGED, handlePause);
+  } catch {
+    return () => {};
+  }
+
+  return () => {
+    try {
+      bridge.platform.off(EVENT_NAME.AUDIO_STATE_CHANGED, handleAudio);
+      bridge.platform.off(EVENT_NAME.PAUSE_STATE_CHANGED, handlePause);
+    } catch {
+      // Ignore cleanup errors
+    }
+  };
+}
+
+export async function loadPlaygamaStorage(key: string): Promise<unknown> {
+  if (!isPlaygamaInitialized()) return null;
+  try {
+    const result = await bridge.storage.get([key]);
+    if (Array.isArray(result)) return result[0] ?? null;
+    return result ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function savePlaygamaStorage(key: string, value: string): Promise<void> {
+  if (!isPlaygamaInitialized()) return;
+  try {
+    await bridge.storage.set([key], [value]);
+  } catch {
+    // Ignore storage write failures on unsupported/offline hosts
+  }
+}
+
+export async function deletePlaygamaStorage(key: string): Promise<void> {
+  if (!isPlaygamaInitialized()) return;
+  try {
+    await bridge.storage.delete([key]);
+  } catch {
+    // Ignore storage delete failures
+  }
+}
+
+/**
+ * Triggers a Playgama interstitial at a natural pause.
+ * Per Playgama docs, no custom timer/cooldown is added in game code;
+ * Bridge enforces the platform's minimum interval automatically.
+ */
+export function showPlaygamaInterstitial(placement: string = 'level_completed'): Promise<boolean> {
+  if (!isPlaygamaPlatformActive() || !isPlaygamaInterstitialSupported()) {
+    return Promise.resolve(false);
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (shown: boolean) => {
+      if (settled) return;
+      settled = true;
+      try {
+        bridge.advertisement.off(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, onState);
+      } catch {
+        // Ignore cleanup errors
+      }
+      resolve(shown);
+    };
+
+    const onState = (state: unknown) => {
+      if (state === INTERSTITIAL_STATE.CLOSED) {
+        finish(true);
+      } else if (state === INTERSTITIAL_STATE.FAILED) {
+        finish(false);
+      }
+    };
+
+    try {
+      bridge.advertisement.on(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, onState);
+      bridge.advertisement.showInterstitial(placement);
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+/**
+ * Triggers a Playgama rewarded ad and resolves `completed: true` ONLY when
+ * the host emits `REWARDED_STATE.REWARDED`.
+ */
+export function showPlaygamaRewarded(placement: string): Promise<PlaygamaRewardedOutcome> {
+  if (!isPlaygamaPlatformActive() || !isPlaygamaRewardedSupported()) {
+    return Promise.resolve(resolveRewardedStateResult(false, REWARDED_STATE.FAILED));
+  }
+
+  return new Promise((resolve) => {
+    let sawRewarded = false;
+    let settled = false;
+
+    const finish = (finalState: string) => {
+      if (settled) return;
+      settled = true;
+      try {
+        bridge.advertisement.off(EVENT_NAME.REWARDED_STATE_CHANGED, onState);
+      } catch {
+        // Ignore cleanup errors
+      }
+      resolve(resolveRewardedStateResult(sawRewarded, finalState));
+    };
+
+    const onState = (state: unknown) => {
+      const s = String(state ?? '');
+      if (s === REWARDED_STATE.REWARDED) {
+        sawRewarded = true;
+      } else if (s === REWARDED_STATE.CLOSED || s === REWARDED_STATE.FAILED) {
+        finish(s);
+      }
+    };
+
+    try {
+      bridge.advertisement.on(EVENT_NAME.REWARDED_STATE_CHANGED, onState);
+      bridge.advertisement.showRewarded(placement);
+    } catch {
+      finish(REWARDED_STATE.FAILED);
+    }
+  });
+}
+
+export { PLATFORM_MESSAGE };

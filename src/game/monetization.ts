@@ -15,6 +15,13 @@
  */
 
 import { PowerUpType } from './types';
+import {
+  isPlaygamaInterstitialSupported,
+  isPlaygamaPlatformActive,
+  isPlaygamaRewardedSupported,
+  showPlaygamaInterstitial,
+  showPlaygamaRewarded,
+} from '../platform/playgama-service';
 
 export type RewardedPlacement = 'unlock_powerup' | 'refill_powerup' | 'extra_moves';
 
@@ -66,8 +73,13 @@ export const monetizationService = {
     );
   },
 
+  isRewardedAdUnavailableOnHost(): boolean {
+    return !this.isNativeAndroidBridge() && isPlaygamaPlatformActive() && !isPlaygamaRewardedSupported();
+  },
+
   init(): void {
     // Native Android wrapper initializes MobileAds.initialize(context) before loading WebView.
+    // Playgama Bridge initializes in src/main.tsx before the app mounts.
   },
 
   shouldShowInterstitial(levelsClearedSinceLast: number, adsRemoved: boolean): boolean {
@@ -91,10 +103,12 @@ export const monetizationService = {
 
   /**
    * Interstitial hook called ONLY between gameplay sessions (never during active play).
+   * On active Playgama platforms, Bridge enforces its own interval per SDK guidelines.
    */
   async showInterstitialIfAllowed(
     levelsClearedSinceLast: number,
-    adsRemoved: boolean
+    adsRemoved: boolean,
+    placement: 'level_completed' | 'level_failed' | 'return_to_menu' = 'level_completed'
   ): Promise<AdCallbackResult> {
     if (adsRemoved) {
       return {
@@ -104,6 +118,25 @@ export const monetizationService = {
         message: 'Ads disabled (Remove Ads active).',
       };
     }
+
+    if (!this.isNativeAndroidBridge() && isPlaygamaPlatformActive()) {
+      if (!isPlaygamaInterstitialSupported()) {
+        return {
+          completed: false,
+          isBrowserStub: false,
+          placement: 'interstitial',
+          message: 'Interstitial not supported on this platform.',
+        };
+      }
+      const shown = await showPlaygamaInterstitial(placement);
+      return {
+        completed: shown,
+        isBrowserStub: false,
+        placement: 'interstitial',
+        message: shown ? 'Interstitial shown via Playgama Bridge.' : 'Interstitial skipped by platform.',
+      };
+    }
+
     if (!this.shouldShowInterstitial(levelsClearedSinceLast, adsRemoved)) {
       return {
         completed: false,
@@ -127,6 +160,48 @@ export const monetizationService = {
       placement: 'interstitial',
       message: 'Browser preview: connect native AdMob InterstitialAd in Android build.',
     };
+  },
+
+  /**
+   * Invoke the native Android AdMob RewardedAd SDK or Playgama Bridge rewarded ad if active.
+   * Returns `null` when running in a standard standalone browser so the UI displays the
+   * interactive RewardedAdModal countdown preview instead.
+   */
+  tryRewardedAd(
+    placement: RewardedPlacement,
+    powerUpType?: PowerUpType
+  ): Promise<AdCallbackResult> | null {
+    const nativePromise = this.tryNativeRewardedAd(placement, powerUpType);
+    if (nativePromise) return nativePromise;
+
+    if (isPlaygamaPlatformActive()) {
+      if (!isPlaygamaRewardedSupported()) {
+        return Promise.resolve({
+          completed: false,
+          isBrowserStub: false,
+          placement,
+          message: 'Rewarded ads are not available on this platform.',
+        });
+      }
+
+      return showPlaygamaRewarded(placement).then((res) => {
+        if (res.completed) {
+          this.markRewardedCompleted();
+        }
+        return {
+          completed: res.completed,
+          isBrowserStub: false,
+          placement,
+          message: res.completed
+            ? powerUpType
+              ? 'Rewarded ad completed! Power-up unlocked.'
+              : 'Rewarded ad completed! +5 Moves granted.'
+            : 'Ad closed early — reward not granted.',
+        };
+      });
+    }
+
+    return null;
   },
 
   /**

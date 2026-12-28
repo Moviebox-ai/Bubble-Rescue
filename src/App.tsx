@@ -17,6 +17,15 @@ import { GameController } from './game/game';
 import { monetizationService, RewardedPlacement } from './game/monetization';
 import { logAnalyticsEvent } from './firebase';
 import {
+  isPlaygamaAudioEnabled,
+  isPlaygamaPaused,
+  PLATFORM_MESSAGE,
+  reportPlaygamaLoadingProgress,
+  sendPlaygamaGameReady,
+  sendPlaygamaMessage,
+  subscribePlaygamaPlatformEvents,
+} from './platform/playgama-service';
+import {
   adjustPowerUpStock,
   canClaimDailyLogin,
   claimAchievement,
@@ -128,13 +137,31 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
 
-  // Initialize audio manager once
+  // Initialize audio manager once and wire Playgama platform audio/pause state
   useEffect(() => {
     const audio = new AudioManager();
     audio.setPreferences(saveRef.current.settings.soundEnabled, saveRef.current.settings.musicEnabled);
+    audio.setPlatformAudioEnabled(isPlaygamaAudioEnabled() && !isPlaygamaPaused());
     audioRef.current = audio;
     monetizationService.init();
+
+    const unsubscribePlatform = subscribePlaygamaPlatformEvents({
+      onAudioStateChanged: (isEnabled) => {
+        audio.setPlatformAudioEnabled(isEnabled);
+      },
+      onPauseStateChanged: (isPaused) => {
+        audio.setPlatformAudioEnabled(!isPaused && isPlaygamaAudioEnabled());
+        if (isPaused) {
+          audio.stopMusic();
+          if (controllerRef.current?.getHudSnapshot().phase === 'playing') {
+            controllerRef.current.setPhase('paused');
+          }
+        }
+      },
+    });
+
     return () => {
+      unsubscribePlatform();
       audio.dispose();
       audioRef.current = null;
     };
@@ -233,24 +260,48 @@ export default function App() {
           setScreen('home');
           return 100;
         }
-        return p + 10;
+        const next = Math.min(100, p + 10);
+        reportPlaygamaLoadingProgress(next);
+        return next;
       });
     }, 105);
     return () => window.clearInterval(step);
   }, [screen]);
 
-  // Keep body data-state accurate and hide AdMob banners during active gameplay
+  // Send Playgama `game_ready` once the first playable/interactive frame is visible
   useEffect(() => {
+    if (screen !== 'splash') {
+      reportPlaygamaLoadingProgress(100);
+      sendPlaygamaGameReady();
+    }
+  }, [screen]);
+
+  // Keep body data-state accurate and hide AdMob banners during active gameplay
+  const lastPhaseRef = useRef<HudSnapshot['phase']>(hud.phase);
+  useEffect(() => {
+    const prevPhase = lastPhaseRef.current;
+    lastPhaseRef.current = hud.phase;
+
     if (screen === 'playing') {
       document.body.dataset.state =
         hud.phase === 'victory' || hud.phase === 'gameover' ? 'gameover' : hud.phase;
       monetizationService.setBannerVisible(false, save.monetization.adsRemoved);
+
+      if (prevPhase !== hud.phase) {
+        if (hud.phase === 'paused') {
+          sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_PAUSED, { level: activeLevel });
+          sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STOPPED);
+        } else if (hud.phase === 'playing' && prevPhase === 'paused') {
+          sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_RESUMED, { level: activeLevel });
+          sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STARTED);
+        }
+      }
     } else {
       document.body.dataset.state = 'title';
       const showBanner = screen === 'home' || screen === 'worlds';
       monetizationService.setBannerVisible(showBanner, save.monetization.adsRemoved);
     }
-  }, [screen, hud.phase, save.monetization.adsRemoved]);
+  }, [screen, hud.phase, activeLevel, save.monetization.adsRemoved]);
 
   useEffect(() => {
     logAnalyticsEvent('screen_view', { screen_name: screen });
@@ -270,10 +321,10 @@ export default function App() {
         ctrl.setPhase('paused');
       }
 
-      const nativePromise = monetizationService.tryNativeRewardedAd(placement, powerUpType);
-      if (nativePromise) {
+      const adPromise = monetizationService.tryRewardedAd(placement, powerUpType);
+      if (adPromise) {
         setIsWatchingAd(true);
-        const res = await nativePromise;
+        const res = await adPromise;
         setIsWatchingAd(false);
         if (res.completed) {
           if (placement === 'extra_moves') {
@@ -319,6 +370,8 @@ export default function App() {
         const unlockedNow = next.unlockedAnimals.filter((id) => !prevUnlocked.has(id));
         setSave(next);
         setNewlyUnlockedAnimals(unlockedNow);
+        sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_COMPLETED, { level: result.levelNumber });
+        sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STOPPED);
         logAnalyticsEvent('level_complete', {
           level: result.levelNumber,
           score: result.score,
@@ -333,6 +386,8 @@ export default function App() {
         }
       },
       onGameOver: () => {
+        sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_FAILED, { level: activeLevel });
+        sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STOPPED);
         logAnalyticsEvent('level_fail', { level: activeLevel });
       },
       onPowerUpConsumed: (type) => {
@@ -352,12 +407,15 @@ export default function App() {
       powerUpInventory: saveRef.current.powerUps,
       unlockedPowerUps: saveRef.current.unlockedPowerUps,
     });
+    sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_STARTED, { level: activeLevel });
+    sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STARTED);
 
     if (saveRef.current.settings.musicEnabled) {
       audioRef.current.startMusic();
     }
 
     return () => {
+      sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STOPPED);
       audioRef.current?.stopMusic();
       controller.dispose();
       controllerRef.current = null;
@@ -434,7 +492,8 @@ export default function App() {
     audioRef.current?.playClick();
     const interstitial = await monetizationService.showInterstitialIfAllowed(
       saveRef.current.levelsClearedSinceInterstitial,
-      saveRef.current.monetization.adsRemoved
+      saveRef.current.monetization.adsRemoved,
+      'level_completed'
     );
     if (interstitial.completed) {
       setSave((prev) => {
@@ -446,6 +505,26 @@ export default function App() {
     const nextLvl = Math.min(TOTAL_LEVELS, activeLevel + 1);
     setActiveLevel(nextLvl);
   }, [activeLevel]);
+
+  const handleRetryFromGameOver = useCallback(async () => {
+    audioRef.current?.playClick();
+    await monetizationService.showInterstitialIfAllowed(
+      saveRef.current.levelsClearedSinceInterstitial,
+      saveRef.current.monetization.adsRemoved,
+      'level_failed'
+    );
+    handleRestartLevel();
+  }, [handleRestartLevel]);
+
+  const handleExitToMenu = useCallback(async (dest: 'home' | 'worlds') => {
+    audioRef.current?.playClick();
+    await monetizationService.showInterstitialIfAllowed(
+      saveRef.current.levelsClearedSinceInterstitial,
+      saveRef.current.monetization.adsRemoved,
+      'return_to_menu'
+    );
+    setScreen(dest);
+  }, []);
 
   const handleUsePowerUp = useCallback(
     (type: PowerUpType) => {
@@ -784,14 +863,8 @@ export default function App() {
               onToggleMusic={handleToggleMusic}
               onResume={() => controllerRef.current?.setPhase('playing')}
               onRestart={handleRestartLevel}
-              onOpenWorlds={() => {
-                audioRef.current?.playClick();
-                setScreen('worlds');
-              }}
-              onHome={() => {
-                audioRef.current?.playClick();
-                setScreen('home');
-              }}
+              onOpenWorlds={() => void handleExitToMenu('worlds')}
+              onHome={() => void handleExitToMenu('home')}
             />
           )}
 
@@ -801,10 +874,7 @@ export default function App() {
               newlyUnlockedAnimals={newlyUnlockedAnimals}
               onNextLevel={handleNextLevel}
               onReplay={handleRestartLevel}
-              onOpenWorlds={() => {
-                audioRef.current?.playClick();
-                setScreen('worlds');
-              }}
+              onOpenWorlds={() => void handleExitToMenu('worlds')}
             />
           )}
 
@@ -813,11 +883,8 @@ export default function App() {
               hud={hud}
               isWatchingAd={isWatchingAd}
               onWatchAdExtraMoves={handleWatchAdExtraMoves}
-              onRetry={handleRestartLevel}
-              onOpenWorlds={() => {
-                audioRef.current?.playClick();
-                setScreen('worlds');
-              }}
+              onRetry={() => void handleRetryFromGameOver()}
+              onOpenWorlds={() => void handleExitToMenu('worlds')}
             />
           )}
         </div>

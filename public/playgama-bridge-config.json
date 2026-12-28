@@ -1,0 +1,19 @@
+{
+  "advertisement": {
+    "minimumDelayBetweenInterstitial": 60,
+    "interstitial": {
+      "placements": [
+        { "id": "level_completed" },
+        { "id": "level_failed" },
+        { "id": "return_to_menu" }
+      ]
+    },
+    "rewarded": {
+      "placements": [
+        { "id": "unlock_powerup" },
+        { "id": "refill_powerup" },
+        { "id": "extra_moves" }
+      ]
+    }
+  }
+}

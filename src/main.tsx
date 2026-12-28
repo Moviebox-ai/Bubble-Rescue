@@ -1,9 +1,33 @@
 import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
-import './firebase.ts';
-import './index.css';
+import {hydrateSaveFromStorage, STORAGE_KEY} from './game/save-manager.ts';
+import {
+  initPlaygamaBridge,
+  isPlaygamaPlatformActive,
+  loadPlaygamaStorage,
+  reportPlaygamaLoadingProgress,
+} from './platform/playgama-service.ts';
 import {enforceAllowedHost} from './security/domain-guard.ts';
+import './index.css';
 
-if (enforceAllowedHost()) {
+async function bootstrap(): Promise<void> {
+  if (!enforceAllowedHost()) return;
+
+  await initPlaygamaBridge();
+  reportPlaygamaLoadingProgress(25);
+
+  if (isPlaygamaPlatformActive()) {
+    const saved = await loadPlaygamaStorage(STORAGE_KEY);
+    hydrateSaveFromStorage(saved);
+  }
+  reportPlaygamaLoadingProgress(70);
+
+  const [{default: App}] = await Promise.all([
+    import('./App.tsx'),
+    import('./firebase.ts'),
+  ]);
+  reportPlaygamaLoadingProgress(90);
+
   createRoot(document.getElementById('root')!).render(<App />);
 }
+
+void bootstrap();

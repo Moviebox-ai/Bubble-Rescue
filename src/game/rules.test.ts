@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolveRewardedStateResult } from '../platform/playgama-service';
 import { isHostAllowed, parseAllowedHosts } from '../security/domain-guard';
 import { AudioManager, shouldPlayBackgroundMusic } from './audio-manager';
+import { hydrateSaveFromStorage } from './save-manager';
 import {
   applyClearToCells,
   calculateShotScore,
@@ -1161,5 +1163,51 @@ test('resolveAssetUrl supports relative Playgama base path', () => {
     resolveAssetUrl('/src/assets/images/bg_green_forest_1798210901753.jpg', '.'),
     './src/assets/images/bg_green_forest_1798210901753.jpg'
   );
+});
+
+test('Playgama rewarded state grants reward only when rewarded state was emitted', () => {
+  assert.deepEqual(resolveRewardedStateResult(false, 'closed'), {
+    completed: false,
+    rewarded: false,
+    state: 'closed',
+  });
+  assert.deepEqual(resolveRewardedStateResult(false, 'failed'), {
+    completed: false,
+    rewarded: false,
+    state: 'failed',
+  });
+  assert.deepEqual(resolveRewardedStateResult(true, 'closed'), {
+    completed: true,
+    rewarded: true,
+    state: 'closed',
+  });
+});
+
+test('hydrateSaveFromStorage safely restores valid JSON and falls back on malformed payloads', () => {
+  const restored = hydrateSaveFromStorage(
+    JSON.stringify({ highestUnlockedLevel: 12, coins: 350, settings: { soundEnabled: false, musicEnabled: true } })
+  );
+  assert.equal(restored.highestUnlockedLevel, 12);
+  assert.equal(restored.coins, 350);
+  assert.equal(restored.settings.soundEnabled, false);
+  assert.equal(restored.settings.musicEnabled, true);
+
+  const fallback = hydrateSaveFromStorage('{bad-json');
+  assert.equal(fallback.highestUnlockedLevel, 1);
+  assert.equal(fallback.settings.soundEnabled, true);
+
+  const empty = hydrateSaveFromStorage(null);
+  assert.equal(empty.highestUnlockedLevel, 1);
+});
+
+test('AudioManager platform mute gate silences music without losing user preferences', () => {
+  const audio = new AudioManager();
+  audio.setPreferences(true, true);
+  audio.setPlatformAudioEnabled(false);
+  audio.startMusic();
+  assert.equal(audio.isMusicActive(), false);
+  audio.setPlatformAudioEnabled(true);
+  // Music remains stopped until startMusic() is explicitly called again on resume
+  assert.equal(audio.isMusicActive(), false);
 });
 

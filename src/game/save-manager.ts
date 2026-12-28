@@ -1,5 +1,10 @@
 import { ACHIEVEMENTS, ANIMAL_IDS, ANIMALS, BUBBLE_SKINS, DAILY_LOGIN_REWARDS, POWER_UPS, TOTAL_LEVELS } from './constants';
 import {
+  deletePlaygamaStorage,
+  isPlaygamaPlatformActive,
+  savePlaygamaStorage,
+} from '../platform/playgama-service';
+import {
   AnimalId,
   BubbleSkinId,
   PowerUpType,
@@ -8,7 +13,7 @@ import {
 
 const POWER_UP_IDS: PowerUpType[] = POWER_UPS.map((p) => p.id);
 
-const STORAGE_KEY = 'bubble_rescue_save_v1';
+export const STORAGE_KEY = 'bubble_rescue_save_v1';
 
 export function getTodayKey(date: Date = new Date()): string {
   const y = date.getFullYear();
@@ -237,10 +242,35 @@ export function sanitizeSaveData(input: unknown, todayKey: string = getTodayKey(
   };
 }
 
+let hydratedPlaygamaSave: SaveData | null = null;
+
+/**
+ * Populates the in-memory save cache from Playgama Bridge Storage during app boot
+ * so subsequent synchronous `loadSave()` calls restore cloud/platform progress.
+ */
+export function hydrateSaveFromStorage(raw: unknown): SaveData {
+  const today = getTodayKey();
+  if (raw === null || raw === undefined || raw === '') {
+    hydratedPlaygamaSave = createDefaultSave(today);
+    return hydratedPlaygamaSave;
+  }
+  try {
+    const parsed: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    hydratedPlaygamaSave = sanitizeSaveData(parsed, today);
+  } catch {
+    hydratedPlaygamaSave = createDefaultSave(today);
+  }
+  return hydratedPlaygamaSave;
+}
+
 export function loadSave(): SaveData {
   const today = getTodayKey();
   const fallback = createDefaultSave(today);
   if (typeof window === 'undefined') return fallback;
+
+  if (isPlaygamaPlatformActive()) {
+    return hydratedPlaygamaSave ? sanitizeSaveData(hydratedPlaygamaSave, today) : fallback;
+  }
 
   try {
     const storage = window.localStorage;
@@ -256,10 +286,19 @@ export function loadSave(): SaveData {
 
 export function persistSave(data: SaveData): void {
   if (typeof window === 'undefined') return;
+  const sanitized = sanitizeSaveData(data);
+  const serialized = JSON.stringify(sanitized);
+
+  if (isPlaygamaPlatformActive()) {
+    hydratedPlaygamaSave = sanitized;
+    void savePlaygamaStorage(STORAGE_KEY, serialized);
+    return;
+  }
+
   try {
     const storage = window.localStorage;
     if (!storage) return;
-    storage.setItem(STORAGE_KEY, JSON.stringify(sanitizeSaveData(data)));
+    storage.setItem(STORAGE_KEY, serialized);
   } catch {
     // Storage quota or privacy mode fallback
   }
@@ -267,6 +306,11 @@ export function persistSave(data: SaveData): void {
 
 export function resetSave(): SaveData {
   const fresh = createDefaultSave();
+  if (isPlaygamaPlatformActive()) {
+    hydratedPlaygamaSave = fresh;
+    void deletePlaygamaStorage(STORAGE_KEY);
+    return fresh;
+  }
   persistSave(fresh);
   return fresh;
 }

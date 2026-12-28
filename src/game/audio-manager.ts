@@ -21,6 +21,7 @@ export class AudioManager {
   private activeMusicOscs = new Set<OscillatorNode>();
   private soundEnabled = true;
   private musicEnabled = true;
+  private platformAudioEnabled = true;
   private musicTimer: number | null = null;
   private musicStep = 0;
   private isPlayingMusic = false;
@@ -35,15 +36,33 @@ export class AudioManager {
   ];
 
   public isMusicActive(): boolean {
-    return this.isPlayingMusic && this.musicEnabled && this.musicTimer !== null;
+    return (
+      this.isPlayingMusic &&
+      this.musicEnabled &&
+      this.platformAudioEnabled &&
+      this.musicTimer !== null
+    );
   }
 
   public setPreferences(soundEnabled: boolean, musicEnabled: boolean): void {
     this.soundEnabled = soundEnabled;
     this.musicEnabled = musicEnabled;
-    if (!musicEnabled) {
+    if (!musicEnabled || !this.platformAudioEnabled) {
       this.stopMusic();
     } else {
+      this.setMusicGainValue(1);
+    }
+  }
+
+  /**
+   * Temporary host-level mute override (e.g. Playgama ad open, tab switch, or
+   * platform `audio_state_changed`). Preserves saved SFX/music preferences.
+   */
+  public setPlatformAudioEnabled(enabled: boolean): void {
+    this.platformAudioEnabled = enabled;
+    if (!enabled) {
+      this.stopMusic();
+    } else if (this.musicEnabled) {
       this.setMusicGainValue(1);
     }
   }
@@ -53,7 +72,10 @@ export class AudioManager {
     if (!this.musicGain) {
       try {
         const bus = this.ctx.createGain();
-        bus.gain.setValueAtTime(this.musicEnabled ? 1 : 0, this.ctx.currentTime);
+        bus.gain.setValueAtTime(
+          this.musicEnabled && this.platformAudioEnabled ? 1 : 0,
+          this.ctx.currentTime
+        );
         bus.connect(this.ctx.destination);
         this.musicGain = bus;
       } catch {
@@ -114,7 +136,7 @@ export class AudioManager {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       return;
     }
-    if (!this.musicEnabled) {
+    if (!this.musicEnabled || !this.platformAudioEnabled) {
       this.stopMusic();
       return;
     }
@@ -122,7 +144,13 @@ export class AudioManager {
     this.setMusicGainValue(1);
     if (this.musicTimer !== null || typeof window === 'undefined') return;
     this.musicTimer = window.setInterval(() => {
-      if (!this.musicEnabled || !this.isPlayingMusic || !this.ctx || this.ctx.state !== 'running') {
+      if (
+        !this.musicEnabled ||
+        !this.platformAudioEnabled ||
+        !this.isPlayingMusic ||
+        !this.ctx ||
+        this.ctx.state !== 'running'
+      ) {
         return;
       }
       const now = this.ctx.currentTime;
@@ -155,7 +183,7 @@ export class AudioManager {
     endFreq?: number,
     channel: 'sfx' | 'music' = 'sfx'
   ): void {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.platformAudioEnabled) return;
     if (channel === 'music' && (!this.musicEnabled || !this.isPlayingMusic)) return;
     try {
       const osc = this.ctx.createOscillator();

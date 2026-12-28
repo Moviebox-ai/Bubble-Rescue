@@ -3,6 +3,7 @@ import path from 'node:path';
 
 const args = process.argv.slice(2);
 const requireRelative = args.includes('--relative');
+const requirePlaygama = args.includes('--playgama');
 const dirArg = args.find((arg) => !arg.startsWith('--')) || 'dist';
 const targetDir = path.resolve(process.cwd(), dirArg);
 
@@ -61,7 +62,21 @@ if (requireRelative) {
     );
   }
 }
+if (requirePlaygama) {
+  const sdkPath = path.join(targetDir, 'playgama-bridge.js');
+  const configPath = path.join(targetDir, 'playgama-bridge-config.json');
+  if (!existsSync(sdkPath)) {
+    throw new Error(`Missing playgama-bridge.js in ${dirArg}`);
+  }
+  if (!existsSync(configPath)) {
+    throw new Error(`Missing playgama-bridge-config.json in ${dirArg}`);
+  }
+  JSON.parse(readFileSync(configPath, 'utf8'));
+  if (!html.includes('playgama-bridge.js')) {
+    throw new Error(`playgama-bridge.js script tag missing from ${dirArg}/index.html`);
+  }
+}
 
 process.stdout.write(
-  `Dist security check passed for ${dirArg} (0 sourcemaps, 0 leaked raw assets${requireRelative ? ', relative paths verified' : ''}).\n`
+  `Dist security check passed for ${dirArg} (0 sourcemaps, 0 leaked raw assets${requireRelative ? ', relative paths verified' : ''}${requirePlaygama ? ', Playgama SDK & config verified' : ''}).\n`
 );

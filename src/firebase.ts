@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAnalytics, isSupported, logEvent, type Analytics } from 'firebase/analytics';
 import { doc, getFirestore, onSnapshot } from 'firebase/firestore';
+import { isPlaygamaPlatformActive, sendPlaygamaMessage } from './platform/playgama-service';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAIvrjAhwLkPreH3ZFYoR0AfXBKrG87lso',
@@ -24,7 +25,7 @@ export const DEFAULT_DEVELOPER_NAME = String.fromCharCode(89, 79, 71, 69, 83, 72
  * Uses read-only access so any update or lock is managed directly in Firebase Console.
  */
 export function subscribeDeveloperCredit(onChange: (developerName: string) => void): () => void {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || isPlaygamaPlatformActive()) {
     return () => {};
   }
   try {
@@ -48,18 +49,31 @@ export function subscribeDeveloperCredit(onChange: (developerName: string) => vo
   }
 }
 
-export const analyticsPromise: Promise<Analytics | null> =
-  typeof window === 'undefined'
-    ? Promise.resolve(null)
-    : isSupported()
-        .then((supported) => (supported ? getAnalytics(app) : null))
-        .catch(() => null);
+let cachedAnalyticsPromise: Promise<Analytics | null> | null = null;
+
+function getAnalyticsInstance(): Promise<Analytics | null> {
+  if (typeof window === 'undefined' || isPlaygamaPlatformActive()) {
+    return Promise.resolve(null);
+  }
+  if (!cachedAnalyticsPromise) {
+    cachedAnalyticsPromise = isSupported()
+      .then((supported) => (supported ? getAnalytics(app) : null))
+      .catch(() => null);
+  }
+  return cachedAnalyticsPromise;
+}
+
+export const analyticsPromise: Promise<Analytics | null> = Promise.resolve(null);
 
 export function logAnalyticsEvent(
   eventName: string,
   params?: Record<string, string | number | boolean>
 ): void {
-  void analyticsPromise.then((analytics) => {
+  if (isPlaygamaPlatformActive()) {
+    sendPlaygamaMessage(eventName, params);
+    return;
+  }
+  void getAnalyticsInstance().then((analytics) => {
     if (!analytics) return;
     try {
       logEvent(analytics, eventName, params);

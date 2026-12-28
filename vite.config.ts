@@ -1,3 +1,4 @@
+import playgamaBridge from '@playgama/bridge/vite';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
@@ -14,6 +15,7 @@ export default defineConfig(() => {
       outDir: process.env.VITE_OUT_DIR || 'dist',
     },
     plugins: [
+      playgamaBridge({ mode: 'local' }),
       react(),
       tailwindcss(),
       // Copies only runtime-used src/assets files into the build output so
