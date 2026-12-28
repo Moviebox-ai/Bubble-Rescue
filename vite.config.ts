@@ -11,13 +11,14 @@ export default defineConfig(() => {
     // remain inspectable, but this avoids shipping original source mappings.
     build: {
       sourcemap: false,
+      outDir: process.env.VITE_OUT_DIR || 'dist',
     },
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Copies only runtime-used src/assets files into the build output so
+      // asset URLs resolved via resolveAssetUrl still work in production
+      // without leaking unused raw source JPGs or dev manifests.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -25,11 +26,25 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
+          const outDirName = process.env.VITE_OUT_DIR || 'dist';
+          const distDir = path.resolve(__dirname, outDirName);
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+            fs.cpSync(srcAssets, distAssets, {
+              recursive: true,
+              force: true,
+              filter: (srcPath: string): boolean => {
+                const rel = path.relative(srcAssets, srcPath).replace(/\\/g, '/');
+                if (/^images\/(boss_|bubble_king_).+\.jpg$/i.test(rel)) {
+                  return false;
+                }
+                if (rel === 'sprites/boss-manifest-100.json') {
+                  return false;
+                }
+                return true;
+              },
+            });
           }
         },
       },

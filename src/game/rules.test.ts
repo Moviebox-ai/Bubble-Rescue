@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isHostAllowed, parseAllowedHosts } from '../security/domain-guard';
 import { AudioManager, shouldPlayBackgroundMusic } from './audio-manager';
 import {
   applyClearToCells,
@@ -1128,5 +1129,37 @@ test('every boss has a unique reactive defense power with fair cooldowns and pie
     assert.ok(resSpecial.nextCooldown > resNormal.nextCooldown);
   }
   assert.equal(seenKinds.size, 10);
+});
+
+test('domain guard allows all hosts when unset and enforces exact/subdomain matches when configured', () => {
+  assert.deepEqual(parseAllowedHosts(''), []);
+  assert.deepEqual(parseAllowedHosts(' *.Playgama.com , localhost , '), ['playgama.com', 'localhost']);
+
+  assert.equal(isHostAllowed('anything.example', 'https:', ''), true);
+  assert.equal(isHostAllowed('anything.example', 'https:', undefined), true);
+
+  const allowList = 'playgama.com, appassets.androidplatform.net, localhost';
+  assert.equal(isHostAllowed('playgama.com', 'https:', allowList), true);
+  assert.equal(isHostAllowed('games.playgama.com', 'https:', allowList), true);
+  assert.equal(isHostAllowed('appassets.androidplatform.net', 'https:', allowList), true);
+  assert.equal(isHostAllowed('', 'capacitor:', allowList), true);
+  assert.equal(isHostAllowed('', 'file:', allowList), true);
+
+  // Reject unauthorized clones and lookalike suffixes
+  assert.equal(isHostAllowed('evil-playgama.com', 'https:', allowList), false);
+  assert.equal(isHostAllowed('playgama.com.evil.net', 'https:', allowList), false);
+  assert.equal(isHostAllowed('clone.example.org', 'https:', allowList), false);
+  assert.equal(isHostAllowed('', 'https:', allowList), false);
+});
+
+test('resolveAssetUrl supports relative Playgama base path', () => {
+  assert.equal(
+    resolveAssetUrl('src/assets/sprites/bubble-king-idle.png', './'),
+    './src/assets/sprites/bubble-king-idle.png'
+  );
+  assert.equal(
+    resolveAssetUrl('/src/assets/images/bg_green_forest_1798210901753.jpg', '.'),
+    './src/assets/images/bg_green_forest_1798210901753.jpg'
+  );
 });
 
