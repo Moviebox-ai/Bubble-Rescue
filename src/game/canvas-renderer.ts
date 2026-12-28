@@ -137,6 +137,8 @@ export interface RenderSceneState {
     name: string;
     icon: string;
     portraitUrl: string;
+    portraitFilter?: string;
+    ornament?: 'none' | 'halo' | 'horns' | 'eclipse' | 'crown' | 'spires' | 'petals' | 'prism';
     accentHex: string;
     weakColor: BubbleColor;
     x: number;
@@ -1245,6 +1247,11 @@ export class CanvasRenderer {
       aimY: boss.gaze?.y ?? 1,
     };
 
+    // Draw unique silhouette ornament (halo, horns, eclipse, crown, spires, petals, prism) behind extended bosses
+    if (!boss.defeated && boss.ornament && boss.ornament !== 'none') {
+      this.drawBossOrnament(ctx, boss.ornament, boss.hitRadius, time, boss.accentHex);
+    }
+
     // Draw articulated wings / tentacles / cape / pylons / rock shards behind the boss body
     drawArticulatedBossLimbs(ctx, personality, 'back', drawSize, time, snap, pose, boss.accentHex);
 
@@ -1256,7 +1263,7 @@ export class CanvasRenderer {
     const tiltRad = snap?.tiltRad ?? 0;
     const alpha = snap?.alpha ?? 1;
     const portraitCanvas = boss.portraitUrl
-      ? this.getBossPortraitCanvas(boss.portraitUrl)
+      ? this.getBossPortraitCanvas(boss.portraitUrl, boss.portraitFilter)
       : null;
 
     ctx.save();
@@ -1731,8 +1738,9 @@ export class CanvasRenderer {
     ctx.fill();
   }
 
-  private getBossPortraitCanvas(url: string): HTMLCanvasElement | null {
-    const existing = this.bossPortraitCache.get(url);
+  private getBossPortraitCanvas(url: string, filterCss?: string): HTMLCanvasElement | null {
+    const key = filterCss ? `${url}|${filterCss}` : url;
+    const existing = this.bossPortraitCache.get(key);
     if (existing) return existing;
     if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
 
@@ -1744,6 +1752,12 @@ export class CanvasRenderer {
     }
     if (!img.complete || img.naturalWidth <= 0) return null;
 
+    // Keep the filtered portrait cache bounded so memory stays tiny across long sessions.
+    if (this.bossPortraitCache.size >= 16) {
+      const oldestKey = this.bossPortraitCache.keys().next().value;
+      if (oldestKey) this.bossPortraitCache.delete(oldestKey);
+    }
+
     const size = 512;
     const off = document.createElement('canvas');
     off.width = size;
@@ -1752,9 +1766,139 @@ export class CanvasRenderer {
     if (!offCtx) return null;
     offCtx.imageSmoothingEnabled = true;
     offCtx.imageSmoothingQuality = 'high';
+    if (filterCss && 'filter' in offCtx) {
+      offCtx.filter = filterCss;
+    }
     offCtx.drawImage(img, 0, 0, size, size);
-    this.bossPortraitCache.set(url, off);
+    if ('filter' in offCtx) offCtx.filter = 'none';
+    this.bossPortraitCache.set(key, off);
     return off;
+  }
+
+  private drawBossOrnament(
+    ctx: CanvasRenderingContext2D,
+    ornament: NonNullable<NonNullable<RenderSceneState['boss']>['ornament']>,
+    hitRadius: number,
+    time: number,
+    accentHex: string
+  ): void {
+    ctx.save();
+    const r = hitRadius + 18;
+    if (ornament === 'halo') {
+      // Rotating radiant sunburst crown halo
+      ctx.rotate(time * 0.42);
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.arc(0, -18, r, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI * 2) / 12;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (r + 2), -18 + Math.sin(a) * (r + 2));
+        ctx.lineTo(Math.cos(a) * (r + (i % 2 === 0 ? 16 : 9)), -18 + Math.sin(a) * (r + (i % 2 === 0 ? 16 : 9)));
+        ctx.stroke();
+      }
+    } else if (ornament === 'horns') {
+      // Swept elemental demon/dragon silhouette horns behind shoulders
+      ctx.fillStyle = accentHex;
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = 0.85;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(side * 44, -64);
+        ctx.quadraticCurveTo(side * 96, -86, side * 110, -124 + Math.sin(time * 2.5 + side) * 4);
+        ctx.quadraticCurveTo(side * 78, -104, side * 62, -52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (ornament === 'eclipse') {
+      // Dark-cored solar eclipse ring pulsing slowly behind the boss
+      const pulse = 1 + Math.sin(time * 2.8) * 0.04;
+      ctx.scale(pulse, pulse);
+      const eg = ctx.createRadialGradient(0, -10, r * 0.65, 0, -10, r + 26);
+      eg.addColorStop(0, 'rgba(12, 6, 26, 0.72)');
+      eg.addColorStop(0.68, accentHex);
+      eg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(0, -10, r + 26, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (ornament === 'crown') {
+      // Floating gilded imperial astral crown hovering above the boss head
+      const cy = -hitRadius - 24 + Math.sin(time * 3.2) * 4;
+      ctx.fillStyle = '#FACC15';
+      ctx.strokeStyle = '#FFFDF0';
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.moveTo(-36, cy + 16);
+      ctx.lineTo(-42, cy - 8);
+      ctx.lineTo(-18, cy + 4);
+      ctx.lineTo(0, cy - 18);
+      ctx.lineTo(18, cy + 4);
+      ctx.lineTo(42, cy - 8);
+      ctx.lineTo(36, cy + 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ornament === 'spires') {
+      // Floating vertical crystal/monolith spires framing both sides
+      ctx.fillStyle = accentHex;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.8;
+      ctx.globalAlpha = 0.78;
+      for (const side of [-1, 1]) {
+        for (let k = 0; k < 2; k++) {
+          const sx = side * (hitRadius + 6 + k * 18);
+          const sy = -44 + k * 24 + Math.sin(time * 3 + k + side) * 6;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - 22);
+          ctx.lineTo(sx + 8, sy);
+          ctx.lineTo(sx, sy + 18);
+          ctx.lineTo(sx - 8, sy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    } else if (ornament === 'petals') {
+      // Orbiting blossom petal ring drifting around the boss
+      for (let i = 0; i < 8; i++) {
+        const a = time * 0.55 + (i * Math.PI * 2) / 8;
+        const px = Math.cos(a) * (r + 12);
+        const py = Math.sin(a) * (r * 0.78) - 10;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(a + Math.PI / 4);
+        ctx.fillStyle = i % 2 === 0 ? '#FBCFE8' : accentHex;
+        ctx.globalAlpha = 0.82;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 10, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (ornament === 'prism') {
+      // Rotating octagonal prism mirror frame
+      ctx.rotate(-time * 0.35);
+      ctx.strokeStyle = '#E0F2FE';
+      ctx.lineWidth = 2.6;
+      ctx.globalAlpha = 0.76;
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI * 2) / 8;
+        const px = Math.cos(a) * (r + 10);
+        const py = Math.sin(a) * (r + 10);
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   private getBossFrameCanvas(

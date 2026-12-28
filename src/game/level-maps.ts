@@ -573,7 +573,7 @@ const NEW_MAP_BLUEPRINTS: MapBlueprint[] = [
     frameColor: '#2B165A',
     tintOverlay: 'rgba(20, 8, 52, 0.22)',
     ambientParticle: 'star',
-    description: 'The ultimate Level 1000 citadel where Nebulord X awaits.',
+    description: 'The ultimate Level 1000 citadel where Astraeon awaits.',
     bgFilter: 'hue-rotate(-36deg) saturate(1.32) contrast(1.06) brightness(0.94)',
   },
 ];

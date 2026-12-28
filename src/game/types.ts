@@ -137,11 +137,15 @@ export interface BossConfig {
     | 'pyrocore'
     | 'nebulord';
   specialAttack?: string;
+  abilityWarning?: string;
+  defenseName?: string;
   cinematicIntro?: boolean;
   worldId: WorldId;
   name: string;
   icon: string;
   portraitUrl: string;
+  portraitFilter?: string;
+  ornament?: 'none' | 'halo' | 'horns' | 'eclipse' | 'crown' | 'spires' | 'petals' | 'prism';
   accentHex: string;
   barGradient: string;
   barBackground: string;
@@ -317,4 +321,5 @@ export interface HudSnapshot {
   bossDefenseName?: string | null;
   bossDefenseReady?: boolean;
   bossDefenseCooldownRatio?: number;
+  bossPortraitFilter?: string | null;
 }

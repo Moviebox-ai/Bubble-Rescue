@@ -1,4 +1,5 @@
 import { spriteAssetUrl, TOTAL_LEVELS } from './constants';
+import { BossOrnamentStyle, EXTENDED_BOSS_BY_LEVEL } from './boss-roster-extended';
 import type { WorldId } from './types';
 
 export type BossPersonalityId =
@@ -39,9 +40,13 @@ export interface BossRosterEntry {
   colorPalette: string;
   personality: BossPersonalityId;
   specialAttack: string;
+  abilityWarning?: string;
+  defenseName?: string;
   hitReactionType: string;
   characterImageFile: string;
   characterImageUrl: string;
+  portraitFilter?: string;
+  ornament?: BossOrnamentStyle;
   accentHex: string;
   barGradient: string;
   barBackground: string;
@@ -317,30 +322,52 @@ export function getBossRosterEntryByLevel(levelNumber: number): BossRosterEntry 
     };
   }
 
-  const tierNumeral = ROMAN_TIERS[tier] ?? String(tier + 1);
-  // Smoothly escalating HP across Tiers 2–10: 33 (L110) -> 77 (L990) -> 87 (Grand Finale L1000)
+  // Smoothly escalating HP across levels 110–1000: 33 (L110) -> 77 (L990) -> 87 (Grand Finale L1000)
   const scaledHealth = 32 + Math.ceil((bossIndex - 9) * 0.5) + (levelNumber === TOTAL_LEVELS ? 10 : 0);
   const attackEveryShots = levelNumber === TOTAL_LEVELS ? 1 : 2;
-  const worldId: WorldId =
-    levelNumber <= 250
-      ? 'volcano'
-      : levelNumber <= 400
-      ? 'desert'
-      : levelNumber <= 550
-      ? 'jungle'
-      : levelNumber <= 700
-      ? 'crystal'
-      : levelNumber <= 850
-      ? 'sakura'
-      : 'throne';
+  const ext = EXTENDED_BOSS_BY_LEVEL.get(levelNumber);
 
+  if (ext) {
+    const slug = ext.portraitFile.replace(/\.png$/, '');
+    return {
+      id: `boss-${String(bossIndex + 1).padStart(3, '0')}`,
+      name: ext.name,
+      icon: ext.icon,
+      level: levelNumber,
+      zone: `Levels ${levelNumber - 9}–${levelNumber}`,
+      worldId: ext.worldId,
+      theme: ext.theme,
+      colorPalette: ext.colorPalette,
+      personality: ext.personality,
+      specialAttack: ext.specialAttack,
+      abilityWarning: ext.abilityWarning,
+      defenseName: ext.defenseName,
+      hitReactionType: ext.hitReactionType,
+      characterImageFile: ext.portraitFile,
+      characterImageUrl: spriteAssetUrl(ext.portraitFile),
+      portraitFilter: ext.filterCss,
+      ornament: ext.ornament,
+      accentHex: ext.accentHex,
+      barGradient: ext.barGradient,
+      barBackground: ext.barBackground,
+      cinematicIntro: ext.cinematicIntro,
+      healthConfig: {
+        baseHealth: scaledHealth,
+        attackEveryShots,
+        phaseThresholds: [0.7, 0.4],
+        criticalThreshold: 0.2,
+      },
+      animations: buildAnimationSpec(slug, ext.portraitFile === 'bubble-king-hero.png'),
+    };
+  }
+
+  const tierNumeral = ROMAN_TIERS[tier] ?? String(tier + 1);
   return {
     ...base,
     id: `${base.id}-t${tier + 1}`,
     name: `${base.name} ${tierNumeral}`,
     level: levelNumber,
     zone: `Levels ${levelNumber - 9}–${levelNumber}`,
-    worldId,
     cinematicIntro: levelNumber % 100 === 0 || base.cinematicIntro,
     healthConfig: {
       ...base.healthConfig,

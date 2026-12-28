@@ -630,12 +630,13 @@ export class GameController {
         this.pendingBossAttackDuration > 0 && this.pendingBossAttackTimer > 0
           ? Math.max(0, Math.min(1, 1 - this.pendingBossAttackTimer / this.pendingBossAttackDuration))
           : 0,
-      bossDefenseName: this.bossDefenseProfile?.name ?? null,
+      bossDefenseName: this.level.boss?.defenseName ?? this.bossDefenseProfile?.name ?? null,
       bossDefenseReady: Boolean(this.level.boss && this.bossHealth > 0 && this.bossDefenseCooldown <= 0),
       bossDefenseCooldownRatio:
         this.bossDefenseMaxCooldown > 0
           ? Math.max(0, Math.min(1, this.bossDefenseCooldown / this.bossDefenseMaxCooldown))
           : 0,
+      bossPortraitFilter: this.level.boss?.portraitFilter ?? null,
     };
   }
 
@@ -1545,7 +1546,10 @@ export class GameController {
     const ability = getBossAbilityProfile(boss.personality ?? '');
     const effect = ability?.effect ?? 'burst';
     const title = ability?.title ?? boss.specialAttack ?? 'BOSS ROAR';
-    const warning = ability?.warning ?? (phase === 3 ? 'BOSS ENRAGED!' : `${title.toUpperCase()}!`);
+    const warning =
+      boss.abilityWarning ??
+      ability?.warning ??
+      (phase === 3 ? 'BOSS ENRAGED!' : `${title.toUpperCase()}!`);
 
     // Spawn the boss's unique multi-layered arena ability VFX
     this.bossAbilityVfx.push(
@@ -2572,6 +2576,8 @@ export class GameController {
           name: this.level.boss.name,
           icon: this.level.boss.icon,
           portraitUrl: this.level.boss.portraitUrl,
+          portraitFilter: this.level.boss.portraitFilter,
+          ornament: this.level.boss.ornament,
           accentHex: this.level.boss.accentHex,
           weakColor: this.bossWeakColor,
           x: this.bossX,

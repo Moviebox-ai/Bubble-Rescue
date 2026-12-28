@@ -254,6 +254,7 @@ export function GameplayHud({
               src={hud.bossPortraitUrl ?? spriteAssetUrl('bubble-king-hero.png')}
               alt={hud.bossName}
               referrerPolicy="no-referrer"
+              style={{ filter: hud.bossPortraitFilter ?? undefined }}
               className="w-full h-full object-contain scale-110 drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
             />
           </div>

@@ -342,16 +342,32 @@ test('boss encounters assign 10 unique bosses every 10 levels with increasing he
   assert.equal(getBossConfig(101), undefined);
   assert.equal(getBossConfig(1001), undefined);
 
-  // Verify tiered scaling across levels 110–1000 with Nebulord X Grand Finale
+  // Verify all 100 boss encounters (levels 10–1000) have 100 completely unique names (zero repeated bosses)
+  const all100Names = new Set<string>();
+  for (let lvl = 10; lvl <= 1000; lvl += 10) {
+    const b = getBossConfig(lvl);
+    assert.ok(b, `Expected boss at level ${lvl}`);
+    assert.ok(!all100Names.has(b.name), `Duplicate boss name across 1000 levels at L${lvl}: ${b.name}`);
+    all100Names.add(b.name);
+    if (lvl >= 110) {
+      assert.ok(b.portraitFilter && b.portraitFilter.includes('hue-rotate'), `Expected distinct visual filter at L${lvl}`);
+      assert.ok(b.ornament && b.ornament !== 'none', `Expected distinct silhouette ornament at L${lvl}`);
+      assert.ok(b.defenseName && b.defenseName.length > 0, `Expected custom defense name at L${lvl}`);
+      assert.ok(b.abilityWarning && b.abilityWarning.length > 0, `Expected custom ability warning at L${lvl}`);
+    }
+  }
+  assert.equal(all100Names.size, 100);
+
+  // Verify scaling milestones across levels 110–1000 with Astraeon Grand Finale
   const midBoss = getBossConfig(500);
   assert.ok(midBoss);
-  assert.equal(midBoss.name, 'Nebulord V');
+  assert.equal(midBoss.name, 'Oaxalon');
   assert.ok(midBoss.health > prevHp);
   assert.equal(midBoss.attackEveryShots, 2);
 
   const finalBoss = getBossConfig(1000);
   assert.ok(finalBoss);
-  assert.equal(finalBoss.name, 'Nebulord X');
+  assert.equal(finalBoss.name, 'Astraeon');
   assert.ok(finalBoss.health > midBoss.health);
   assert.equal(finalBoss.attackEveryShots, 1);
   assert.equal(finalBoss.cinematicIntro, true);

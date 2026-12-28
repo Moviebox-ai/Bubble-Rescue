@@ -256,7 +256,7 @@ export const WORLDS: WorldDef[] = [
     secondaryHex: '#7DD3FC',
     frameColor: '#2E2366',
     tintOverlay: 'rgba(16, 12, 48, 0.24)',
-    description: 'The ultimate celestial citadel crowned by Nebulord X at Level 1000.',
+    description: 'The ultimate celestial citadel crowned by Astraeon at Level 1000.',
     ambientParticle: 'star',
   },
 ];
