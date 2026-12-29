@@ -52,7 +52,7 @@ declare global {
  * Official Google AdMob TEST Ad Unit IDs (safe for development & QA).
  * Replace with your real AdMob App/Unit IDs in your Android wrapper before Play Store release.
  */
-export const ADMOB_CONFIG = {
+export const ADMOB_CONFIG = Object.freeze({
   appId: 'ca-app-pub-3940256099942544~3347511713', // Official Android Test App ID
   bannerUnitId: 'ca-app-pub-3940256099942544/6300978111',
   interstitialUnitId: 'ca-app-pub-3940256099942544/1033173712',
@@ -61,11 +61,11 @@ export const ADMOB_CONFIG = {
   rewardedPreviewDurationSec: 5,
   interstitialFrequencyLevels: 3,
   rewardedCooldownMs: 1200,
-} as const;
+} as const);
 
 let lastRewardedCompletedAt = 0;
 
-export const monetizationService = {
+export const monetizationService = Object.freeze({
   isNativeAndroidBridge(): boolean {
     return (
       typeof window !== 'undefined' &&
@@ -258,4 +258,4 @@ export const monetizationService = {
       message: 'Demo cosmetic pack unlocked locally. Wire Google Play Billing SKU "cosmetic_bundle" for production.',
     };
   },
-};
+});

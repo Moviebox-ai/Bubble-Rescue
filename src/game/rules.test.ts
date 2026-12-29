@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveRewardedStateResult } from '../platform/playgama-service';
 import { isHostAllowed, parseAllowedHosts } from '../security/domain-guard';
+import { unwrapSignedSave, wrapSignedSave } from '../security/save-integrity';
 import { AudioManager, shouldPlayBackgroundMusic } from './audio-manager';
 import { hydrateSaveFromStorage } from './save-manager';
 import {
@@ -1209,5 +1210,32 @@ test('AudioManager platform mute gate silences music without losing user prefere
   audio.setPlatformAudioEnabled(true);
   // Music remains stopped until startMusic() is explicitly called again on resume
   assert.equal(audio.isMusicActive(), false);
+});
+
+test('signed save envelope accepts valid/legacy saves and rejects tampered payloads or digests', () => {
+  const payload = JSON.stringify({ highestUnlockedLevel: 7, coins: 250 });
+  const signed = wrapSignedSave(payload);
+
+  const valid = unwrapSignedSave(signed);
+  assert.equal(valid.status, 'valid');
+  assert.deepEqual(valid.data, { highestUnlockedLevel: 7, coins: 250 });
+
+  // Modifying coins without updating signature must fail verification
+  const tamperedObj = JSON.parse(signed) as { v: number; p: string; s: string };
+  tamperedObj.p = JSON.stringify({ highestUnlockedLevel: 7, coins: 999999 });
+  assert.equal(unwrapSignedSave(JSON.stringify(tamperedObj)).status, 'tampered');
+  assert.equal(hydrateSaveFromStorage(JSON.stringify(tamperedObj)).coins, 100);
+
+  // Corrupting signature must fail verification
+  const badSig = { ...JSON.parse(signed), s: '0000000000000000' };
+  assert.equal(unwrapSignedSave(JSON.stringify(badSig)).status, 'tampered');
+
+  // Legacy plain JSON remains accepted for seamless upgrade
+  const legacy = unwrapSignedSave(payload);
+  assert.equal(legacy.status, 'legacy');
+  assert.deepEqual(legacy.data, { highestUnlockedLevel: 7, coins: 250 });
+
+  // Malformed JSON rejected safely
+  assert.equal(unwrapSignedSave('{broken').status, 'invalid');
 });
 

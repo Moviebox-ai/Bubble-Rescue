@@ -13,6 +13,13 @@ if (!existsSync(targetDir)) {
 
 const sourceMaps = [];
 const leakedRawAssets = [];
+const leakedSecrets = [];
+const SECRET_PATTERNS = [
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /\bghp_[A-Za-z0-9]{30,}\b/,
+  /\bgithub_pat_[A-Za-z0-9_]{30,}\b/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+];
 
 function walk(dir) {
   for (const entry of readdirSync(dir)) {
@@ -26,11 +33,23 @@ function walk(dir) {
     if (rel.endsWith('.map')) {
       sourceMaps.push(rel);
     }
+    if (/^\.env/i.test(path.basename(rel))) {
+      leakedSecrets.push(rel);
+    }
     if (/^src\/assets\/images\/(boss_|bubble_king_).+\.jpg$/i.test(rel)) {
       leakedRawAssets.push(rel);
     }
     if (rel === 'src/assets/sprites/boss-manifest-100.json') {
       leakedRawAssets.push(rel);
+    }
+    if (/\.(js|mjs|css|html|json)$/i.test(rel) && st.size <= 3_000_000) {
+      const content = readFileSync(fullPath, 'utf8');
+      for (const pattern of SECRET_PATTERNS) {
+        if (pattern.test(content)) {
+          leakedSecrets.push(`${rel} (matched ${pattern})`);
+          break;
+        }
+      }
     }
   }
 }
@@ -44,6 +63,9 @@ if (leakedRawAssets.length > 0) {
   throw new Error(
     `Unused raw source assets leaked into ${dirArg}: ${leakedRawAssets.join(', ')}`
   );
+}
+if (leakedSecrets.length > 0) {
+  throw new Error(`Potential secret/env leak detected in ${dirArg}: ${leakedSecrets.join(', ')}`);
 }
 
 const indexPath = path.join(targetDir, 'index.html');
@@ -78,5 +100,5 @@ if (requirePlaygama) {
 }
 
 process.stdout.write(
-  `Dist security check passed for ${dirArg} (0 sourcemaps, 0 leaked raw assets${requireRelative ? ', relative paths verified' : ''}${requirePlaygama ? ', Playgama SDK & config verified' : ''}).\n`
+  `Dist security check passed for ${dirArg} (0 sourcemaps, 0 leaked raw assets, 0 leaked secrets${requireRelative ? ', relative paths verified' : ''}${requirePlaygama ? ', Playgama SDK & config verified' : ''}).\n`
 );

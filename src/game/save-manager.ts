@@ -4,6 +4,7 @@ import {
   isPlaygamaPlatformActive,
   savePlaygamaStorage,
 } from '../platform/playgama-service';
+import { unwrapSignedSave, wrapSignedSave } from '../security/save-integrity';
 import {
   AnimalId,
   BubbleSkinId,
@@ -250,16 +251,12 @@ let hydratedPlaygamaSave: SaveData | null = null;
  */
 export function hydrateSaveFromStorage(raw: unknown): SaveData {
   const today = getTodayKey();
-  if (raw === null || raw === undefined || raw === '') {
+  const unwrapped = unwrapSignedSave(raw);
+  if (unwrapped.status === 'tampered' || unwrapped.status === 'invalid' || !unwrapped.data) {
     hydratedPlaygamaSave = createDefaultSave(today);
     return hydratedPlaygamaSave;
   }
-  try {
-    const parsed: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    hydratedPlaygamaSave = sanitizeSaveData(parsed, today);
-  } catch {
-    hydratedPlaygamaSave = createDefaultSave(today);
-  }
+  hydratedPlaygamaSave = sanitizeSaveData(unwrapped.data, today);
   return hydratedPlaygamaSave;
 }
 
@@ -277,8 +274,11 @@ export function loadSave(): SaveData {
     if (!storage) return fallback;
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return fallback;
-    const parsed: unknown = JSON.parse(raw);
-    return sanitizeSaveData(parsed, today);
+    const unwrapped = unwrapSignedSave(raw);
+    if (unwrapped.status === 'tampered' || unwrapped.status === 'invalid' || !unwrapped.data) {
+      return fallback;
+    }
+    return sanitizeSaveData(unwrapped.data, today);
   } catch {
     return fallback;
   }
@@ -287,18 +287,18 @@ export function loadSave(): SaveData {
 export function persistSave(data: SaveData): void {
   if (typeof window === 'undefined') return;
   const sanitized = sanitizeSaveData(data);
-  const serialized = JSON.stringify(sanitized);
+  const signedPayload = wrapSignedSave(JSON.stringify(sanitized));
 
   if (isPlaygamaPlatformActive()) {
     hydratedPlaygamaSave = sanitized;
-    void savePlaygamaStorage(STORAGE_KEY, serialized);
+    void savePlaygamaStorage(STORAGE_KEY, signedPayload);
     return;
   }
 
   try {
     const storage = window.localStorage;
     if (!storage) return;
-    storage.setItem(STORAGE_KEY, serialized);
+    storage.setItem(STORAGE_KEY, signedPayload);
   } catch {
     // Storage quota or privacy mode fallback
   }
