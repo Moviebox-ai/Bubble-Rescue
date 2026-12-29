@@ -2,6 +2,12 @@ node_modules/
 build/
 dist/
 dist-playgama/
+release/
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/www/
 coverage/
 .DS_Store
 *.log
