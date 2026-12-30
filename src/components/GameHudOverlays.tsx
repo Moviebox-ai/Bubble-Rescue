@@ -259,7 +259,7 @@ export function GameplayHud({
             }}
           >
             <img
-              src={hud.bossPortraitUrl ?? spriteAssetUrl('bubble-king-hero.png')}
+              src={hud.bossPortraitUrl ?? spriteAssetUrl('bubble-king-hero.webp')}
               alt={hud.bossName}
               referrerPolicy="no-referrer"
               style={{ filter: hud.bossPortraitFilter ?? undefined }}

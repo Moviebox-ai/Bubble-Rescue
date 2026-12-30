@@ -38,7 +38,7 @@ import {
   WORLDS,
 } from './constants';
 import { createLevelAttempt, getLevelConfig } from './level-manager';
-import { getMapBackgroundUrls, getMapForLevel } from './level-maps';
+import { getMapForLevel } from './level-maps';
 import {
   BOSS_ARENA_X,
   BOSS_ARENA_Y,
@@ -278,10 +278,6 @@ export class GameController {
       });
     }
 
-    for (const url of getMapBackgroundUrls()) {
-      this.renderer.preloadWorldBackground(url);
-    }
-
     this.attachEvents();
     this.syncCanvasSize();
     this.startLoop();
@@ -313,6 +309,13 @@ export class GameController {
     }
   ): void {
     this.level = createLevelAttempt(levelNumber);
+    this.renderer.preloadWorldBackground(getMapForLevel(levelNumber).backgroundUrl);
+    if (levelNumber < 1000) {
+      this.renderer.preloadWorldBackground(getMapForLevel(levelNumber + 1).backgroundUrl);
+    }
+    if (this.level.boss) {
+      this.renderer.preloadBossAssets(this.level.boss.portraitUrl, this.level.boss.personality);
+    }
     this.grid.clear();
     this.nextId = 1;
     this.bossArenaAnimals = [];

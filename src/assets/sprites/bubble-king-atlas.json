@@ -2,7 +2,7 @@
   "character": "Bubble King",
   "version": "1.0.0",
   "format": "RGBA8888 PNG (true alpha transparency)",
-  "heroPortrait": "/src/assets/sprites/bubble-king-hero.png",
+  "heroPortrait": "/src/assets/sprites/bubble-king-hero.webp",
   "heroSize": {
     "width": 1024,
     "height": 1024
@@ -19,7 +19,7 @@
     "idle": {
       "id": "idle",
       "label": "Idle",
-      "file": "/src/assets/sprites/bubble-king-idle.png",
+      "file": "/src/assets/sprites/bubble-king-idle.webp",
       "sheetWidth": 1536,
       "sheetHeight": 1024,
       "frameWidth": 512,
@@ -114,7 +114,7 @@
     "attack": {
       "id": "attack",
       "label": "Attack",
-      "file": "/src/assets/sprites/bubble-king-attack.png",
+      "file": "/src/assets/sprites/bubble-king-attack.webp",
       "sheetWidth": 1536,
       "sheetHeight": 1024,
       "frameWidth": 512,
@@ -209,7 +209,7 @@
     "damage": {
       "id": "damage",
       "label": "Damage",
-      "file": "/src/assets/sprites/bubble-king-damage.png",
+      "file": "/src/assets/sprites/bubble-king-damage.webp",
       "sheetWidth": 1536,
       "sheetHeight": 1024,
       "frameWidth": 512,
@@ -304,7 +304,7 @@
     "special": {
       "id": "special",
       "label": "Special Attack",
-      "file": "/src/assets/sprites/bubble-king-special.png",
+      "file": "/src/assets/sprites/bubble-king-special.webp",
       "sheetWidth": 1536,
       "sheetHeight": 1024,
       "frameWidth": 512,
@@ -399,7 +399,7 @@
     "death": {
       "id": "death",
       "label": "Death",
-      "file": "/src/assets/sprites/bubble-king-death.png",
+      "file": "/src/assets/sprites/bubble-king-death.webp",
       "sheetWidth": 1536,
       "sheetHeight": 1024,
       "frameWidth": 512,

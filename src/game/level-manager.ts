@@ -46,7 +46,7 @@ export const WORLD_BOSS_DEFS: Record<
   forest: {
     name: 'Bubble King',
     icon: '👑',
-    portraitUrl: spriteAssetUrl('bubble-king-hero.png'),
+    portraitUrl: spriteAssetUrl('bubble-king-hero.webp'),
     accentHex: '#A855F7',
     barGradient: 'linear-gradient(90deg, #a855f7 0%, #ec4899 55%, #ffca1a 100%)',
     barBackground: 'linear-gradient(180deg, rgba(61,27,118,0.95) 0%, rgba(33,15,69,0.95) 100%)',
@@ -54,7 +54,7 @@ export const WORLD_BOSS_DEFS: Record<
   ocean: {
     name: 'Abyssal Kraken',
     icon: '🐙',
-    portraitUrl: spriteAssetUrl('boss-ocean-kraken.png'),
+    portraitUrl: spriteAssetUrl('boss-ocean-kraken.webp'),
     accentHex: '#06B6D4',
     barGradient: 'linear-gradient(90deg, #0ea5e9 0%, #06b6d4 52%, #a855f7 100%)',
     barBackground: 'linear-gradient(180deg, rgba(12,48,96,0.95) 0%, rgba(9,26,64,0.95) 100%)',
@@ -62,7 +62,7 @@ export const WORLD_BOSS_DEFS: Record<
   snow: {
     name: 'Frost Colossus',
     icon: '❄️',
-    portraitUrl: spriteAssetUrl('boss-snow-colossus.png'),
+    portraitUrl: spriteAssetUrl('boss-snow-colossus.webp'),
     accentHex: '#38BDF8',
     barGradient: 'linear-gradient(90deg, #38bdf8 0%, #a5f3fc 52%, #6366f1 100%)',
     barBackground: 'linear-gradient(180deg, rgba(22,56,99,0.95) 0%, rgba(16,32,64,0.95) 100%)',
@@ -70,7 +70,7 @@ export const WORLD_BOSS_DEFS: Record<
   candy: {
     name: 'Gummy Monarch',
     icon: '🍬',
-    portraitUrl: spriteAssetUrl('boss-candy-monarch.png'),
+    portraitUrl: spriteAssetUrl('boss-candy-monarch.webp'),
     accentHex: '#F43F5E',
     barGradient: 'linear-gradient(90deg, #f43f5e 0%, #f472b6 55%, #facc15 100%)',
     barBackground: 'linear-gradient(180deg, rgba(122,22,68,0.95) 0%, rgba(72,14,44,0.95) 100%)',
@@ -78,7 +78,7 @@ export const WORLD_BOSS_DEFS: Record<
   galaxy: {
     name: 'Cosmic Sentinel',
     icon: '🌌',
-    portraitUrl: spriteAssetUrl('boss-galaxy-sentinel.png'),
+    portraitUrl: spriteAssetUrl('boss-galaxy-sentinel.webp'),
     accentHex: '#E879F9',
     barGradient: 'linear-gradient(90deg, #6366f1 0%, #e879f9 55%, #fbbf24 100%)',
     barBackground: 'linear-gradient(180deg, rgba(36,18,86,0.95) 0%, rgba(16,10,48,0.95) 100%)',
@@ -86,7 +86,7 @@ export const WORLD_BOSS_DEFS: Record<
   volcano: {
     name: 'Emberjaw',
     icon: '🔥',
-    portraitUrl: spriteAssetUrl('boss-emberjaw.png'),
+    portraitUrl: spriteAssetUrl('boss-emberjaw.webp'),
     accentHex: '#F97316',
     barGradient: 'linear-gradient(90deg, #ea580c 0%, #ef4444 55%, #facc15 100%)',
     barBackground: 'linear-gradient(180deg, rgba(68,20,10,0.95) 0%, rgba(32,10,6,0.95) 100%)',
@@ -94,7 +94,7 @@ export const WORLD_BOSS_DEFS: Record<
   desert: {
     name: 'Gravok',
     icon: '🪨',
-    portraitUrl: spriteAssetUrl('boss-gravok.png'),
+    portraitUrl: spriteAssetUrl('boss-gravok.webp'),
     accentHex: '#EAB308',
     barGradient: 'linear-gradient(90deg, #a16207 0%, #f59e0b 55%, #fde047 100%)',
     barBackground: 'linear-gradient(180deg, rgba(64,44,12,0.95) 0%, rgba(32,22,8,0.95) 100%)',
@@ -102,7 +102,7 @@ export const WORLD_BOSS_DEFS: Record<
   jungle: {
     name: 'Glopzilla',
     icon: '🧪',
-    portraitUrl: spriteAssetUrl('boss-glopzilla.png'),
+    portraitUrl: spriteAssetUrl('boss-glopzilla.webp'),
     accentHex: '#10B981',
     barGradient: 'linear-gradient(90deg, #059669 0%, #84cc16 52%, #a855f7 100%)',
     barBackground: 'linear-gradient(180deg, rgba(16,52,32,0.95) 0%, rgba(12,32,22,0.95) 100%)',
@@ -110,7 +110,7 @@ export const WORLD_BOSS_DEFS: Record<
   crystal: {
     name: 'Cryonix',
     icon: '❄️',
-    portraitUrl: spriteAssetUrl('boss-snow-colossus.png'),
+    portraitUrl: spriteAssetUrl('boss-snow-colossus.webp'),
     accentHex: '#06B6D4',
     barGradient: 'linear-gradient(90deg, #06b6d4 0%, #818cf8 55%, #f0abfc 100%)',
     barBackground: 'linear-gradient(180deg, rgba(22,30,78,0.95) 0%, rgba(14,16,48,0.95) 100%)',
@@ -118,7 +118,7 @@ export const WORLD_BOSS_DEFS: Record<
   sakura: {
     name: 'Voidmancer',
     icon: '🔮',
-    portraitUrl: spriteAssetUrl('boss-voidmancer.png'),
+    portraitUrl: spriteAssetUrl('boss-voidmancer.webp'),
     accentHex: '#F472B6',
     barGradient: 'linear-gradient(90deg, #ec4899 0%, #f472b6 55%, #fde047 100%)',
     barBackground: 'linear-gradient(180deg, rgba(72,22,48,0.95) 0%, rgba(36,12,28,0.95) 100%)',
@@ -126,7 +126,7 @@ export const WORLD_BOSS_DEFS: Record<
   throne: {
     name: 'Nebulord',
     icon: '🌌',
-    portraitUrl: spriteAssetUrl('boss-galaxy-sentinel.png'),
+    portraitUrl: spriteAssetUrl('boss-galaxy-sentinel.webp'),
     accentHex: '#A855F7',
     barGradient: 'linear-gradient(90deg, #4f46e5 0%, #e879f9 38%, #38bdf8 70%, #fde047 100%)',
     barBackground: 'linear-gradient(180deg, rgba(28,16,76,0.96) 0%, rgba(12,8,38,0.96) 100%)',

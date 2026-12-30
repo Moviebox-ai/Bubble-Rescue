@@ -14,11 +14,11 @@ export const GUBLOO_PALETTE = [
 ] as const;
 
 export const GUBLOO_ASSETS = {
-  mascot: brandAsset('gubloo_mascot_1798215678533.jpg'),
-  appIcon: brandAsset('gubloo_app_icon_1798215678327.jpg'),
-  featureBanner: brandAsset('gubloo_feature_banner_1798215680691.jpg'),
-  heroSplash: brandAsset('gubloo_hero_splash_1798215678458.jpg'),
-  socialAvatar: brandAsset('gubloo_social_avatar_1798215679111.jpg'),
+  mascot: brandAsset('gubloo_mascot_1798215678533.webp'),
+  appIcon: brandAsset('gubloo_app_icon_1798215678327.webp'),
+  featureBanner: brandAsset('gubloo_feature_banner_1798215680691.webp'),
+  heroSplash: brandAsset('gubloo_hero_splash_1798215678458.webp'),
+  socialAvatar: brandAsset('gubloo_social_avatar_1798215679111.webp'),
 } as const;
 
 export interface GublooWordmarkProps {

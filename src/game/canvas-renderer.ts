@@ -224,35 +224,22 @@ export class CanvasRenderer {
         alt: i % 2 === 1,
       });
     }
-    this.preloadBossSprites();
   }
 
-  private preloadBossSprites(): void {
+  public preloadBossAssets(portraitUrl?: string | null, personality?: string | null): void {
     if (typeof Image === 'undefined') return;
-    for (const sheet of BUBBLE_KING_SHEETS) {
-      if (this.bossSheets.has(sheet.id)) continue;
-      const img = new Image();
-      img.src = sheet.fileUrl;
-      this.bossSheets.set(sheet.id, img);
+    if (personality === 'bubble_king') {
+      for (const sheet of BUBBLE_KING_SHEETS) {
+        if (this.bossSheets.has(sheet.id)) continue;
+        const img = new Image();
+        img.src = sheet.fileUrl;
+        this.bossSheets.set(sheet.id, img);
+      }
     }
-    const worldBossUrls = [
-      spriteAssetUrl('bubble-king-hero.png'),
-      spriteAssetUrl('boss-emberjaw.png'),
-      spriteAssetUrl('boss-voltix.png'),
-      spriteAssetUrl('boss-glopzilla.png'),
-      spriteAssetUrl('boss-snow-colossus.png'),
-      spriteAssetUrl('boss-voidmancer.png'),
-      spriteAssetUrl('boss-ocean-kraken.png'),
-      spriteAssetUrl('boss-gravok.png'),
-      spriteAssetUrl('boss-pyrocore.png'),
-      spriteAssetUrl('boss-galaxy-sentinel.png'),
-      spriteAssetUrl('boss-candy-monarch.png'),
-    ];
-    for (const url of worldBossUrls) {
-      if (this.bossPortraits.has(url)) continue;
+    if (portraitUrl && !this.bossPortraits.has(portraitUrl)) {
       const img = new Image();
-      img.src = url;
-      this.bossPortraits.set(url, img);
+      img.src = portraitUrl;
+      this.bossPortraits.set(portraitUrl, img);
     }
   }
 

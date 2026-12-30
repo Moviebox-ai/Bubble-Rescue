@@ -308,7 +308,7 @@ test('boss encounters assign 10 unique bosses every 10 levels with increasing he
     if (boss) {
       assert.ok(boss.name.length > 0);
       assert.ok(boss.icon.length > 0);
-      assert.ok(boss.portraitUrl.endsWith('.png'));
+      assert.ok(boss.portraitUrl.endsWith('.webp'));
       assert.ok(boss.health > prevHp, `Boss HP must strictly increase at level ${level}: ${boss.health} <= ${prevHp}`);
       prevHp = boss.health;
       assert.ok(boss.specialAttack && boss.specialAttack.length > 0);
@@ -332,7 +332,7 @@ test('boss encounters assign 10 unique bosses every 10 levels with increasing he
   assert.equal(seenPortraits.size, 10);
   assert.equal(seenPersonalities.size, 10);
   assert.equal(BOSS_ROSTER_100.length, 10);
-  assert.ok(PRESERVED_LEGACY_BOSS_ASSETS.includes('src/assets/sprites/boss-candy-monarch.png'));
+  assert.ok(PRESERVED_LEGACY_BOSS_ASSETS.includes('src/assets/sprites/boss-candy-monarch.webp'));
 
   for (const entry of BOSS_ROSTER_100) {
     assert.equal(entry.animations.length, 7, `${entry.name} must catalog all 7 animation states`);
@@ -776,14 +776,14 @@ test('Bubble King animation stepper wraps looping sheets and stops on death fina
 });
 
 test('resolveAssetUrl builds valid root and GitHub Pages subpath URLs', () => {
-  assert.equal(resolveAssetUrl('src/assets/sprites/bubble-king-idle.png', '/'), '/src/assets/sprites/bubble-king-idle.png');
+  assert.equal(resolveAssetUrl('src/assets/sprites/bubble-king-idle.webp', '/'), '/src/assets/sprites/bubble-king-idle.webp');
   assert.equal(
-    resolveAssetUrl('src/assets/sprites/bubble-king-idle.png', '/Bubble-Rescue/'),
-    '/Bubble-Rescue/src/assets/sprites/bubble-king-idle.png'
+    resolveAssetUrl('src/assets/sprites/bubble-king-idle.webp', '/Bubble-Rescue/'),
+    '/Bubble-Rescue/src/assets/sprites/bubble-king-idle.webp'
   );
   assert.equal(
-    resolveAssetUrl('/src/assets/sprites/boss-ocean-kraken.png', '/Bubble-Rescue'),
-    '/Bubble-Rescue/src/assets/sprites/boss-ocean-kraken.png'
+    resolveAssetUrl('/src/assets/sprites/boss-ocean-kraken.webp', '/Bubble-Rescue'),
+    '/Bubble-Rescue/src/assets/sprites/boss-ocean-kraken.webp'
   );
   for (const sheet of BUBBLE_KING_SHEETS) {
     assert.ok(sheet.fileUrl.endsWith(`src/assets/sprites/${sheet.fileName}`));
@@ -1162,12 +1162,12 @@ test('domain guard allows all hosts when unset and enforces exact/subdomain matc
 
 test('resolveAssetUrl supports relative Playgama base path', () => {
   assert.equal(
-    resolveAssetUrl('src/assets/sprites/bubble-king-idle.png', './'),
-    './src/assets/sprites/bubble-king-idle.png'
+    resolveAssetUrl('src/assets/sprites/bubble-king-idle.webp', './'),
+    './src/assets/sprites/bubble-king-idle.webp'
   );
   assert.equal(
-    resolveAssetUrl('/src/assets/images/bg_green_forest_1798210901753.jpg', '.'),
-    './src/assets/images/bg_green_forest_1798210901753.jpg'
+    resolveAssetUrl('/src/assets/images/bg_green_forest_1798210901753.webp', '.'),
+    './src/assets/images/bg_green_forest_1798210901753.webp'
   );
 });
 
