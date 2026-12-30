@@ -1,4 +1,5 @@
 import bridge, {
+  BANNER_POSITION,
   EVENT_NAME,
   INTERSTITIAL_STATE,
   PLATFORM_ID,
@@ -134,6 +135,56 @@ export function isPlaygamaPaused(): boolean {
     return bridge.platform.isPaused === true;
   } catch {
     return false;
+  }
+}
+
+export function resolvePlaygamaBannerAction(
+  currentlyVisible: boolean,
+  nextVisible: boolean,
+  supported: boolean
+): 'show' | 'hide' | 'noop' {
+  if (!nextVisible) {
+    return currentlyVisible ? 'hide' : 'noop';
+  }
+  if (!supported) {
+    return currentlyVisible ? 'hide' : 'noop';
+  }
+  return currentlyVisible ? 'noop' : 'show';
+}
+
+let bannerVisibleRequested = false;
+
+export function isPlaygamaBannerSupported(): boolean {
+  if (!isPlaygamaInitialized()) return false;
+  try {
+    return Boolean(bridge.advertisement.isBannerSupported);
+  } catch {
+    return false;
+  }
+}
+
+export function setPlaygamaBannerVisible(
+  visible: boolean,
+  placement: string = 'menu_banner'
+): void {
+  if (!isPlaygamaPlatformActive()) return;
+  const action = resolvePlaygamaBannerAction(
+    bannerVisibleRequested,
+    visible,
+    isPlaygamaBannerSupported()
+  );
+  if (action === 'noop') return;
+
+  try {
+    if (action === 'show') {
+      bridge.advertisement.showBanner(BANNER_POSITION.BOTTOM, placement);
+      bannerVisibleRequested = true;
+    } else {
+      bridge.advertisement.hideBanner();
+      bannerVisibleRequested = false;
+    }
+  } catch {
+    // Ignore host errors when toggling banners
   }
 }
 

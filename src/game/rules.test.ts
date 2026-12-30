@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveRewardedStateResult } from '../platform/playgama-service';
+import {
+  resolvePlaygamaBannerAction,
+  resolveRewardedStateResult,
+} from '../platform/playgama-service';
 import { isHostAllowed, parseAllowedHosts } from '../security/domain-guard';
 import { unwrapSignedSave, wrapSignedSave } from '../security/save-integrity';
 import {
@@ -1342,6 +1345,15 @@ test('AdMob config uses production IDs and routes native JavascriptInterface rew
       (globalThis as unknown as { window: unknown }).window = prevWindow;
     }
   }
+});
+
+test('Playgama banner transition helper avoids duplicate calls and respects support flag', () => {
+  assert.equal(resolvePlaygamaBannerAction(false, true, true), 'show');
+  assert.equal(resolvePlaygamaBannerAction(true, true, true), 'noop');
+  assert.equal(resolvePlaygamaBannerAction(true, false, true), 'hide');
+  assert.equal(resolvePlaygamaBannerAction(false, false, true), 'noop');
+  assert.equal(resolvePlaygamaBannerAction(false, true, false), 'noop');
+  assert.equal(resolvePlaygamaBannerAction(true, true, false), 'hide');
 });
 
 

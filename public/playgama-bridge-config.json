@@ -14,6 +14,11 @@
         { "id": "refill_powerup" },
         { "id": "extra_moves" }
       ]
+    },
+    "banner": {
+      "placements": [
+        { "id": "menu_banner" }
+      ]
     }
   }
 }

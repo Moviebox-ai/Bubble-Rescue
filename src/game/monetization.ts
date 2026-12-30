@@ -19,6 +19,7 @@ import {
   isPlaygamaInterstitialSupported,
   isPlaygamaPlatformActive,
   isPlaygamaRewardedSupported,
+  setPlaygamaBannerVisible,
   showPlaygamaInterstitial,
   showPlaygamaRewarded,
 } from '../platform/playgama-service';
@@ -148,13 +149,19 @@ export const monetizationService = Object.freeze({
   },
 
   setBannerVisible(visible: boolean, adsRemoved: boolean): void {
-    if (!this.isNativeAndroidBridge() || !ADMOB_CONFIG.bannerUnitId) return;
     const allow = visible && !adsRemoved;
-    if (typeof window.AndroidAdBridgeNative?.setBannerVisible === 'function') {
-      window.AndroidAdBridgeNative.setBannerVisible(ADMOB_CONFIG.bannerUnitId, allow);
+    if (this.isNativeAndroidBridge()) {
+      if (!ADMOB_CONFIG.bannerUnitId) return;
+      if (typeof window.AndroidAdBridgeNative?.setBannerVisible === 'function') {
+        window.AndroidAdBridgeNative.setBannerVisible(ADMOB_CONFIG.bannerUnitId, allow);
+        return;
+      }
+      window.AndroidAdBridge?.setBannerVisible?.(ADMOB_CONFIG.bannerUnitId, allow);
       return;
     }
-    window.AndroidAdBridge?.setBannerVisible?.(ADMOB_CONFIG.bannerUnitId, allow);
+    if (isPlaygamaPlatformActive()) {
+      setPlaygamaBannerVisible(allow, 'menu_banner');
+    }
   },
 
   /**
