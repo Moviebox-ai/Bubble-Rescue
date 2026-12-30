@@ -1274,10 +1274,10 @@ test('AudioManager switches cleanly between normal and boss music modes', () => 
 
 test('AdMob config uses production IDs and routes native JavascriptInterface rewarded callbacks', async () => {
   assert.equal(ADMOB_CONFIG.appId, 'ca-app-pub-5703232582358249~8838465731');
-  assert.equal(ADMOB_CONFIG.bannerUnitId, 'ca-app-pub-5703232582358249/6861314289');
+  assert.equal(ADMOB_CONFIG.bannerUnitId, 'ca-app-pub-5703232582358249/4864250061');
   assert.equal(ADMOB_CONFIG.interstitialUnitId, '');
-  assert.equal(ADMOB_CONFIG.rewardedPowerUpUnitId, 'ca-app-pub-5703232582358249/4864250061');
-  assert.equal(ADMOB_CONFIG.rewardedExtraMovesUnitId, 'ca-app-pub-5703232582358249/4864250061');
+  assert.equal(ADMOB_CONFIG.rewardedPowerUpUnitId, 'ca-app-pub-5703232582358249/6861314289');
+  assert.equal(ADMOB_CONFIG.rewardedExtraMovesUnitId, 'ca-app-pub-5703232582358249/6861314289');
   assert.equal(isUsingTestAdMobIds(), false);
 
   const prevWindow = (globalThis as unknown as { window?: unknown }).window;
@@ -1314,7 +1314,7 @@ test('AdMob config uses production IDs and routes native JavascriptInterface rew
     assert.equal(monetizationService.isNativeAndroidBridge(), true);
 
     monetizationService.setBannerVisible(true, false);
-    assert.equal(capturedBannerUnit, 'ca-app-pub-5703232582358249/6861314289');
+    assert.equal(capturedBannerUnit, 'ca-app-pub-5703232582358249/4864250061');
     assert.equal(capturedBannerVisible, true);
 
     monetizationService.setBannerVisible(true, true);
@@ -1329,7 +1329,7 @@ test('AdMob config uses production IDs and routes native JavascriptInterface rew
     assert.ok(granted);
     assert.equal(granted.completed, true);
     assert.equal(granted.isBrowserStub, false);
-    assert.equal(capturedRewardedUnit, 'ca-app-pub-5703232582358249/4864250061');
+    assert.equal(capturedRewardedUnit, 'ca-app-pub-5703232582358249/6861314289');
 
     const skipped = await monetizationService.tryRewardedAd('extra_moves');
     assert.ok(skipped);
