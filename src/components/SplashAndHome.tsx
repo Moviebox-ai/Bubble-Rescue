@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_DEVELOPER_NAME, subscribeDeveloperCredit } from '../firebase';
 import { WORLDS } from '../game/constants';
 import { SaveData } from '../game/types';
+import { Translations } from '../i18n/translations';
 import { AnimalSvg } from './AnimalSvg';
 import {
   BubbleRescueAdventureBanner,
@@ -119,6 +120,7 @@ export function SplashScreen({ progress }: SplashScreenProps) {
 
 interface HomeScreenProps {
   save: SaveData;
+  t: Translations;
   totalStars: number;
   dailyClaimable: boolean;
   onPlay: () => void;
@@ -132,6 +134,7 @@ interface HomeScreenProps {
 
 export function HomeScreen({
   save,
+  t,
   totalStars,
   dailyClaimable,
   onPlay,
@@ -302,7 +305,7 @@ export function HomeScreen({
             className="btn-toy btn-primary-green w-full py-4 px-8 text-2xl rounded-2xl whitespace-nowrap"
           >
             <Play className="w-6 h-6 fill-current" aria-hidden="true" />
-            Play Level {save.highestUnlockedLevel}
+            {t.playLevel(save.highestUnlockedLevel)}
           </button>
 
           <div className="grid grid-cols-3 gap-2.5 w-full">
@@ -312,7 +315,7 @@ export function HomeScreen({
               className="btn-toy btn-primary-sky flex-col py-2.5 px-2 text-xs sm:text-sm gap-1 whitespace-nowrap"
             >
               <Map className="w-5 h-5" aria-hidden="true" />
-              Worlds
+              {t.worlds}
             </button>
             <button
               type="button"
@@ -320,7 +323,7 @@ export function HomeScreen({
               className="btn-toy btn-cream flex-col py-2.5 px-2 text-xs sm:text-sm gap-1 whitespace-nowrap"
             >
               <Heart className="w-5 h-5 text-rose-500 fill-rose-400" aria-hidden="true" />
-              Friends
+              {t.friends}
             </button>
             <button
               type="button"
@@ -328,7 +331,7 @@ export function HomeScreen({
               className="btn-toy btn-primary-gold flex-col py-2.5 px-2 text-xs sm:text-sm gap-1 whitespace-nowrap relative"
             >
               <Gift className="w-5 h-5" aria-hidden="true" />
-              Rewards
+              {t.rewards}
               {dailyClaimable && (
                 <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 border-2 border-white text-[10px] text-white font-bold flex items-center justify-center">
                   !

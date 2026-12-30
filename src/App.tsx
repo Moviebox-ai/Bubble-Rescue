@@ -17,14 +17,21 @@ import { GameController } from './game/game';
 import { monetizationService, RewardedPlacement } from './game/monetization';
 import { logAnalyticsEvent } from './firebase';
 import {
+  getPlaygamaLanguage,
   isPlaygamaAudioEnabled,
   isPlaygamaPaused,
+  isPlaygamaPlatformActive,
   PLATFORM_MESSAGE,
   reportPlaygamaLoadingProgress,
   sendPlaygamaGameReady,
   sendPlaygamaMessage,
   subscribePlaygamaPlatformEvents,
 } from './platform/playgama-service';
+import {
+  nextLanguagePreference,
+  resolveAppLanguage,
+  TRANSLATIONS,
+} from './i18n/translations';
 import {
   adjustPowerUpStock,
   canClaimDailyLogin,
@@ -310,6 +317,10 @@ export default function App() {
   const requestRewardedAd = useCallback(
     async (placement: RewardedPlacement, powerUpType?: PowerUpType) => {
       if (isWatchingAd || pendingAd) return;
+      if (monetizationService.isRewardedAdUnavailableOnHost()) {
+        showToast(TRANSLATIONS[resolveAppLanguage(saveRef.current.settings.language)].rewardedUnavailable);
+        return;
+      }
       if (!monetizationService.canShowRewardedNow()) {
         showToast('Please wait a moment before watching another ad.');
         return;
@@ -758,6 +769,41 @@ export default function App() {
     showToast('Saved progress reset.');
   }, [showToast]);
 
+  const handleCycleLanguage = useCallback(() => {
+    setSave((prev) => {
+      const next: SaveData = {
+        ...prev,
+        settings: {
+          ...prev.settings,
+          language: nextLanguagePreference(prev.settings.language),
+        },
+      };
+      saveRef.current = next;
+      persistSave(next);
+      return next;
+    });
+    audioRef.current?.playClick();
+  }, []);
+
+  const appLanguage = useMemo(
+    () =>
+      resolveAppLanguage(
+        save.settings.language,
+        isPlaygamaPlatformActive() ? getPlaygamaLanguage() : undefined,
+        typeof navigator !== 'undefined' ? navigator.language : undefined
+      ),
+    [save.settings.language]
+  );
+  const t = TRANSLATIONS[appLanguage];
+  const isPlaygamaHost = isPlaygamaPlatformActive();
+  const rewardedAdsAvailable = !monetizationService.isRewardedAdUnavailableOnHost();
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = appLanguage;
+    }
+  }, [appLanguage]);
+
   const totalStars = getTotalStars(save);
   const dailyClaimable =
     canClaimDailyLogin(save) ||
@@ -771,6 +817,7 @@ export default function App() {
       {screen === 'home' && (
         <HomeScreen
           save={save}
+          t={t}
           totalStars={totalStars}
           dailyClaimable={dailyClaimable}
           onPlay={() => startLevel(save.highestUnlockedLevel)}
@@ -846,6 +893,8 @@ export default function App() {
             hud={hud}
             coins={save.coins}
             soundEnabled={save.settings.soundEnabled}
+            t={t}
+            rewardedAdsAvailable={rewardedAdsAvailable}
             onPause={() => controllerRef.current?.setPhase('paused')}
             onRestart={handleRestartLevel}
             onToggleSound={handleToggleSound}
@@ -859,6 +908,7 @@ export default function App() {
               score={hud.score}
               soundEnabled={save.settings.soundEnabled}
               musicEnabled={save.settings.musicEnabled}
+              t={t}
               onToggleSound={handleToggleSound}
               onToggleMusic={handleToggleMusic}
               onResume={() => controllerRef.current?.setPhase('playing')}
@@ -872,6 +922,7 @@ export default function App() {
             <VictoryModal
               hud={hud}
               newlyUnlockedAnimals={newlyUnlockedAnimals}
+              t={t}
               onNextLevel={handleNextLevel}
               onReplay={handleRestartLevel}
               onOpenWorlds={() => void handleExitToMenu('worlds')}
@@ -882,6 +933,9 @@ export default function App() {
             <GameOverModal
               hud={hud}
               isWatchingAd={isWatchingAd}
+              t={t}
+              rewardedAdsAvailable={rewardedAdsAvailable}
+              isPlaygamaHost={isPlaygamaHost}
               onWatchAdExtraMoves={handleWatchAdExtraMoves}
               onRetry={() => void handleRetryFromGameOver()}
               onOpenWorlds={() => void handleExitToMenu('worlds')}
@@ -893,9 +947,11 @@ export default function App() {
       {settingsOpen && (
         <SettingsModal
           save={save}
+          t={t}
           onToggleSound={handleToggleSound}
           onToggleMusic={handleToggleMusic}
           onToggleSymbols={handleToggleSymbols}
+          onCycleLanguage={handleCycleLanguage}
           onPurchaseRemoveAds={handlePurchaseRemoveAds}
           onResetProgress={handleResetProgress}
           onClose={() => {

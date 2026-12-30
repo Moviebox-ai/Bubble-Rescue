@@ -2,8 +2,8 @@
 
 @layer base {
   :root {
-    --font-display: 'Fredoka', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif;
-    --font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
+    --font-display: 'Fredoka', 'Noto Sans Devanagari', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif;
+    --font-body: 'Nunito', 'Noto Sans Devanagari', ui-rounded, system-ui, sans-serif;
     --cream: #fffaf0;
     --cream-deep: #f5ead6;
     --wood: #5b3a24;

@@ -98,6 +98,9 @@ if (requirePlaygama) {
   if (!html.includes('playgama-bridge.js')) {
     throw new Error(`playgama-bridge.js script tag missing from ${dirArg}/index.html`);
   }
+  if (/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(html)) {
+    throw new Error(`External Google Fonts reference found in ${dirArg}/index.html; fonts must be self-hosted for Playgama.`);
+  }
 }
 if (requireEncrypted) {
   const assetsDir = path.join(targetDir, 'assets');

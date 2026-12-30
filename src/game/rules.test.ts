@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { resolveRewardedStateResult } from '../platform/playgama-service';
 import { isHostAllowed, parseAllowedHosts } from '../security/domain-guard';
 import { unwrapSignedSave, wrapSignedSave } from '../security/save-integrity';
+import {
+  detectLanguageFromTag,
+  nextLanguagePreference,
+  resolveAppLanguage,
+} from '../i18n/translations';
 import { AudioManager, shouldPlayBackgroundMusic } from './audio-manager';
 import { hydrateSaveFromStorage } from './save-manager';
 import {
@@ -1237,5 +1242,24 @@ test('signed save envelope accepts valid/legacy saves and rejects tampered paylo
 
   // Malformed JSON rejected safely
   assert.equal(unwrapSignedSave('{broken').status, 'invalid');
+});
+
+test('i18n detects Hindi/English from Playgama platform language and respects user override', () => {
+  assert.equal(detectLanguageFromTag('hi'), 'hi');
+  assert.equal(detectLanguageFromTag('hi-IN'), 'hi');
+  assert.equal(detectLanguageFromTag('hi_IN'), 'hi');
+  assert.equal(detectLanguageFromTag('en-US'), 'en');
+  assert.equal(detectLanguageFromTag('fr'), 'en');
+  assert.equal(detectLanguageFromTag(undefined), 'en');
+
+  assert.equal(resolveAppLanguage('auto', 'hi', 'en-US'), 'hi');
+  assert.equal(resolveAppLanguage('auto', 'en', 'hi-IN'), 'en');
+  assert.equal(resolveAppLanguage('auto', undefined, 'hi-IN'), 'hi');
+  assert.equal(resolveAppLanguage('en', 'hi', 'hi-IN'), 'en');
+  assert.equal(resolveAppLanguage('hi', 'en', 'en-US'), 'hi');
+
+  assert.equal(nextLanguagePreference('auto'), 'en');
+  assert.equal(nextLanguagePreference('en'), 'hi');
+  assert.equal(nextLanguagePreference('hi'), 'auto');
 });
 

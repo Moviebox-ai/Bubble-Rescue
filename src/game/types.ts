@@ -215,6 +215,7 @@ export interface SaveData {
     soundEnabled: boolean;
     musicEnabled: boolean;
     colorblindSymbols: boolean;
+    language?: 'auto' | 'en' | 'hi';
   };
   monetization: {
     adsRemoved: boolean;

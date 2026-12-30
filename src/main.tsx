@@ -1,4 +1,12 @@
 import {createRoot} from 'react-dom/client';
+import '@fontsource/fredoka/latin-500.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/fredoka/latin-700.css';
+import '@fontsource/nunito/latin-600.css';
+import '@fontsource/nunito/latin-700.css';
+import '@fontsource/nunito/latin-800.css';
+import '@fontsource/noto-sans-devanagari/devanagari-600.css';
+import '@fontsource/noto-sans-devanagari/devanagari-700.css';
 import {hydrateSaveFromStorage, STORAGE_KEY} from './game/save-manager.ts';
 import {
   initPlaygamaBridge,

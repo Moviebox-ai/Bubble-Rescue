@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ANIMALS, BUBBLE_PALETTE, POWER_UPS, spriteAssetUrl, TOTAL_LEVELS } from '../game/constants';
 import { AnimalId, HudSnapshot, PowerUpType } from '../game/types';
+import { Translations } from '../i18n/translations';
 import { AnimalSvg } from './AnimalSvg';
 import { PowerUpIcon } from './PowerUpIcons';
 
@@ -72,6 +73,8 @@ interface GameplayHudProps {
   hud: HudSnapshot;
   coins: number;
   soundEnabled: boolean;
+  t: Translations;
+  rewardedAdsAvailable?: boolean;
   onPause: () => void;
   onRestart: () => void;
   onToggleSound: () => void;
@@ -83,6 +86,8 @@ export function GameplayHud({
   hud,
   coins,
   soundEnabled,
+  t,
+  rewardedAdsAvailable = true,
   onPause,
   onRestart,
   onToggleSound,
@@ -90,6 +95,9 @@ export function GameplayHud({
   onUsePowerUp,
 }: GameplayHudProps) {
   const lowMoves = hud.movesLeft <= 5;
+  const visiblePowerUps = rewardedAdsAvailable
+    ? POWER_UPS
+    : POWER_UPS.filter((pu) => (hud.powerUpInventory[pu.id] ?? 0) > 0);
   return (
     <>
       {/* Top perimeter HUD bar */}
@@ -98,7 +106,7 @@ export function GameplayHud({
         <div className="pointer-events-auto game-hud-plate rounded-xl sm:rounded-2xl px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-3 shrink-0">
           <div>
             <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
-              Lvl
+              {t.lvl}
             </div>
             <div className="font-display font-bold text-sm sm:text-xl text-amber-950 leading-tight tabular-nums">
               {hud.levelNumber}
@@ -107,7 +115,7 @@ export function GameplayHud({
           <div className="w-px h-6 sm:h-7 bg-amber-900/15" aria-hidden="true" />
           <div className="min-w-[46px] sm:min-w-[82px]">
             <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
-              Score
+              {t.score}
             </div>
             <div
               data-testid="hud-score"
@@ -150,7 +158,7 @@ export function GameplayHud({
             <AnimalSvg animal={hud.remainingAnimals[0] ?? 'panda'} className="w-5 h-5 sm:w-7 sm:h-7 shrink-0" happy />
             <div>
               <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
-                Save
+                {t.save}
               </div>
               <div
                 data-testid="hud-rescue"
@@ -163,7 +171,7 @@ export function GameplayHud({
           <div className="w-px h-6 sm:h-7 bg-amber-900/15" aria-hidden="true" />
           <div>
             <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
-              Moves
+              {t.moves}
             </div>
             <div
               data-testid="hud-moves"
@@ -393,15 +401,17 @@ export function GameplayHud({
             className="btn-toy btn-cream px-1.5 sm:px-2 py-1 sm:py-1.5 flex-col gap-0.5 rounded-xl min-w-[44px] min-h-[48px] sm:min-w-[48px] shrink-0"
           >
             <Repeat className="w-4 h-4 text-sky-700" />
-            <span className="text-[8px] sm:text-[9px] font-extrabold leading-none">Swap</span>
+            <span className="text-[8px] sm:text-[9px] font-extrabold leading-none">{t.swap}</span>
           </button>
 
-          <div className="w-px h-7 sm:h-8 bg-amber-900/15 shrink-0" aria-hidden="true" />
+          {visiblePowerUps.length > 0 && (
+            <div className="w-px h-7 sm:h-8 bg-amber-900/15 shrink-0" aria-hidden="true" />
+          )}
 
-          {POWER_UPS.map((pu) => {
+          {visiblePowerUps.map((pu) => {
             const stock = hud.powerUpInventory[pu.id] ?? 0;
             const isUnlocked = hud.unlockedPowerUps.includes(pu.id);
-            const needsAd = !isUnlocked || stock === 0;
+            const needsAd = (!isUnlocked || stock === 0) && rewardedAdsAvailable;
             const isSelected = hud.activeSpecial === pu.id;
             const shortLabel =
               pu.id === 'extra_moves'
@@ -461,7 +471,7 @@ export function GameplayHud({
                       : 'bg-sky-600 text-white'
                   }`}
                 >
-                  {needsAd ? 'AD' : stock}
+                  {needsAd ? t.adBadge : stock}
                 </span>
               </button>
             );
@@ -470,7 +480,7 @@ export function GameplayHud({
         </div>
         {hud.aimBoosterShots > 0 && (
           <div className="mt-1 text-xs font-bold text-amber-50 text-stroke-dark">
-            Extended Aim Guide · {hud.aimBoosterShots} shot{hud.aimBoosterShots === 1 ? '' : 's'} left
+            {t.extendedAimShots(hud.aimBoosterShots)}
           </div>
         )}
       </div>
@@ -483,6 +493,7 @@ interface PauseModalProps {
   score: number;
   soundEnabled: boolean;
   musicEnabled: boolean;
+  t: Translations;
   onToggleSound: () => void;
   onToggleMusic: () => void;
   onResume: () => void;
@@ -496,6 +507,7 @@ export function PauseModal({
   score,
   soundEnabled,
   musicEnabled,
+  t,
   onToggleSound,
   onToggleMusic,
   onResume,
@@ -514,10 +526,10 @@ export function PauseModal({
     >
       <div ref={dialogPanelRef} tabIndex={-1} className="game-panel w-full max-w-xs p-6 text-center animate-pop-in space-y-4">
         <h2 id="pause-title" className="font-display text-3xl font-bold text-amber-950">
-          Paused
+          {t.paused}
         </h2>
         <div className="text-sm font-bold text-amber-900/75 tabular-nums">
-          Level {levelNumber} · Score {score}
+          {t.lvl} {levelNumber} · {t.score} {score}
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <button
@@ -529,7 +541,7 @@ export function PauseModal({
             }`}
           >
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            SFX {soundEnabled ? 'On' : 'Off'}
+            SFX {soundEnabled ? t.on : t.off}
           </button>
           <button
             type="button"
@@ -540,7 +552,7 @@ export function PauseModal({
             }`}
           >
             <Music className="w-4 h-4" />
-            Music {musicEnabled ? 'On' : 'Off'}
+            Music {musicEnabled ? t.on : t.off}
           </button>
         </div>
         <div className="flex flex-col gap-2.5">
@@ -550,7 +562,7 @@ export function PauseModal({
             className="btn-toy btn-primary-green w-full py-3 text-lg"
           >
             <Play className="w-5 h-5 fill-current" />
-            Resume
+            {t.resume}
           </button>
           <button
             type="button"
@@ -558,14 +570,14 @@ export function PauseModal({
             className="btn-toy btn-primary-gold w-full py-2.5 text-base"
           >
             <RefreshCw className="w-4 h-4" />
-            Restart Level
+            {t.restart}
           </button>
           <button
             type="button"
             onClick={onOpenWorlds}
             className="btn-toy btn-primary-sky w-full py-2.5 text-base"
           >
-            World Map
+            {t.worldMap}
           </button>
           <button
             type="button"
@@ -573,7 +585,7 @@ export function PauseModal({
             className="btn-toy btn-cream w-full py-2.5 text-base"
           >
             <Home className="w-4 h-4" />
-            Home
+            {t.home}
           </button>
         </div>
       </div>
@@ -584,6 +596,7 @@ export function PauseModal({
 interface VictoryModalProps {
   hud: HudSnapshot;
   newlyUnlockedAnimals?: AnimalId[];
+  t: Translations;
   onNextLevel: () => void;
   onReplay: () => void;
   onOpenWorlds: () => void;
@@ -592,6 +605,7 @@ interface VictoryModalProps {
 export function VictoryModal({
   hud,
   newlyUnlockedAnimals = [],
+  t,
   onNextLevel,
   onReplay,
   onOpenWorlds,
@@ -610,7 +624,7 @@ export function VictoryModal({
     >
       <div ref={dialogPanelRef} tabIndex={-1} className="game-panel w-full max-w-sm p-6 text-center animate-pop-in space-y-4">
         <h2 id="victory-title" className="font-display text-3xl font-bold text-emerald-700">
-          Level Complete!
+          {hud.bossMaxHealth > 0 ? t.bossDefeated : t.victory}
         </h2>
 
         {/* 3-star rating with warm rotating golden sunburst halo */}
@@ -713,7 +727,7 @@ export function VictoryModal({
               onClick={onNextLevel}
               className="btn-toy btn-primary-green w-full py-3.5 text-lg"
             >
-              Next Level {hud.levelNumber + 1}
+              {t.nextLevel} {hud.levelNumber + 1}
               <ArrowRight className="w-5 h-5" />
             </button>
           ) : (
@@ -722,7 +736,7 @@ export function VictoryModal({
               onClick={onOpenWorlds}
               className="btn-toy btn-primary-green w-full py-3.5 text-lg"
             >
-              Back to Worlds
+              {t.backToWorlds}
             </button>
           )}
           <div className="grid grid-cols-2 gap-2">
@@ -732,14 +746,14 @@ export function VictoryModal({
               className="btn-toy btn-cream py-2.5 text-sm"
             >
               <RefreshCw className="w-4 h-4" />
-              Replay
+              {t.replay}
             </button>
             <button
               type="button"
               onClick={onOpenWorlds}
               className="btn-toy btn-primary-sky py-2.5 text-sm"
             >
-              World Map
+              {t.worldMap}
             </button>
           </div>
         </div>
@@ -751,6 +765,9 @@ export function VictoryModal({
 interface GameOverModalProps {
   hud: HudSnapshot;
   isWatchingAd: boolean;
+  t: Translations;
+  rewardedAdsAvailable?: boolean;
+  isPlaygamaHost?: boolean;
   onWatchAdExtraMoves: () => void;
   onRetry: () => void;
   onOpenWorlds: () => void;
@@ -759,6 +776,9 @@ interface GameOverModalProps {
 export function GameOverModal({
   hud,
   isWatchingAd,
+  t,
+  rewardedAdsAvailable = true,
+  isPlaygamaHost = false,
   onWatchAdExtraMoves,
   onRetry,
   onOpenWorlds,
@@ -774,21 +794,21 @@ export function GameOverModal({
     >
       <div ref={dialogPanelRef} tabIndex={-1} className="game-panel w-full max-w-sm p-6 text-center animate-pop-in space-y-4">
         <h2 id="gameover-title" className="font-display text-3xl font-bold text-rose-600">
-          Out of Moves
+          {t.outOfMoves}
         </h2>
         <p className="text-sm font-semibold text-amber-900/80">
-          Almost there! Keep going to rescue the remaining friends.
+          {t.outOfMovesBody}
         </p>
 
         <div className="grid grid-cols-2 gap-2 text-center bg-white/80 rounded-2xl p-3 border border-amber-200">
           <div>
-            <div className="text-[10px] font-extrabold uppercase text-amber-900/60">Rescued</div>
+            <div className="text-[10px] font-extrabold uppercase text-amber-900/60">{t.rescued}</div>
             <div className="font-display text-xl font-bold text-emerald-700 tabular-nums">
               {hud.rescuedCount}/{hud.rescueTarget}
             </div>
           </div>
           <div>
-            <div className="text-[10px] font-extrabold uppercase text-amber-900/60">Score</div>
+            <div className="text-[10px] font-extrabold uppercase text-amber-900/60">{t.score}</div>
             <div className="font-display text-xl font-bold text-amber-950 tabular-nums">
               {hud.score}
             </div>
@@ -796,7 +816,7 @@ export function GameOverModal({
         </div>
 
         <div className="flex flex-col gap-2.5">
-          {!hud.extraMovesAdUsed && (
+          {!hud.extraMovesAdUsed && rewardedAdsAvailable && (
             <button
               type="button"
               disabled={isWatchingAd}
@@ -804,7 +824,11 @@ export function GameOverModal({
               className="btn-toy btn-primary-gold w-full py-3 text-base"
             >
               <Video className="w-5 h-5" />
-              {isWatchingAd ? 'Granting +5 Moves…' : '+5 Moves (Rewarded Ad Demo)'}
+              {isWatchingAd
+                ? t.grantingMoves
+                : isPlaygamaHost
+                ? t.extraMovesAd
+                : t.extraMovesAdDemo}
             </button>
           )}
           <button
@@ -814,20 +838,20 @@ export function GameOverModal({
             className="btn-toy btn-primary-green w-full py-3 text-lg"
           >
             <RefreshCw className="w-5 h-5" />
-            Retry Level
+            {t.retryLevel}
           </button>
           <button
             type="button"
             onClick={onOpenWorlds}
             className="btn-toy btn-cream w-full py-2.5 text-sm"
           >
-            World Map
+            {t.worldMap}
           </button>
         </div>
 
-        {!hud.extraMovesAdUsed && (
+        {!hud.extraMovesAdUsed && rewardedAdsAvailable && !isPlaygamaHost && (
           <p className="text-[11px] text-amber-900/60">
-            Browser development stub — replace with AdMob RewardedAd in Android wrapper.
+            {t.adStubNote}
           </p>
         )}
       </div>

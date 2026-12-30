@@ -233,6 +233,10 @@ export function sanitizeSaveData(input: unknown, todayKey: string = getTodayKey(
       soundEnabled: typeof rawSettings.soundEnabled === 'boolean' ? rawSettings.soundEnabled : fallback.settings.soundEnabled,
       musicEnabled: typeof rawSettings.musicEnabled === 'boolean' ? rawSettings.musicEnabled : fallback.settings.musicEnabled,
       colorblindSymbols: typeof rawSettings.colorblindSymbols === 'boolean' ? rawSettings.colorblindSymbols : fallback.settings.colorblindSymbols,
+      language:
+        rawSettings.language === 'en' || rawSettings.language === 'hi' || rawSettings.language === 'auto'
+          ? rawSettings.language
+          : 'auto',
     },
     // These client-side flags are not verified purchase entitlements.
     monetization: {
