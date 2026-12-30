@@ -49,19 +49,43 @@ declare global {
 }
 
 /**
- * Official Google AdMob TEST Ad Unit IDs (safe for development & QA).
- * Replace with your real AdMob App/Unit IDs in your Android wrapper before Play Store release.
+ * Google AdMob App/Unit IDs.
+ * Reads production IDs from VITE_ADMOB_* env vars at build time and safely falls
+ * back to Google's official TEST IDs for development & QA.
  */
+const readEnv = (key: string, fallback: string): string => {
+  const val = (typeof import.meta !== 'undefined' && import.meta.env?.[key]) as string | undefined;
+  return val && val.trim().length > 0 ? val.trim() : fallback;
+};
+
+const TEST_ADMOB_PREFIX = 'ca-app-pub-3940256099942544';
+
 export const ADMOB_CONFIG = Object.freeze({
-  appId: 'ca-app-pub-3940256099942544~3347511713', // Official Android Test App ID
-  bannerUnitId: 'ca-app-pub-3940256099942544/6300978111',
-  interstitialUnitId: 'ca-app-pub-3940256099942544/1033173712',
-  rewardedPowerUpUnitId: 'ca-app-pub-3940256099942544/5224354917',
-  rewardedExtraMovesUnitId: 'ca-app-pub-3940256099942544/5224354917',
+  appId: readEnv('VITE_ADMOB_APP_ID', `${TEST_ADMOB_PREFIX}~3347511713`),
+  bannerUnitId: readEnv('VITE_ADMOB_BANNER_UNIT_ID', `${TEST_ADMOB_PREFIX}/6300978111`),
+  interstitialUnitId: readEnv('VITE_ADMOB_INTERSTITIAL_UNIT_ID', `${TEST_ADMOB_PREFIX}/1033173712`),
+  rewardedPowerUpUnitId: readEnv(
+    'VITE_ADMOB_REWARDED_POWERUP_UNIT_ID',
+    `${TEST_ADMOB_PREFIX}/5224354917`
+  ),
+  rewardedExtraMovesUnitId: readEnv(
+    'VITE_ADMOB_REWARDED_EXTRA_MOVES_UNIT_ID',
+    `${TEST_ADMOB_PREFIX}/5224354917`
+  ),
   rewardedPreviewDurationSec: 5,
   interstitialFrequencyLevels: 3,
   rewardedCooldownMs: 1200,
 } as const);
+
+export function isUsingTestAdMobIds(): boolean {
+  return (
+    ADMOB_CONFIG.appId.startsWith(TEST_ADMOB_PREFIX) ||
+    ADMOB_CONFIG.bannerUnitId.startsWith(TEST_ADMOB_PREFIX) ||
+    ADMOB_CONFIG.interstitialUnitId.startsWith(TEST_ADMOB_PREFIX) ||
+    ADMOB_CONFIG.rewardedPowerUpUnitId.startsWith(TEST_ADMOB_PREFIX) ||
+    ADMOB_CONFIG.rewardedExtraMovesUnitId.startsWith(TEST_ADMOB_PREFIX)
+  );
+}
 
 let lastRewardedCompletedAt = 0;
 
