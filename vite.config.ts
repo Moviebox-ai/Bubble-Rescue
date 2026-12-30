@@ -13,6 +13,15 @@ export default defineConfig(() => {
     build: {
       sourcemap: false,
       outDir: process.env.VITE_OUT_DIR || 'dist',
+      ...(process.env.VITE_SINGLE_BUNDLE === 'true'
+        ? {
+            rolldownOptions: {
+              output: {
+                codeSplitting: false as const,
+              },
+            },
+          }
+        : {}),
     },
     plugins: [
       playgamaBridge({ mode: 'local' }),

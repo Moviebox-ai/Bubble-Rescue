@@ -2,6 +2,8 @@ node_modules/
 build/
 dist/
 dist-playgama/
+dist-encrypted/
+dist-playstore/
 release/
 android/local.properties
 android/.gradle/

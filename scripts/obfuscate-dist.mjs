@@ -2,7 +2,9 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import JavaScriptObfuscator from 'javascript-obfuscator';
 
-const dirArg = process.argv[2] || 'dist';
+const args = process.argv.slice(2);
+const maxMode = args.includes('--max');
+const dirArg = args.find((arg) => !arg.startsWith('--')) || 'dist';
 const targetDir = path.resolve(process.cwd(), dirArg);
 const assetsDir = path.join(targetDir, 'assets');
 
@@ -35,13 +37,18 @@ for (const file of files) {
     renameGlobals: false,
     renameProperties: false,
     stringArray: true,
-    stringArrayEncoding: ['base64'],
-    stringArrayThreshold: 0.75,
+    stringArrayEncoding: [maxMode ? 'rc4' : 'base64'],
+    stringArrayThreshold: maxMode ? 0.9 : 0.75,
     stringArrayRotate: true,
     stringArrayShuffle: true,
-    splitStrings: false,
-    numbersToExpressions: false,
-    controlFlowFlattening: false,
+    stringArrayCallsTransform: maxMode,
+    stringArrayWrappersCount: maxMode ? 2 : 1,
+    stringArrayWrappersType: 'function',
+    splitStrings: maxMode,
+    splitStringsChunkLength: 8,
+    numbersToExpressions: maxMode,
+    controlFlowFlattening: maxMode,
+    controlFlowFlatteningThreshold: maxMode ? 0.2 : 0,
     deadCodeInjection: false,
     debugProtection: false,
     selfDefending: false,
@@ -54,7 +61,9 @@ for (const file of files) {
   const code = result.getObfuscatedCode();
   writeFileSync(fullPath, code, 'utf8');
   const afterKb = (Buffer.byteLength(code, 'utf8') / 1024).toFixed(1);
-  process.stdout.write(`Obfuscated ${dirArg}/assets/${file}: ${beforeKb} kB -> ${afterKb} kB\n`);
+  process.stdout.write(
+    `Obfuscated (${maxMode ? 'RC4-max' : 'standard'}) ${dirArg}/assets/${file}: ${beforeKb} kB -> ${afterKb} kB\n`
+  );
   obfuscatedCount++;
 }
 

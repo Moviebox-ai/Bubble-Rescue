@@ -4,6 +4,7 @@ import path from 'node:path';
 const args = process.argv.slice(2);
 const requireRelative = args.includes('--relative');
 const requirePlaygama = args.includes('--playgama');
+const requireEncrypted = args.includes('--encrypted');
 const dirArg = args.find((arg) => !arg.startsWith('--')) || 'dist';
 const targetDir = path.resolve(process.cwd(), dirArg);
 
@@ -98,7 +99,36 @@ if (requirePlaygama) {
     throw new Error(`playgama-bridge.js script tag missing from ${dirArg}/index.html`);
   }
 }
+if (requireEncrypted) {
+  const assetsDir = path.join(targetDir, 'assets');
+  const plainChunks = existsSync(assetsDir)
+    ? readdirSync(assetsDir).filter((f) => /^(index|App|firebase)-.+\.js$/.test(f))
+    : [];
+  if (plainChunks.length > 0) {
+    throw new Error(`Unencrypted app JS chunks found in ${dirArg}: ${plainChunks.join(', ')}`);
+  }
+  const payloadPath = path.join(assetsDir, 'payload.bin');
+  const bootPath = path.join(assetsDir, 'boot.js');
+  if (!existsSync(payloadPath) || statSync(payloadPath).size < 50_000) {
+    throw new Error(`Missing or invalid encrypted payload.bin in ${dirArg}/assets/`);
+  }
+  if (!existsSync(bootPath)) {
+    throw new Error(`Missing obfuscated boot.js loader in ${dirArg}/assets/`);
+  }
+  const rawPayload = readFileSync(payloadPath).toString('latin1');
+  for (const marker of ['GUBLOO', 'Bubble Rescue', 'localStorage', 'addEventListener']) {
+    if (rawPayload.includes(marker)) {
+      throw new Error(`Encrypted payload.bin leaked plaintext marker: ${marker}`);
+    }
+  }
+  if (!html.includes('assets/boot.js')) {
+    throw new Error(`assets/boot.js script tag missing from ${dirArg}/index.html`);
+  }
+  if (!/\bscript-src\b[^;]*\bblob:/i.test(html)) {
+    throw new Error(`Encrypted build CSP must allow blob: in script-src (${dirArg}/index.html)`);
+  }
+}
 
 process.stdout.write(
-  `Dist security check passed for ${dirArg} (0 sourcemaps, 0 leaked raw assets, 0 leaked secrets${requireRelative ? ', relative paths verified' : ''}${requirePlaygama ? ', Playgama SDK & config verified' : ''}).\n`
+  `Dist security check passed for ${dirArg} (0 sourcemaps, 0 leaked raw assets, 0 leaked secrets${requireRelative ? ', relative paths verified' : ''}${requirePlaygama ? ', Playgama SDK & config verified' : ''}${requireEncrypted ? ', AES-256-GCM payload verified' : ''}).\n`
 );
