@@ -42,16 +42,25 @@ export interface NativeAndroidAdBridge {
   setBannerVisible?: (adUnitId: string, visible: boolean) => void;
 }
 
+export interface NativeAndroidJavascriptBridge {
+  showRewardedAd: (requestId: string, adUnitId: string, placement: string) => void;
+  showInterstitialAd?: (adUnitId: string) => void;
+  setBannerVisible?: (adUnitId: string, visible: boolean) => void;
+}
+
 declare global {
   interface Window {
     AndroidAdBridge?: NativeAndroidAdBridge;
+    AndroidAdBridgeNative?: NativeAndroidJavascriptBridge;
+    __gublooOnRewardedResult?: (requestId: string, earnedReward: boolean) => void;
   }
 }
 
 /**
  * Google AdMob App/Unit IDs.
- * Reads production IDs from VITE_ADMOB_* env vars at build time and safely falls
- * back to Google's official TEST IDs for development & QA.
+ * Reads overrides from VITE_ADMOB_* env vars at build time and defaults to the
+ * configured production IDs for Gubloo Bubble Rescue.
+ * Banner Unit ID remains empty until a dedicated banner ad unit is provided.
  */
 const readEnv = (key: string, fallback: string): string => {
   const val = (typeof import.meta !== 'undefined' && import.meta.env?.[key]) as string | undefined;
@@ -59,18 +68,21 @@ const readEnv = (key: string, fallback: string): string => {
 };
 
 const TEST_ADMOB_PREFIX = 'ca-app-pub-3940256099942544';
+const DEFAULT_ADMOB_APP_ID = 'ca-app-pub-5703232582358249~8838465731';
+const DEFAULT_ADMOB_INTERSTITIAL_UNIT_ID = 'ca-app-pub-5703232582358249/6861314289';
+const DEFAULT_ADMOB_REWARDED_UNIT_ID = 'ca-app-pub-5703232582358249/4864250061';
 
 export const ADMOB_CONFIG = Object.freeze({
-  appId: readEnv('VITE_ADMOB_APP_ID', `${TEST_ADMOB_PREFIX}~3347511713`),
-  bannerUnitId: readEnv('VITE_ADMOB_BANNER_UNIT_ID', `${TEST_ADMOB_PREFIX}/6300978111`),
-  interstitialUnitId: readEnv('VITE_ADMOB_INTERSTITIAL_UNIT_ID', `${TEST_ADMOB_PREFIX}/1033173712`),
+  appId: readEnv('VITE_ADMOB_APP_ID', DEFAULT_ADMOB_APP_ID),
+  bannerUnitId: readEnv('VITE_ADMOB_BANNER_UNIT_ID', ''),
+  interstitialUnitId: readEnv('VITE_ADMOB_INTERSTITIAL_UNIT_ID', DEFAULT_ADMOB_INTERSTITIAL_UNIT_ID),
   rewardedPowerUpUnitId: readEnv(
     'VITE_ADMOB_REWARDED_POWERUP_UNIT_ID',
-    `${TEST_ADMOB_PREFIX}/5224354917`
+    DEFAULT_ADMOB_REWARDED_UNIT_ID
   ),
   rewardedExtraMovesUnitId: readEnv(
     'VITE_ADMOB_REWARDED_EXTRA_MOVES_UNIT_ID',
-    `${TEST_ADMOB_PREFIX}/5224354917`
+    DEFAULT_ADMOB_REWARDED_UNIT_ID
   ),
   rewardedPreviewDurationSec: 5,
   interstitialFrequencyLevels: 3,
@@ -80,7 +92,8 @@ export const ADMOB_CONFIG = Object.freeze({
 export function isUsingTestAdMobIds(): boolean {
   return (
     ADMOB_CONFIG.appId.startsWith(TEST_ADMOB_PREFIX) ||
-    ADMOB_CONFIG.bannerUnitId.startsWith(TEST_ADMOB_PREFIX) ||
+    (ADMOB_CONFIG.bannerUnitId.length > 0 &&
+      ADMOB_CONFIG.bannerUnitId.startsWith(TEST_ADMOB_PREFIX)) ||
     ADMOB_CONFIG.interstitialUnitId.startsWith(TEST_ADMOB_PREFIX) ||
     ADMOB_CONFIG.rewardedPowerUpUnitId.startsWith(TEST_ADMOB_PREFIX) ||
     ADMOB_CONFIG.rewardedExtraMovesUnitId.startsWith(TEST_ADMOB_PREFIX)
@@ -88,12 +101,26 @@ export function isUsingTestAdMobIds(): boolean {
 }
 
 let lastRewardedCompletedAt = 0;
+let rewardedRequestSeq = 0;
+const pendingRewardedCallbacks = new Map<string, (earnedReward: boolean) => void>();
+
+function ensureNativeRewardedCallbackReceiver(): void {
+  if (typeof window === 'undefined') return;
+  if (typeof window.__gublooOnRewardedResult === 'function') return;
+  window.__gublooOnRewardedResult = (requestId: string, earnedReward: boolean) => {
+    const callback = pendingRewardedCallbacks.get(requestId);
+    if (!callback) return;
+    pendingRewardedCallbacks.delete(requestId);
+    callback(Boolean(earnedReward));
+  };
+}
 
 export const monetizationService = Object.freeze({
   isNativeAndroidBridge(): boolean {
+    if (typeof window === 'undefined') return false;
     return (
-      typeof window !== 'undefined' &&
-      typeof window.AndroidAdBridge?.showRewardedAd === 'function'
+      typeof window.AndroidAdBridge?.showRewardedAd === 'function' ||
+      typeof window.AndroidAdBridgeNative?.showRewardedAd === 'function'
     );
   },
 
@@ -120,8 +147,12 @@ export const monetizationService = Object.freeze({
   },
 
   setBannerVisible(visible: boolean, adsRemoved: boolean): void {
-    if (!this.isNativeAndroidBridge()) return;
+    if (!this.isNativeAndroidBridge() || !ADMOB_CONFIG.bannerUnitId) return;
     const allow = visible && !adsRemoved;
+    if (typeof window.AndroidAdBridgeNative?.setBannerVisible === 'function') {
+      window.AndroidAdBridgeNative.setBannerVisible(ADMOB_CONFIG.bannerUnitId, allow);
+      return;
+    }
     window.AndroidAdBridge?.setBannerVisible?.(ADMOB_CONFIG.bannerUnitId, allow);
   },
 
@@ -170,7 +201,11 @@ export const monetizationService = Object.freeze({
       };
     }
     if (this.isNativeAndroidBridge()) {
-      window.AndroidAdBridge?.showInterstitialAd?.(ADMOB_CONFIG.interstitialUnitId);
+      if (typeof window.AndroidAdBridgeNative?.showInterstitialAd === 'function') {
+        window.AndroidAdBridgeNative.showInterstitialAd(ADMOB_CONFIG.interstitialUnitId);
+      } else {
+        window.AndroidAdBridge?.showInterstitialAd?.(ADMOB_CONFIG.interstitialUnitId);
+      }
       return {
         completed: true,
         isBrowserStub: false,
@@ -244,21 +279,41 @@ export const monetizationService = Object.freeze({
         ? ADMOB_CONFIG.rewardedExtraMovesUnitId
         : ADMOB_CONFIG.rewardedPowerUpUnitId;
 
+    const formatResult = (earnedReward: boolean): AdCallbackResult => {
+      if (earnedReward) {
+        this.markRewardedCompleted();
+      }
+      return {
+        completed: earnedReward,
+        isBrowserStub: false,
+        placement,
+        message: earnedReward
+          ? powerUpType
+            ? 'Rewarded ad completed! Power-up unlocked.'
+            : 'Rewarded ad completed! +5 Moves granted.'
+          : 'Ad closed early — reward not granted.',
+      };
+    };
+
+    if (typeof window.AndroidAdBridgeNative?.showRewardedAd === 'function') {
+      ensureNativeRewardedCallbackReceiver();
+      const requestId = `rew_${++rewardedRequestSeq}_${Date.now()}`;
+      return new Promise((resolve) => {
+        pendingRewardedCallbacks.set(requestId, (earnedReward) => {
+          resolve(formatResult(earnedReward));
+        });
+        try {
+          window.AndroidAdBridgeNative!.showRewardedAd(requestId, unitId, placement);
+        } catch {
+          pendingRewardedCallbacks.delete(requestId);
+          resolve(formatResult(false));
+        }
+      });
+    }
+
     return new Promise((resolve) => {
       window.AndroidAdBridge!.showRewardedAd(unitId, placement, (earnedReward) => {
-        if (earnedReward) {
-          this.markRewardedCompleted();
-        }
-        resolve({
-          completed: earnedReward,
-          isBrowserStub: false,
-          placement,
-          message: earnedReward
-            ? powerUpType
-              ? 'Rewarded ad completed! Power-up unlocked.'
-              : 'Rewarded ad completed! +5 Moves granted.'
-            : 'Ad closed early — reward not granted.',
-        });
+        resolve(formatResult(earnedReward));
       });
     });
   },

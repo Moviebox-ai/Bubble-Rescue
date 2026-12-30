@@ -27,6 +27,7 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private WebViewAssetLoader assetLoader;
+    private AndroidAdBridge adBridge;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -54,6 +55,10 @@ public class MainActivity extends AppCompatActivity {
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportMultipleWindows(false);
+
+        adBridge = new AndroidAdBridge(this, webView, ASSET_HOST);
+        webView.addJavascriptInterface(adBridge, "AndroidAdBridgeNative");
+        adBridge.initialize();
 
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
@@ -159,7 +164,12 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (adBridge != null) {
+            adBridge.destroy();
+            adBridge = null;
+        }
         if (webView != null) {
+            webView.removeJavascriptInterface("AndroidAdBridgeNative");
             webView.loadUrl("about:blank");
             webView.destroy();
             webView = null;

@@ -65,7 +65,7 @@ import {
   getBubbleKingFrameRect,
   validateSpriteSheetGrid,
 } from './bubble-king-atlas';
-import { monetizationService } from './monetization';
+import { ADMOB_CONFIG, isUsingTestAdMobIds, monetizationService } from './monetization';
 import { resolveSpecialPowerUpTargets } from './powerups';
 import { collectRescueEvents, getRescueEventBonus } from './rescue-system';
 import {
@@ -1271,4 +1271,71 @@ test('AudioManager switches cleanly between normal and boss music modes', () => 
   audio.setMusicMode('normal');
   assert.equal(audio.getMusicMode(), 'normal');
 });
+
+test('AdMob config uses production IDs and routes native JavascriptInterface rewarded callbacks', async () => {
+  assert.equal(ADMOB_CONFIG.appId, 'ca-app-pub-5703232582358249~8838465731');
+  assert.equal(ADMOB_CONFIG.interstitialUnitId, 'ca-app-pub-5703232582358249/6861314289');
+  assert.equal(ADMOB_CONFIG.rewardedPowerUpUnitId, 'ca-app-pub-5703232582358249/4864250061');
+  assert.equal(ADMOB_CONFIG.rewardedExtraMovesUnitId, 'ca-app-pub-5703232582358249/4864250061');
+  assert.equal(ADMOB_CONFIG.bannerUnitId, '');
+  assert.equal(isUsingTestAdMobIds(), false);
+
+  const prevWindow = (globalThis as unknown as { window?: unknown }).window;
+  let capturedInterstitialUnit = '';
+  let capturedRewardedUnit = '';
+  let capturedBannerCalls = 0;
+
+  const mockWindow: {
+    AndroidAdBridgeNative: {
+      showRewardedAd: (requestId: string, adUnitId: string, placement: string) => void;
+      showInterstitialAd: (adUnitId: string) => void;
+      setBannerVisible: (adUnitId: string, visible: boolean) => void;
+    };
+    __gublooOnRewardedResult?: (requestId: string, earnedReward: boolean) => void;
+  } = {
+    AndroidAdBridgeNative: {
+      showRewardedAd(requestId, adUnitId, placement) {
+        capturedRewardedUnit = adUnitId;
+        mockWindow.__gublooOnRewardedResult?.(requestId, placement === 'unlock_powerup');
+      },
+      showInterstitialAd(adUnitId) {
+        capturedInterstitialUnit = adUnitId;
+      },
+      setBannerVisible() {
+        capturedBannerCalls++;
+      },
+    },
+  };
+
+  (globalThis as unknown as { window: unknown }).window = mockWindow;
+  try {
+    assert.equal(monetizationService.isNativeAndroidBridge(), true);
+
+    monetizationService.setBannerVisible(true, false);
+    assert.equal(capturedBannerCalls, 0);
+
+    const inter = await monetizationService.showInterstitialIfAllowed(3, false);
+    assert.equal(inter.completed, true);
+    assert.equal(inter.isBrowserStub, false);
+    assert.equal(capturedInterstitialUnit, 'ca-app-pub-5703232582358249/6861314289');
+
+    const granted = await monetizationService.tryRewardedAd('unlock_powerup', 'bomb');
+    assert.ok(granted);
+    assert.equal(granted.completed, true);
+    assert.equal(granted.isBrowserStub, false);
+    assert.equal(capturedRewardedUnit, 'ca-app-pub-5703232582358249/4864250061');
+
+    const skipped = await monetizationService.tryRewardedAd('extra_moves');
+    assert.ok(skipped);
+    assert.equal(skipped.completed, false);
+    assert.equal(skipped.isBrowserStub, false);
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as unknown as { window?: unknown }).window;
+    } else {
+      (globalThis as unknown as { window: unknown }).window = prevWindow;
+    }
+  }
+});
+
 
