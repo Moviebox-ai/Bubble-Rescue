@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Crown, Lock, Star } from 'lucide-react';
+import { ArrowLeft, Crown, Lock, Shield, Star, Swords } from 'lucide-react';
 import { TOTAL_LEVELS } from '../game/constants';
+import { getBossDefenseProfile } from '../game/boss-defense';
 import { getAllLevels } from '../game/level-manager';
 import { LEVEL_MAPS } from '../game/level-maps';
 import { SaveData, WorldDef } from '../game/types';
@@ -212,7 +213,86 @@ export function WorldMapScreen({ save, onSelectLevel, onBack }: WorldMapScreenPr
             </div>
           </div>
 
-          <div className="p-4 sm:p-6">
+          <div className="p-4 sm:p-6 space-y-4">
+            {(() => {
+              const mapBosses = levels.filter((lvl) => Boolean(lvl.boss));
+              if (mapBosses.length === 0) return null;
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                  {mapBosses.map((lvl) => {
+                    const boss = lvl.boss!;
+                    const unlocked = lvl.levelNumber <= save.highestUnlockedLevel;
+                    const defeated = (save.levelStars[lvl.levelNumber] ?? 0) > 0;
+                    const defenseLabel =
+                      boss.defenseName ?? getBossDefenseProfile(boss.personality)?.name;
+                    return (
+                      <button
+                        key={`boss-card-${lvl.levelNumber}`}
+                        type="button"
+                        disabled={!unlocked}
+                        onClick={() => onSelectLevel(lvl.levelNumber)}
+                        className={`flex items-center gap-3 rounded-2xl p-2.5 border-2 text-left transition-transform ${
+                          unlocked
+                            ? 'bg-gradient-to-r from-slate-900/95 to-indigo-950/95 border-amber-400/80 hover:scale-[1.01] active:scale-[0.99] cursor-pointer shadow-md'
+                            : 'bg-slate-900/88 border-slate-500/70 cursor-not-allowed shadow-sm'
+                        }`}
+                      >
+                        <div
+                          className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center shrink-0 overflow-hidden border border-white/25"
+                          style={{ background: boss.barBackground }}
+                        >
+                          <img
+                            src={boss.portraitUrl}
+                            alt={boss.name}
+                            className="w-full h-full object-contain p-0.5"
+                            style={{
+                              filter: boss.portraitFilter ?? undefined,
+                            }}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <Crown className="w-3.5 h-3.5 text-amber-300 fill-amber-400 shrink-0" />
+                            <span className="font-display font-bold text-sm sm:text-base text-amber-50 truncate leading-tight">
+                              {boss.name}
+                            </span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-white/15 text-amber-200 tabular-nums">
+                              L{lvl.levelNumber}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] sm:text-[11px] font-bold">
+                            {defenseLabel && (
+                              <span className="inline-flex items-center gap-1 text-cyan-200">
+                                <Shield className="w-3 h-3 shrink-0" />
+                                {defenseLabel}
+                              </span>
+                            )}
+                            {boss.specialAttack && (
+                              <span className="inline-flex items-center gap-1 text-rose-200 truncate max-w-[160px]">
+                                <Swords className="w-3 h-3 shrink-0" />
+                                {boss.specialAttack}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 text-[10px] font-extrabold uppercase px-2 py-1 rounded-lg ${
+                            defeated
+                              ? 'bg-emerald-500/90 text-white'
+                              : unlocked
+                              ? 'bg-amber-400 text-amber-950'
+                              : 'bg-slate-700 text-slate-200'
+                          }`}
+                        >
+                          {defeated ? 'Cleared' : unlocked ? 'Fight' : 'Locked'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+
             <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-5 gap-2.5 sm:gap-3.5">
               {levels.map((lvl) => {
                 const unlocked = lvl.levelNumber <= save.highestUnlockedLevel;

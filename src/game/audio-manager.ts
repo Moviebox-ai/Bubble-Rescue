@@ -22,6 +22,7 @@ export class AudioManager {
   private soundEnabled = true;
   private musicEnabled = true;
   private platformAudioEnabled = true;
+  private musicMode: 'normal' | 'boss' = 'normal';
   private musicTimer: number | null = null;
   private musicStep = 0;
   private isPlayingMusic = false;
@@ -35,6 +36,15 @@ export class AudioManager {
     261.63, 261.63, 196.0, 196.0, 220.0, 220.0, 196.0, 196.0,
   ];
 
+  // Dramatic D-minor boss battle arpeggio and driving bass pulse (Hz)
+  private readonly bossMelody = [
+    293.66, 349.23, 440.0, 523.25, 440.0, 349.23, 466.16, 440.0,
+    392.0, 440.0, 587.33, 523.25, 466.16, 440.0, 349.23, 329.63,
+  ];
+  private readonly bossBass = [
+    146.83, 146.83, 174.61, 174.61, 116.54, 116.54, 110.0, 130.81,
+  ];
+
   public isMusicActive(): boolean {
     return (
       this.isPlayingMusic &&
@@ -42,6 +52,21 @@ export class AudioManager {
       this.platformAudioEnabled &&
       this.musicTimer !== null
     );
+  }
+
+  public getMusicMode(): 'normal' | 'boss' {
+    return this.musicMode;
+  }
+
+  public setMusicMode(mode: 'normal' | 'boss'): void {
+    if (this.musicMode === mode) return;
+    this.musicMode = mode;
+    this.musicStep = 0;
+    if (this.isPlayingMusic && this.musicTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+      this.startMusic();
+    }
   }
 
   public setPreferences(soundEnabled: boolean, musicEnabled: boolean): void {
@@ -143,6 +168,8 @@ export class AudioManager {
     this.isPlayingMusic = true;
     this.setMusicGainValue(1);
     if (this.musicTimer !== null || typeof window === 'undefined') return;
+    const isBoss = this.musicMode === 'boss';
+    const intervalMs = isBoss ? 260 : 390;
     this.musicTimer = window.setInterval(() => {
       if (
         !this.musicEnabled ||
@@ -154,15 +181,23 @@ export class AudioManager {
         return;
       }
       const now = this.ctx.currentTime;
-      const note = this.melody[this.musicStep % this.melody.length];
-      this.playTone(note, 'sine', 0.24, 0.025, now, note * 0.996, 'music');
-
-      if (this.musicStep % 2 === 0) {
-        const b = this.bass[(this.musicStep / 2) % this.bass.length];
-        this.playTone(b, 'triangle', 0.36, 0.018, now, b, 'music');
+      if (this.musicMode === 'boss') {
+        const note = this.bossMelody[this.musicStep % this.bossMelody.length];
+        this.playTone(note, 'sawtooth', 0.16, 0.016, now, note * 0.992, 'music');
+        if (this.musicStep % 2 === 0) {
+          const b = this.bossBass[(this.musicStep / 2) % this.bossBass.length];
+          this.playTone(b, 'triangle', 0.24, 0.028, now, b * 0.98, 'music');
+        }
+      } else {
+        const note = this.melody[this.musicStep % this.melody.length];
+        this.playTone(note, 'sine', 0.24, 0.025, now, note * 0.996, 'music');
+        if (this.musicStep % 2 === 0) {
+          const b = this.bass[(this.musicStep / 2) % this.bass.length];
+          this.playTone(b, 'triangle', 0.36, 0.018, now, b, 'music');
+        }
       }
       this.musicStep++;
-    }, 390);
+    }, intervalMs);
   }
 
   public stopMusic(): void {
@@ -314,6 +349,40 @@ export class AudioManager {
     const now = this.ctx.currentTime;
     this.playTone(587.33, 'triangle', 0.15, 0.09, now, 880);
     this.playTone(880, 'sine', 0.28, 0.1, now + 0.09, 1174.66);
+  }
+
+  public playDefenseBlock(): void {
+    if (!this.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    this.playTone(620, 'square', 0.08, 0.055, now, 310);
+    this.playTone(930, 'triangle', 0.14, 0.07, now + 0.02, 520);
+  }
+
+  public playGuardBreak(): void {
+    if (!this.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    this.playTone(210, 'sawtooth', 0.18, 0.11, now, 65);
+    this.playTone(1040, 'triangle', 0.16, 0.09, now + 0.02, 420);
+    this.playTone(1480, 'sine', 0.2, 0.075, now + 0.05, 880);
+  }
+
+  public playBossWarning(): void {
+    if (!this.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    this.playTone(146.83, 'sawtooth', 0.24, 0.065, now, 110);
+    this.playTone(185.0, 'sawtooth', 0.22, 0.055, now + 0.14, 138.59);
+  }
+
+  public playBossDefeated(): void {
+    if (!this.soundEnabled) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const fanfare = [392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5];
+    fanfare.forEach((n, idx) => {
+      this.playTone(n, 'triangle', 0.42, 0.12, now + idx * 0.085, n * 1.01);
+    });
+    this.playTone(261.63, 'sawtooth', 0.65, 0.05, now + 0.34, 261.63);
   }
 
   public dispose(): void {

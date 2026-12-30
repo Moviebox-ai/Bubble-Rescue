@@ -316,6 +316,7 @@ export class GameController {
     if (this.level.boss) {
       this.renderer.preloadBossAssets(this.level.boss.portraitUrl, this.level.boss.personality);
     }
+    this.audio.setMusicMode(this.level.boss ? 'boss' : 'normal');
     this.grid.clear();
     this.nextId = 1;
     this.bossArenaAnimals = [];
@@ -1183,7 +1184,7 @@ export class GameController {
               this.trauma = Math.min(1, this.trauma + 0.25);
               this.spawnShockwave(proj.x, proj.y, 72, defRes.popupColor);
               this.spawnParticles(proj.x, proj.y, defRes.popupColor, 14, 240, 'spark');
-              this.audio.playPop(4);
+              this.audio.playGuardBreak();
               // Fall through so the weak-color or special shot smashes right into the boss!
             } else if (defRes.outcome === 'deflected') {
               if (defRes.newVx !== undefined) proj.vx = defRes.newVx;
@@ -1192,7 +1193,7 @@ export class GameController {
               this.trauma = Math.min(1, this.trauma + 0.16);
               this.spawnShockwave(proj.x, proj.y, 58, this.bossDefenseProfile.color);
               this.spawnParticles(proj.x, proj.y, this.bossDefenseProfile.accentColor, 12, 200, 'spark');
-              this.audio.playBounce();
+              this.audio.playDefenseBlock();
               continue;
             } else if (defRes.outcome === 'burned') {
               this.projectile = null;
@@ -1212,7 +1213,7 @@ export class GameController {
               this.trauma = Math.min(1, this.trauma + 0.24);
               this.spawnShockwave(this.bossX, this.bossY + 6, 124, '#EF4444');
               this.spawnParticles(proj.x, proj.y, '#FCD34D', 18, 240, 'spark');
-              this.audio.playBounce();
+              this.audio.playDefenseBlock();
               this.advanceTurnAfterResolution(false);
               return;
             } else if (defRes.outcome === 'blunk') {
@@ -1792,6 +1793,7 @@ export class GameController {
         this.pendingBossAttackSpecial = phase >= 2;
         this.pendingBossAttackDuration = phase >= 2 ? 0.68 : 0.54;
         this.pendingBossAttackTimer = this.pendingBossAttackDuration;
+        this.audio.playBossWarning();
       }
       this.advanceTurnAfterResolution(false);
       return;
@@ -2124,6 +2126,7 @@ export class GameController {
         this.pendingBossAttackSpecial = phase >= 2;
         this.pendingBossAttackDuration = isCriticalHit ? 0.72 : phase >= 2 ? 0.68 : 0.56;
         this.pendingBossAttackTimer = this.pendingBossAttackDuration;
+        this.audio.playBossWarning();
       }
     }
 
@@ -2178,7 +2181,11 @@ export class GameController {
   private finalizeOutcome(outcome: 'victory' | 'gameover'): void {
     if (outcome === 'victory') {
       this.phase = 'victory';
-      this.audio.playWin();
+      if (this.level.boss) {
+        this.audio.playBossDefeated();
+      } else {
+        this.audio.playWin();
+      }
       this.syncBodyState();
       this.callbacks.onVictory({
         levelNumber: this.level.levelNumber,
@@ -2626,6 +2633,7 @@ export class GameController {
   }
 
   public dispose(): void {
+    this.audio.setMusicMode('normal');
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;

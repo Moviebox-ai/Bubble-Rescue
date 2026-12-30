@@ -1263,3 +1263,12 @@ test('i18n detects Hindi/English from Playgama platform language and respects us
   assert.equal(nextLanguagePreference('hi'), 'auto');
 });
 
+test('AudioManager switches cleanly between normal and boss music modes', () => {
+  const audio = new AudioManager();
+  assert.equal(audio.getMusicMode(), 'normal');
+  audio.setMusicMode('boss');
+  assert.equal(audio.getMusicMode(), 'boss');
+  audio.setMusicMode('normal');
+  assert.equal(audio.getMusicMode(), 'normal');
+});
+

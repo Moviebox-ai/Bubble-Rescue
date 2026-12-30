@@ -97,7 +97,7 @@ const RAW_EXTENDED_BOSSES: RawBossRow[] = [
   { name: 'Mistgeist', icon: '🌫️', personality: 'voidmancer', portraitFile: 'boss-voidmancer.webp', theme: 'Rainforest Wraith', specialAttack: 'Fog Gate Rift', abilityWarning: 'MIST RIFT!', defenseName: 'Mist Blink', hue: -118, sat: 1.18, bri: 1.06, ornament: 'eclipse' },
   { name: 'Flintcore', icon: '⚒️', personality: 'pyrocore', portraitFile: 'boss-pyrocore.webp', theme: 'Aztec Hearth Engine', specialAttack: 'Hearth Core Pulse', abilityWarning: 'HEARTH PULSE!', defenseName: 'Flint Shield', hue: -18, sat: 1.24, bri: 1.04, ornament: 'crown' },
   { name: 'Mintfrost', icon: '🧊', personality: 'cryonix', portraitFile: 'boss-snow-colossus.webp', theme: 'Glacier Temple Golem', specialAttack: 'Mist Ice Line', abilityWarning: 'MINT FREEZE!', defenseName: 'Rime Mirror', hue: -24, sat: 1.24, bri: 1.06, ornament: 'prism' },
-  { name: 'Oaxalon', icon: '👑', personality: 'bubble_king', portraitFile: 'bubble-king-hero.webp', theme: 'Lost Temple Sovereign', specialAttack: 'Jade Crown Burst', abilityWarning: 'TEMPLE BURST!', defenseName: 'Relic Dome', hue: -138, sat: 1.26, bri: 1.06, ornament: 'crown', cinematicIntro: true },
+  { name: 'Oaxalon', icon: '👑', personality: 'bubble_king', portraitFile: 'boss-oaxalon.webp', theme: 'Lost Temple Sovereign', specialAttack: 'Jade Crown Burst', abilityWarning: 'TEMPLE BURST!', defenseName: 'Relic Dome', hue: 1, sat: 1.02, bri: 1.02, ornament: 'crown', cinematicIntro: true },
 
   // === Levels 510–600: Crystal Caverns ===
   { name: 'Prismata', icon: '💎', personality: 'cryonix', portraitFile: 'boss-snow-colossus.webp', theme: 'Refracted Prism Titan', specialAttack: 'Prism Beam Line', abilityWarning: 'PRISM LOCK!', defenseName: 'Crystal Mirror', hue: 82, sat: 1.38, bri: 1.08, ornament: 'prism' },
@@ -157,7 +157,7 @@ const RAW_EXTENDED_BOSSES: RawBossRow[] = [
   { name: 'Starleviathan', icon: '🐋', personality: 'tentaclaw', portraitFile: 'boss-ocean-kraken.webp', theme: 'Star-Ocean Kraken', specialAttack: 'Milky-Way Sweep', abilityWarning: 'STAR SWEEP!', defenseName: 'Comet Parry', hue: 36, sat: 1.34, bri: 1.08, ornament: 'prism' },
   { name: 'Singulith', icon: '🪐', personality: 'gravok', portraitFile: 'boss-gravok.webp', theme: 'Black-Hole Monolith', specialAttack: 'Singularity Slam', abilityWarning: 'SINGULARITY!', defenseName: 'Event Horizon', hue: -108, sat: 1.34, bri: 0.96, ornament: 'eclipse' },
   { name: 'Supernovax', icon: '💥', personality: 'pyrocore', portraitFile: 'boss-pyrocore.webp', theme: 'Star-Core Cataclysm', specialAttack: 'Omega Flare Pulse', abilityWarning: 'SUPERNOVA!', defenseName: 'Starlight Shield', hue: 106, sat: 1.38, bri: 1.12, ornament: 'eclipse' },
-  { name: 'Astraeon', icon: '✨', personality: 'nebulord', portraitFile: 'boss-galaxy-sentinel.webp', theme: 'Supreme Starlight Sovereign', specialAttack: 'Astral Infinity Apocalypse', abilityWarning: 'INFINITY ORBIT!', defenseName: 'Omega Veil', hue: 12, sat: 1.38, bri: 1.14, ornament: 'crown', cinematicIntro: true },
+  { name: 'Astraeon', icon: '✨', personality: 'nebulord', portraitFile: 'boss-astraeon.webp', theme: 'Supreme Starlight Sovereign', specialAttack: 'Astral Infinity Apocalypse', abilityWarning: 'INFINITY ORBIT!', defenseName: 'Omega Veil', hue: 1, sat: 1.02, bri: 1.02, ornament: 'crown', cinematicIntro: true },
 ];
 
 const WORLD_PALETTES: Record<WorldId, { accent: string; bar: string; bg: string; palette: string }> = {
