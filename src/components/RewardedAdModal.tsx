@@ -135,12 +135,13 @@ export function RewardedAdModal({
             </div>
           </div>
 
-          {/* Honest development note */}
+          {/* Honest platform note */}
           <div className="flex items-start gap-2 text-left text-[11px] leading-snug text-slate-400 bg-slate-950/60 rounded-xl px-3 py-2 border border-slate-800">
             <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Browser development preview using AdMob test unit IDs. Closing early skips the
-              reward. Real video ads load inside the packaged Android app bridge.
+              Browser preview: Google AdMob ads cannot run on a normal website or GitHub Pages.
+              Closing early skips the reward. Real ads run inside the Android app (AdMob) or on
+              Playgama.com (Playgama Bridge).
             </span>
           </div>
 

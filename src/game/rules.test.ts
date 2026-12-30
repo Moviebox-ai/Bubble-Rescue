@@ -1274,16 +1274,17 @@ test('AudioManager switches cleanly between normal and boss music modes', () => 
 
 test('AdMob config uses production IDs and routes native JavascriptInterface rewarded callbacks', async () => {
   assert.equal(ADMOB_CONFIG.appId, 'ca-app-pub-5703232582358249~8838465731');
-  assert.equal(ADMOB_CONFIG.interstitialUnitId, 'ca-app-pub-5703232582358249/6861314289');
+  assert.equal(ADMOB_CONFIG.bannerUnitId, 'ca-app-pub-5703232582358249/6861314289');
+  assert.equal(ADMOB_CONFIG.interstitialUnitId, '');
   assert.equal(ADMOB_CONFIG.rewardedPowerUpUnitId, 'ca-app-pub-5703232582358249/4864250061');
   assert.equal(ADMOB_CONFIG.rewardedExtraMovesUnitId, 'ca-app-pub-5703232582358249/4864250061');
-  assert.equal(ADMOB_CONFIG.bannerUnitId, '');
   assert.equal(isUsingTestAdMobIds(), false);
 
   const prevWindow = (globalThis as unknown as { window?: unknown }).window;
-  let capturedInterstitialUnit = '';
+  let capturedInterstitialCalls = 0;
   let capturedRewardedUnit = '';
-  let capturedBannerCalls = 0;
+  let capturedBannerUnit = '';
+  let capturedBannerVisible: boolean | null = null;
 
   const mockWindow: {
     AndroidAdBridgeNative: {
@@ -1298,11 +1299,12 @@ test('AdMob config uses production IDs and routes native JavascriptInterface rew
         capturedRewardedUnit = adUnitId;
         mockWindow.__gublooOnRewardedResult?.(requestId, placement === 'unlock_powerup');
       },
-      showInterstitialAd(adUnitId) {
-        capturedInterstitialUnit = adUnitId;
+      showInterstitialAd() {
+        capturedInterstitialCalls++;
       },
-      setBannerVisible() {
-        capturedBannerCalls++;
+      setBannerVisible(adUnitId, visible) {
+        capturedBannerUnit = adUnitId;
+        capturedBannerVisible = visible;
       },
     },
   };
@@ -1312,12 +1314,16 @@ test('AdMob config uses production IDs and routes native JavascriptInterface rew
     assert.equal(monetizationService.isNativeAndroidBridge(), true);
 
     monetizationService.setBannerVisible(true, false);
-    assert.equal(capturedBannerCalls, 0);
+    assert.equal(capturedBannerUnit, 'ca-app-pub-5703232582358249/6861314289');
+    assert.equal(capturedBannerVisible, true);
+
+    monetizationService.setBannerVisible(true, true);
+    assert.equal(capturedBannerVisible, false);
 
     const inter = await monetizationService.showInterstitialIfAllowed(3, false);
-    assert.equal(inter.completed, true);
+    assert.equal(inter.completed, false);
     assert.equal(inter.isBrowserStub, false);
-    assert.equal(capturedInterstitialUnit, 'ca-app-pub-5703232582358249/6861314289');
+    assert.equal(capturedInterstitialCalls, 0);
 
     const granted = await monetizationService.tryRewardedAd('unlock_powerup', 'bomb');
     assert.ok(granted);

@@ -69,13 +69,13 @@ const readEnv = (key: string, fallback: string): string => {
 
 const TEST_ADMOB_PREFIX = 'ca-app-pub-3940256099942544';
 const DEFAULT_ADMOB_APP_ID = 'ca-app-pub-5703232582358249~8838465731';
-const DEFAULT_ADMOB_INTERSTITIAL_UNIT_ID = 'ca-app-pub-5703232582358249/6861314289';
+const DEFAULT_ADMOB_BANNER_UNIT_ID = 'ca-app-pub-5703232582358249/6861314289';
 const DEFAULT_ADMOB_REWARDED_UNIT_ID = 'ca-app-pub-5703232582358249/4864250061';
 
 export const ADMOB_CONFIG = Object.freeze({
   appId: readEnv('VITE_ADMOB_APP_ID', DEFAULT_ADMOB_APP_ID),
-  bannerUnitId: readEnv('VITE_ADMOB_BANNER_UNIT_ID', ''),
-  interstitialUnitId: readEnv('VITE_ADMOB_INTERSTITIAL_UNIT_ID', DEFAULT_ADMOB_INTERSTITIAL_UNIT_ID),
+  bannerUnitId: readEnv('VITE_ADMOB_BANNER_UNIT_ID', DEFAULT_ADMOB_BANNER_UNIT_ID),
+  interstitialUnitId: readEnv('VITE_ADMOB_INTERSTITIAL_UNIT_ID', ''),
   rewardedPowerUpUnitId: readEnv(
     'VITE_ADMOB_REWARDED_POWERUP_UNIT_ID',
     DEFAULT_ADMOB_REWARDED_UNIT_ID
@@ -94,7 +94,8 @@ export function isUsingTestAdMobIds(): boolean {
     ADMOB_CONFIG.appId.startsWith(TEST_ADMOB_PREFIX) ||
     (ADMOB_CONFIG.bannerUnitId.length > 0 &&
       ADMOB_CONFIG.bannerUnitId.startsWith(TEST_ADMOB_PREFIX)) ||
-    ADMOB_CONFIG.interstitialUnitId.startsWith(TEST_ADMOB_PREFIX) ||
+    (ADMOB_CONFIG.interstitialUnitId.length > 0 &&
+      ADMOB_CONFIG.interstitialUnitId.startsWith(TEST_ADMOB_PREFIX)) ||
     ADMOB_CONFIG.rewardedPowerUpUnitId.startsWith(TEST_ADMOB_PREFIX) ||
     ADMOB_CONFIG.rewardedExtraMovesUnitId.startsWith(TEST_ADMOB_PREFIX)
   );
@@ -201,6 +202,14 @@ export const monetizationService = Object.freeze({
       };
     }
     if (this.isNativeAndroidBridge()) {
+      if (!ADMOB_CONFIG.interstitialUnitId) {
+        return {
+          completed: false,
+          isBrowserStub: false,
+          placement: 'interstitial',
+          message: 'Interstitial unit ID not configured.',
+        };
+      }
       if (typeof window.AndroidAdBridgeNative?.showInterstitialAd === 'function') {
         window.AndroidAdBridgeNative.showInterstitialAd(ADMOB_CONFIG.interstitialUnitId);
       } else {

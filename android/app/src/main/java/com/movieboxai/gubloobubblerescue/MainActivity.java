@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.WebChromeClient;
@@ -14,6 +15,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -36,11 +39,35 @@ public class MainActivity extends AppCompatActivity {
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
+        LinearLayout rootLayout = new LinearLayout(this);
+        rootLayout.setOrientation(LinearLayout.VERTICAL);
+        rootLayout.setBackgroundColor(Color.parseColor("#1E513F"));
+
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#1E513F"));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
+
+        FrameLayout bannerContainer = new FrameLayout(this);
+        bannerContainer.setBackgroundColor(Color.parseColor("#1E513F"));
+        bannerContainer.setVisibility(View.GONE);
+
+        rootLayout.addView(
+                webView,
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        0,
+                        1f
+                )
+        );
+        rootLayout.addView(
+                bannerContainer,
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+        );
 
         assetLoader = new WebViewAssetLoader.Builder()
                 .setDomain(ASSET_HOST)
@@ -56,7 +83,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportMultipleWindows(false);
 
-        adBridge = new AndroidAdBridge(this, webView, ASSET_HOST);
+        adBridge = new AndroidAdBridge(this, webView, bannerContainer, ASSET_HOST);
         webView.addJavascriptInterface(adBridge, "AndroidAdBridgeNative");
         adBridge.initialize();
 
@@ -93,7 +120,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        setContentView(webView);
+        setContentView(rootLayout);
         hideSystemBars();
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -139,6 +166,9 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         hideSystemBars();
+        if (adBridge != null) {
+            adBridge.onResume();
+        }
         if (webView != null) {
             webView.onResume();
             webView.resumeTimers();
@@ -147,6 +177,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        if (adBridge != null) {
+            adBridge.onPause();
+        }
         if (webView != null) {
             webView.onPause();
             webView.pauseTimers();

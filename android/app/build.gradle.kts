@@ -6,9 +6,9 @@ val appIdProp = (findProperty("APPLICATION_ID") as String?) ?: "com.movieboxai.g
 val versionCodeProp = ((findProperty("VERSION_CODE") as String?) ?: "1").toInt()
 val versionNameProp = (findProperty("VERSION_NAME") as String?) ?: "1.0.0"
 val admobAppIdProp = (findProperty("ADMOB_APP_ID") as String?) ?: "ca-app-pub-5703232582358249~8838465731"
-val admobInterstitialIdProp = (findProperty("ADMOB_INTERSTITIAL_UNIT_ID") as String?) ?: "ca-app-pub-5703232582358249/6861314289"
+val admobBannerIdProp = (findProperty("ADMOB_BANNER_UNIT_ID") as String?) ?: "ca-app-pub-5703232582358249/6861314289"
+val admobInterstitialIdProp = (findProperty("ADMOB_INTERSTITIAL_UNIT_ID") as String?) ?: ""
 val admobRewardedIdProp = (findProperty("ADMOB_REWARDED_UNIT_ID") as String?) ?: "ca-app-pub-5703232582358249/4864250061"
-val admobBannerIdProp = (findProperty("ADMOB_BANNER_UNIT_ID") as String?) ?: ""
 
 android {
     namespace = "com.movieboxai.gubloobubblerescue"
