@@ -1,7 +1,11 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAnalytics, isSupported, logEvent, type Analytics } from 'firebase/analytics';
-import { doc, getFirestore, onSnapshot } from 'firebase/firestore';
-import { isPlaygamaPlatformActive, sendPlaygamaMessage } from './platform/playgama-service';
+import { doc, getFirestore, onSnapshot, type Firestore } from 'firebase/firestore';
+import {
+  isPlaygamaHostEnvironment,
+  isPlaygamaPlatformActive,
+  sendPlaygamaMessage,
+} from './platform/playgama-service';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAIvrjAhwLkPreH3ZFYoR0AfXBKrG87lso',
@@ -14,8 +18,14 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-J8MRBFZ4YW',
 };
 
-export const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+function isExternalFirebaseBlocked(): boolean {
+  return isPlaygamaPlatformActive() || isPlaygamaHostEnvironment();
+}
+
+export const app: FirebaseApp | null = isExternalFirebaseBlocked()
+  ? null
+  : initializeApp(firebaseConfig);
+export const db: Firestore | null = app ? getFirestore(app) : null;
 
 // Protected fallback matching scripts/verify-owner-attribution.mjs when Firestore is offline or unconfigured
 export const DEFAULT_DEVELOPER_NAME = String.fromCharCode(89, 79, 71, 69, 83, 72);
@@ -25,7 +35,7 @@ export const DEFAULT_DEVELOPER_NAME = String.fromCharCode(89, 79, 71, 69, 83, 72
  * Uses read-only access so any update or lock is managed directly in Firebase Console.
  */
 export function subscribeDeveloperCredit(onChange: (developerName: string) => void): () => void {
-  if (typeof window === 'undefined' || isPlaygamaPlatformActive()) {
+  if (typeof window === 'undefined' || isExternalFirebaseBlocked() || !db) {
     return () => {};
   }
   try {
@@ -52,7 +62,7 @@ export function subscribeDeveloperCredit(onChange: (developerName: string) => vo
 let cachedAnalyticsPromise: Promise<Analytics | null> | null = null;
 
 function getAnalyticsInstance(): Promise<Analytics | null> {
-  if (typeof window === 'undefined' || isPlaygamaPlatformActive()) {
+  if (typeof window === 'undefined' || isExternalFirebaseBlocked() || !app) {
     return Promise.resolve(null);
   }
   if (!cachedAnalyticsPromise) {
@@ -69,8 +79,10 @@ export function logAnalyticsEvent(
   eventName: string,
   params?: Record<string, string | number | boolean>
 ): void {
-  if (isPlaygamaPlatformActive()) {
-    sendPlaygamaMessage(eventName, params);
+  if (isExternalFirebaseBlocked()) {
+    if (isPlaygamaPlatformActive()) {
+      sendPlaygamaMessage(eventName, params);
+    }
     return;
   }
   void getAnalyticsInstance().then((analytics) => {

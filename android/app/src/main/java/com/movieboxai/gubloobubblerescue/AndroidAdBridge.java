@@ -9,6 +9,7 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
@@ -16,37 +17,38 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.google.android.gms.ads.AdError;
-import com.google.android.gms.ads.AdListener;
-import com.google.android.gms.ads.AdRequest;
-import com.google.android.gms.ads.AdSize;
-import com.google.android.gms.ads.AdView;
-import com.google.android.gms.ads.FullScreenContentCallback;
-import com.google.android.gms.ads.LoadAdError;
-import com.google.android.gms.ads.MobileAds;
-import com.google.android.gms.ads.interstitial.InterstitialAd;
-import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
-import com.google.android.gms.ads.rewarded.RewardedAd;
-import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.unity3d.ads.BannerAd;
+import com.unity3d.ads.BannerConfiguration;
+import com.unity3d.ads.BannerShowListener;
+import com.unity3d.ads.BannerSize;
+import com.unity3d.ads.InitializationConfiguration;
+import com.unity3d.ads.InterstitialAd;
+import com.unity3d.ads.InterstitialShowListener;
+import com.unity3d.ads.LoadConfiguration;
+import com.unity3d.ads.LogLevel;
+import com.unity3d.ads.RewardedAd;
+import com.unity3d.ads.RewardedShowListener;
+import com.unity3d.ads.ShowConfiguration;
+import com.unity3d.ads.ShowFinishState;
+import com.unity3d.ads.UnityAds;
+import com.unity3d.ads.UnityAdsError;
 
 import org.json.JSONObject;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Native Google AdMob bridge exposed to the trusted local WebView origin.
+ * Native Unity Ads SDK (4.22.0) bridge exposed to the trusted local WebView origin.
  *
  * Security & policy hardening:
- * - Always uses BuildConfig ad unit IDs (ignores adUnitId strings passed from JS).
- * - Uses Google's official test ad unit IDs automatically in debug builds.
+ * - Always uses BuildConfig Game ID and Placement IDs (ignores IDs passed from JS).
+ * - Automatically enables Unity Ads test mode in debug builds.
  * - Verifies WebView origin matches the bundled WebViewAssetLoader host.
- * - Places banner AdView in a dedicated bottom container below the WebView (never overlapping
+ * - Places BannerAd view in a dedicated bottom container below the WebView (never overlapping
  *   gameplay controls) and hides it during active gameplay.
- * - Loads rewarded ads on demand when not yet preloaded and retries failed ad loads cleanly.
- * - Enforces single-flight fullscreen ad presentation and grants rewards only via
- *   OnUserEarnedRewardListener.
+ * - Handles ad expiration (setOnAdExpired), on-demand rewarded loading, and retry backoff.
+ * - Enforces single-flight fullscreen presentation and grants rewards only after onRewarded
+ *   followed by onCompleted.
  */
 public class AndroidAdBridge {
     private static final String TAG = "GublooAdBridge";
@@ -57,9 +59,9 @@ public class AndroidAdBridge {
     private final FrameLayout bannerContainer;
     private final String trustedHost;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final ExecutorService initExecutor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean isInitialized = new AtomicBoolean(false);
     private final AtomicBoolean isDestroyed = new AtomicBoolean(false);
+    private final AtomicBoolean isLoadingBanner = new AtomicBoolean(false);
     private final AtomicBoolean isLoadingInterstitial = new AtomicBoolean(false);
     private final AtomicBoolean isLoadingRewarded = new AtomicBoolean(false);
     private final AtomicBoolean isShowingFullscreenAd = new AtomicBoolean(false);
@@ -69,7 +71,7 @@ public class AndroidAdBridge {
     @Nullable
     private String pendingRewardedRequestId;
     @Nullable
-    private AdView bannerView;
+    private BannerAd bannerAd;
     @Nullable
     private InterstitialAd interstitialAd;
     @Nullable
@@ -88,22 +90,36 @@ public class AndroidAdBridge {
     }
 
     public void initialize() {
-        initExecutor.execute(() -> {
+        mainHandler.post(() -> {
             if (isDestroyed.get()) return;
-            MobileAds.initialize(activity, initializationStatus -> {
+            String gameId = BuildConfig.UNITY_ADS_GAME_ID;
+            if (gameId == null || gameId.isEmpty()) {
+                return;
+            }
+            InitializationConfiguration config = new InitializationConfiguration.Builder(gameId)
+                    .withContext(activity.getApplicationContext())
+                    .withTestMode(BuildConfig.DEBUG)
+                    .withLogLevel(BuildConfig.DEBUG ? LogLevel.DEBUG : LogLevel.ERROR)
+                    .build();
+
+            UnityAds.initialize(config, error -> {
                 if (isDestroyed.get()) return;
-                isInitialized.set(true);
-                mainHandler.post(() -> {
-                    preloadBanner();
-                    preloadInterstitial();
-                    preloadRewarded();
-                });
+                if (error == null) {
+                    isInitialized.set(true);
+                    mainHandler.post(() -> {
+                        preloadBanner();
+                        preloadInterstitial();
+                        preloadRewarded();
+                    });
+                } else if (BuildConfig.DEBUG) {
+                    Log.w(TAG, "Unity Ads init failed (" + error.getCode() + "): " + error.getMessage());
+                }
             });
         });
     }
 
     @JavascriptInterface
-    public void showRewardedAd(@Nullable String requestId, @Nullable String ignoredUnitId, @Nullable String placement) {
+    public void showRewardedAd(@Nullable String requestId, @Nullable String ignoredPlacementId, @Nullable String placement) {
         final String safeRequestId = requestId == null ? "" : requestId;
         mainHandler.post(() -> {
             if (isDestroyed.get() || !isTrustedOrigin()) {
@@ -115,17 +131,17 @@ public class AndroidAdBridge {
                 return;
             }
             if (rewardedAd != null) {
-                presentRewardedAd(rewardedAd, safeRequestId);
+                RewardedAd adToShow = rewardedAd;
                 rewardedAd = null;
+                presentRewardedAd(adToShow, safeRequestId);
                 return;
             }
-            // Ad not preloaded yet: load on demand and display immediately when ready.
-            pendingRewardedRequestId = safeRequestId;
             if (!isInitialized.get()) {
-                pendingRewardedRequestId = null;
                 deliverRewardedResult(safeRequestId, false);
                 return;
             }
+            // Ad not preloaded yet: load on demand and present immediately when ready.
+            pendingRewardedRequestId = safeRequestId;
             preloadRewarded();
         });
     }
@@ -136,35 +152,58 @@ public class AndroidAdBridge {
             return;
         }
         final AtomicBoolean rewardEarned = new AtomicBoolean(false);
+        final AtomicBoolean resultDelivered = new AtomicBoolean(false);
 
-        adToShow.setFullScreenContentCallback(new FullScreenContentCallback() {
+        adToShow.show(activity, new ShowConfiguration.Builder().build(), new RewardedShowListener() {
             @Override
-            public void onAdDismissedFullScreenContent() {
-                isShowingFullscreenAd.set(false);
-                deliverRewardedResult(requestId, rewardEarned.get());
-                preloadRewarded();
+            public void onStarted(@NonNull RewardedAd ad) {
+                // Ad started displaying
             }
 
             @Override
-            public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
+            public void onClicked(@NonNull RewardedAd ad) {
+                // User clicked ad
+            }
+
+            @Override
+            public void onRewarded(@NonNull RewardedAd ad) {
+                rewardEarned.set(true);
+            }
+
+            @Override
+            public void onCompleted(@NonNull RewardedAd ad, @NonNull ShowFinishState state) {
+                mainHandler.post(() -> {
+                    isShowingFullscreenAd.set(false);
+                    if (resultDelivered.compareAndSet(false, true)) {
+                        boolean earned = rewardEarned.get() && state == ShowFinishState.COMPLETED;
+                        deliverRewardedResult(requestId, earned);
+                    }
+                    preloadRewarded();
+                });
+            }
+
+            @Override
+            public void onFailed(@NonNull RewardedAd ad, @NonNull UnityAdsError error) {
                 if (BuildConfig.DEBUG) {
-                    Log.w(TAG, "Rewarded ad failed to show: " + adError.getMessage());
+                    Log.w(TAG, "Rewarded ad failed to show (" + error.getCode() + "): " + error.getMessage());
                 }
-                isShowingFullscreenAd.set(false);
-                deliverRewardedResult(requestId, false);
-                preloadRewarded();
+                mainHandler.post(() -> {
+                    isShowingFullscreenAd.set(false);
+                    if (resultDelivered.compareAndSet(false, true)) {
+                        deliverRewardedResult(requestId, false);
+                    }
+                    preloadRewarded();
+                });
             }
         });
-
-        adToShow.show(activity, rewardItem -> rewardEarned.set(true));
     }
 
     @JavascriptInterface
-    public void showInterstitialAd(@Nullable String ignoredUnitId) {
+    public void showInterstitialAd(@Nullable String ignoredPlacementId) {
         mainHandler.post(() -> {
             if (isDestroyed.get() || !isTrustedOrigin()) return;
-            String unitId = BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID;
-            if (unitId == null || unitId.isEmpty()) return;
+            String placementId = BuildConfig.UNITY_ADS_INTERSTITIAL_PLACEMENT_ID;
+            if (placementId == null || placementId.isEmpty()) return;
             if (interstitialAd == null || !isShowingFullscreenAd.compareAndSet(false, true)) {
                 preloadInterstitial();
                 return;
@@ -173,43 +212,51 @@ public class AndroidAdBridge {
             final InterstitialAd adToShow = interstitialAd;
             interstitialAd = null;
 
-            adToShow.setFullScreenContentCallback(new FullScreenContentCallback() {
+            adToShow.show(activity, new ShowConfiguration.Builder().build(), new InterstitialShowListener() {
                 @Override
-                public void onAdDismissedFullScreenContent() {
-                    isShowingFullscreenAd.set(false);
-                    preloadInterstitial();
+                public void onStarted(@NonNull InterstitialAd ad) {
+                    // Ad started displaying
                 }
 
                 @Override
-                public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
+                public void onClicked(@NonNull InterstitialAd ad) {
+                    // User clicked ad
+                }
+
+                @Override
+                public void onCompleted(@NonNull InterstitialAd ad, @NonNull ShowFinishState state) {
+                    mainHandler.post(() -> {
+                        isShowingFullscreenAd.set(false);
+                        preloadInterstitial();
+                    });
+                }
+
+                @Override
+                public void onFailed(@NonNull InterstitialAd ad, @NonNull UnityAdsError error) {
                     if (BuildConfig.DEBUG) {
-                        Log.w(TAG, "Interstitial ad failed to show: " + adError.getMessage());
+                        Log.w(TAG, "Interstitial failed to show (" + error.getCode() + "): " + error.getMessage());
                     }
-                    isShowingFullscreenAd.set(false);
-                    preloadInterstitial();
+                    mainHandler.post(() -> {
+                        isShowingFullscreenAd.set(false);
+                        preloadInterstitial();
+                    });
                 }
             });
-
-            adToShow.show(activity);
         });
     }
 
     @JavascriptInterface
-    public void setBannerVisible(@Nullable String ignoredUnitId, boolean visible) {
+    public void setBannerVisible(@Nullable String ignoredPlacementId, boolean visible) {
         mainHandler.post(() -> {
             if (isDestroyed.get() || !isTrustedOrigin()) return;
-            String unitId = BuildConfig.ADMOB_BANNER_UNIT_ID;
-            if (unitId == null || unitId.isEmpty()) {
+            String placementId = BuildConfig.UNITY_ADS_BANNER_PLACEMENT_ID;
+            if (placementId == null || placementId.isEmpty()) {
                 bannerContainer.setVisibility(View.GONE);
                 return;
             }
             desiredBannerVisible = visible;
-            if (visible && isInitialized.get()) {
-                if (bannerView == null) {
-                    preloadBanner();
-                } else if (!bannerLoaded) {
-                    bannerView.loadAd(new AdRequest.Builder().build());
-                }
+            if (visible && isInitialized.get() && bannerAd == null) {
+                preloadBanner();
             }
             updateBannerVisibility();
         });
@@ -217,62 +264,115 @@ public class AndroidAdBridge {
 
     private void preloadBanner() {
         if (isDestroyed.get() || !isInitialized.get()) return;
-        String unitId = BuildConfig.ADMOB_BANNER_UNIT_ID;
-        if (unitId == null || unitId.isEmpty() || bannerView != null) return;
+        String placementId = BuildConfig.UNITY_ADS_BANNER_PLACEMENT_ID;
+        if (placementId == null || placementId.isEmpty() || bannerAd != null) return;
+        if (!isLoadingBanner.compareAndSet(false, true)) return;
 
-        AdView adView = new AdView(activity);
-        adView.setAdUnitId(unitId);
-        adView.setAdSize(resolveAdaptiveBannerSize());
-        adView.setAdListener(new AdListener() {
+        BannerShowListener showListener = new BannerShowListener() {
             @Override
-            public void onAdLoaded() {
-                if (isDestroyed.get()) return;
-                bannerLoaded = true;
-                updateBannerVisibility();
+            public void onImpression(@NonNull BannerAd ad) {
+                // Banner impression recorded
             }
 
             @Override
-            public void onAdFailedToLoad(@NonNull LoadAdError loadAdError) {
-                if (isDestroyed.get()) return;
+            public void onClicked(@NonNull BannerAd ad) {
+                // Banner clicked
+            }
+
+            @Override
+            public void onFailedToShow(@NonNull BannerAd ad, @NonNull UnityAdsError error) {
+                if (BuildConfig.DEBUG) {
+                    Log.w(TAG, "Banner failed to show (" + error.getCode() + "): " + error.getMessage());
+                }
+                mainHandler.post(() -> {
+                    if (isDestroyed.get()) return;
+                    if (bannerAd == ad) {
+                        clearBannerView();
+                        scheduleBannerRetry();
+                    }
+                });
+            }
+        };
+
+        BannerConfiguration config = new BannerConfiguration.Builder(
+                placementId,
+                resolveBannerSize(),
+                showListener
+        ).build();
+
+        BannerAd.load(config, (ad, error) -> mainHandler.post(() -> {
+            isLoadingBanner.set(false);
+            if (isDestroyed.get()) return;
+
+            if (ad == null || error != null) {
                 bannerLoaded = false;
                 bannerContainer.setVisibility(View.GONE);
-                if (BuildConfig.DEBUG) {
-                    Log.w(TAG, "Banner failed to load: " + loadAdError.getMessage());
+                if (BuildConfig.DEBUG && error != null) {
+                    Log.w(TAG, "Banner failed to load (" + error.getCode() + "): " + error.getMessage());
                 }
                 scheduleBannerRetry();
+                return;
             }
-        });
 
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM
-        );
+            View adView = ad.getView();
+            if (adView == null) {
+                bannerLoaded = false;
+                bannerContainer.setVisibility(View.GONE);
+                scheduleBannerRetry();
+                return;
+            }
+
+            ad.setOnAdExpired(expiredAd -> mainHandler.post(() -> {
+                if (isDestroyed.get()) return;
+                if (bannerAd == expiredAd) {
+                    clearBannerView();
+                    if (desiredBannerVisible) {
+                        preloadBanner();
+                    }
+                }
+            }));
+
+            ViewParent parent = adView.getParent();
+            if (parent instanceof ViewGroup) {
+                ((ViewGroup) parent).removeView(adView);
+            }
+
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM
+            );
+            bannerContainer.removeAllViews();
+            bannerContainer.addView(adView, params);
+            bannerAd = ad;
+            bannerLoaded = true;
+            updateBannerVisibility();
+        }));
+    }
+
+    private void clearBannerView() {
+        bannerAd = null;
+        bannerLoaded = false;
         bannerContainer.removeAllViews();
-        bannerContainer.addView(adView, params);
         bannerContainer.setVisibility(View.GONE);
-        bannerView = adView;
-
-        adView.loadAd(new AdRequest.Builder().build());
     }
 
     private void scheduleBannerRetry() {
         mainHandler.postDelayed(() -> {
-            if (isDestroyed.get() || bannerLoaded || bannerView == null) return;
+            if (isDestroyed.get() || bannerLoaded || bannerAd != null) return;
             if (desiredBannerVisible) {
-                bannerView.loadAd(new AdRequest.Builder().build());
+                preloadBanner();
             }
         }, RETRY_DELAY_MS);
     }
 
-    private AdSize resolveAdaptiveBannerSize() {
+    private BannerSize resolveBannerSize() {
         DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
-        int widthPx = bannerContainer.getWidth();
-        if (widthPx <= 0) {
-            widthPx = metrics.widthPixels;
+        int widthDp = metrics.density > 0 ? (int) (metrics.widthPixels / metrics.density) : 320;
+        if (widthDp >= 728) {
+            return new BannerSize(728, 90);
         }
-        int adWidthDp = metrics.density > 0 ? Math.max(320, (int) (widthPx / metrics.density)) : 320;
-        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(activity, adWidthDp);
+        return new BannerSize(320, 50);
     }
 
     private void updateBannerVisibility() {
@@ -281,67 +381,76 @@ public class AndroidAdBridge {
 
     private void preloadInterstitial() {
         if (isDestroyed.get() || !isInitialized.get()) return;
-        String unitId = BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID;
-        if (unitId == null || unitId.isEmpty() || interstitialAd != null) return;
+        String placementId = BuildConfig.UNITY_ADS_INTERSTITIAL_PLACEMENT_ID;
+        if (placementId == null || placementId.isEmpty() || interstitialAd != null) return;
         if (!isLoadingInterstitial.compareAndSet(false, true)) return;
 
-        AdRequest request = new AdRequest.Builder().build();
-        InterstitialAd.load(activity, unitId, request, new InterstitialAdLoadCallback() {
-            @Override
-            public void onAdLoaded(@NonNull InterstitialAd ad) {
-                isLoadingInterstitial.set(false);
-                if (isDestroyed.get()) return;
-                interstitialAd = ad;
+        LoadConfiguration config = new LoadConfiguration.Builder(placementId).build();
+        InterstitialAd.load(config, (ad, error) -> mainHandler.post(() -> {
+            isLoadingInterstitial.set(false);
+            if (isDestroyed.get()) return;
+
+            if (ad == null || error != null) {
+                interstitialAd = null;
+                if (BuildConfig.DEBUG && error != null) {
+                    Log.w(TAG, "Interstitial failed to load (" + error.getCode() + "): " + error.getMessage());
+                }
+                mainHandler.postDelayed(this::preloadInterstitial, RETRY_DELAY_MS);
+                return;
             }
 
-            @Override
-            public void onAdFailedToLoad(@NonNull LoadAdError loadAdError) {
-                isLoadingInterstitial.set(false);
-                interstitialAd = null;
-                if (BuildConfig.DEBUG) {
-                    Log.w(TAG, "Interstitial failed to load: " + loadAdError.getMessage());
+            ad.setOnAdExpired(expiredAd -> mainHandler.post(() -> {
+                if (isDestroyed.get()) return;
+                if (interstitialAd == expiredAd) {
+                    interstitialAd = null;
+                    preloadInterstitial();
                 }
-                mainHandler.postDelayed(() -> preloadInterstitial(), RETRY_DELAY_MS);
-            }
-        });
+            }));
+            interstitialAd = ad;
+        }));
     }
 
     private void preloadRewarded() {
         if (isDestroyed.get() || !isInitialized.get()) return;
-        String unitId = BuildConfig.ADMOB_REWARDED_UNIT_ID;
-        if (unitId == null || unitId.isEmpty() || rewardedAd != null) return;
+        String placementId = BuildConfig.UNITY_ADS_REWARDED_PLACEMENT_ID;
+        if (placementId == null || placementId.isEmpty() || rewardedAd != null) return;
         if (!isLoadingRewarded.compareAndSet(false, true)) return;
 
-        AdRequest request = new AdRequest.Builder().build();
-        RewardedAd.load(activity, unitId, request, new RewardedAdLoadCallback() {
-            @Override
-            public void onAdLoaded(@NonNull RewardedAd ad) {
-                isLoadingRewarded.set(false);
-                if (isDestroyed.get()) return;
-                String pendingId = pendingRewardedRequestId;
-                pendingRewardedRequestId = null;
-                if (pendingId != null && !isShowingFullscreenAd.get()) {
-                    presentRewardedAd(ad, pendingId);
-                } else {
-                    rewardedAd = ad;
-                }
-            }
+        LoadConfiguration config = new LoadConfiguration.Builder(placementId).build();
+        RewardedAd.load(config, (ad, error) -> mainHandler.post(() -> {
+            isLoadingRewarded.set(false);
+            if (isDestroyed.get()) return;
 
-            @Override
-            public void onAdFailedToLoad(@NonNull LoadAdError loadAdError) {
-                isLoadingRewarded.set(false);
+            if (ad == null || error != null) {
                 rewardedAd = null;
                 String pendingId = pendingRewardedRequestId;
                 pendingRewardedRequestId = null;
                 if (pendingId != null) {
                     deliverRewardedResult(pendingId, false);
                 }
-                if (BuildConfig.DEBUG) {
-                    Log.w(TAG, "Rewarded ad failed to load: " + loadAdError.getMessage());
+                if (BuildConfig.DEBUG && error != null) {
+                    Log.w(TAG, "Rewarded ad failed to load (" + error.getCode() + "): " + error.getMessage());
                 }
-                mainHandler.postDelayed(() -> preloadRewarded(), RETRY_DELAY_MS);
+                mainHandler.postDelayed(this::preloadRewarded, RETRY_DELAY_MS);
+                return;
             }
-        });
+
+            ad.setOnAdExpired(expiredAd -> mainHandler.post(() -> {
+                if (isDestroyed.get()) return;
+                if (rewardedAd == expiredAd) {
+                    rewardedAd = null;
+                    preloadRewarded();
+                }
+            }));
+
+            String pendingId = pendingRewardedRequestId;
+            pendingRewardedRequestId = null;
+            if (pendingId != null && !isShowingFullscreenAd.get()) {
+                presentRewardedAd(ad, pendingId);
+            } else {
+                rewardedAd = ad;
+            }
+        }));
     }
 
     private boolean isTrustedOrigin() {
@@ -363,28 +472,19 @@ public class AndroidAdBridge {
     }
 
     public void onResume() {
-        if (bannerView != null) {
-            bannerView.resume();
-        }
+        // Unity Ads 4.22.0 manages view lifecycle automatically.
     }
 
     public void onPause() {
-        if (bannerView != null) {
-            bannerView.pause();
-        }
+        // Unity Ads 4.22.0 manages view lifecycle automatically.
     }
 
     public void destroy() {
         isDestroyed.set(true);
         pendingRewardedRequestId = null;
         mainHandler.removeCallbacksAndMessages(null);
-        if (bannerView != null) {
-            bannerContainer.removeAllViews();
-            bannerView.destroy();
-            bannerView = null;
-        }
+        clearBannerView();
         interstitialAd = null;
         rewardedAd = null;
-        initExecutor.shutdownNow();
     }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Film, Lock, ShieldCheck, X } from 'lucide-react';
 import { POWER_UPS } from '../game/constants';
-import { ADMOB_CONFIG, RewardedPlacement } from '../game/monetization';
+import { UNITY_ADS_CONFIG, RewardedPlacement } from '../game/monetization';
 import { PowerUpType } from '../game/types';
 import { PowerUpIcon } from './PowerUpIcons';
 
@@ -16,7 +16,7 @@ interface RewardedAdModalProps {
 export function RewardedAdModal({
   placement,
   powerUpType,
-  durationSec = ADMOB_CONFIG.rewardedPreviewDurationSec,
+  durationSec = UNITY_ADS_CONFIG.rewardedPreviewDurationSec,
   onComplete,
   onCancel,
 }: RewardedAdModalProps) {
@@ -66,12 +66,12 @@ export function RewardedAdModal({
       aria-labelledby="rewarded-ad-title"
     >
       <div className="w-full max-w-sm rounded-3xl overflow-hidden bg-slate-900 border-2 border-amber-300/80 shadow-2xl text-white animate-pop-in">
-        {/* Top AdMob Header */}
+        {/* Top Unity Ads Header */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-slate-950/90 border-b border-slate-700/80">
           <div className="flex items-center gap-2 min-w-0">
             <Film className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
             <span className="text-xs font-extrabold tracking-wide text-amber-100 truncate">
-              Google AdMob · Rewarded
+              Unity Ads · Rewarded
             </span>
           </div>
           <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-300/35 shrink-0">
@@ -139,8 +139,8 @@ export function RewardedAdModal({
           <div className="flex items-start gap-2 text-left text-[11px] leading-snug text-slate-400 bg-slate-950/60 rounded-xl px-3 py-2 border border-slate-800">
             <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Browser preview: Google AdMob ads cannot run on a normal website or GitHub Pages.
-              Closing early skips the reward. Real ads run inside the Android app (AdMob) or on
+              Browser preview: Unity Ads cannot run on a normal website or GitHub Pages. Closing
+              early skips the reward. Real ads run inside the Android app (Unity Ads) or on
               Playgama.com (Playgama Bridge).
             </span>
           </div>

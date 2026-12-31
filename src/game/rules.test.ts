@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  isPlaygamaHostEnvironment,
   resolvePlaygamaBannerAction,
   resolveRewardedStateResult,
 } from '../platform/playgama-service';
@@ -68,7 +69,7 @@ import {
   getBubbleKingFrameRect,
   validateSpriteSheetGrid,
 } from './bubble-king-atlas';
-import { ADMOB_CONFIG, isUsingTestAdMobIds, monetizationService } from './monetization';
+import { UNITY_ADS_CONFIG, monetizationService } from './monetization';
 import { resolveSpecialPowerUpTargets } from './powerups';
 import { collectRescueEvents, getRescueEventBonus } from './rescue-system';
 import {
@@ -619,7 +620,7 @@ test('12 cute animals unlock progressively as player levels up', () => {
   assert.ok(save.unlockedAnimals.includes('unicorn'));
 });
 
-test('power-ups start locked until unlocked via rewarded ad and obey AdMob rules', () => {
+test('power-ups start locked until unlocked via rewarded ad and obey ad policy rules', () => {
   const fresh = createDefaultSave('2026-12-25');
   assert.deepEqual(fresh.unlockedPowerUps, []);
 
@@ -1290,38 +1291,39 @@ test('AudioManager switches cleanly between normal and boss music modes', () => 
   assert.equal(audio.getMusicMode(), 'normal');
 });
 
-test('AdMob config uses production IDs and routes native JavascriptInterface rewarded callbacks', async () => {
-  assert.equal(ADMOB_CONFIG.appId, 'ca-app-pub-5703232582358249~8838465731');
-  assert.equal(ADMOB_CONFIG.bannerUnitId, 'ca-app-pub-5703232582358249/4864250061');
-  assert.equal(ADMOB_CONFIG.interstitialUnitId, '');
-  assert.equal(ADMOB_CONFIG.rewardedPowerUpUnitId, 'ca-app-pub-5703232582358249/6861314289');
-  assert.equal(ADMOB_CONFIG.rewardedExtraMovesUnitId, 'ca-app-pub-5703232582358249/6861314289');
-  assert.equal(isUsingTestAdMobIds(), false);
+test('Unity Ads config uses production IDs and routes native JavascriptInterface callbacks', async () => {
+  assert.equal(UNITY_ADS_CONFIG.gameId, '800573544');
+  assert.equal(UNITY_ADS_CONFIG.bannerPlacementId, 'BP_Banner_Android');
+  assert.equal(UNITY_ADS_CONFIG.interstitialPlacementId, 'BP_Interstitial_Android');
+  assert.equal(UNITY_ADS_CONFIG.rewardedPowerUpPlacementId, 'BP_Rewarded_Android');
+  assert.equal(UNITY_ADS_CONFIG.rewardedExtraMovesPlacementId, 'BP_Rewarded_Android');
 
   const prevWindow = (globalThis as unknown as { window?: unknown }).window;
   let capturedInterstitialCalls = 0;
-  let capturedRewardedUnit = '';
-  let capturedBannerUnit = '';
+  let capturedInterstitialPlacement = '';
+  let capturedRewardedPlacement = '';
+  let capturedBannerPlacement = '';
   let capturedBannerVisible: boolean | null = null;
 
   const mockWindow: {
     AndroidAdBridgeNative: {
-      showRewardedAd: (requestId: string, adUnitId: string, placement: string) => void;
-      showInterstitialAd: (adUnitId: string) => void;
-      setBannerVisible: (adUnitId: string, visible: boolean) => void;
+      showRewardedAd: (requestId: string, placementId: string, placement: string) => void;
+      showInterstitialAd: (placementId: string) => void;
+      setBannerVisible: (placementId: string, visible: boolean) => void;
     };
     __gublooOnRewardedResult?: (requestId: string, earnedReward: boolean) => void;
   } = {
     AndroidAdBridgeNative: {
-      showRewardedAd(requestId, adUnitId, placement) {
-        capturedRewardedUnit = adUnitId;
+      showRewardedAd(requestId, placementId, placement) {
+        capturedRewardedPlacement = placementId;
         mockWindow.__gublooOnRewardedResult?.(requestId, placement === 'unlock_powerup');
       },
-      showInterstitialAd() {
+      showInterstitialAd(placementId) {
         capturedInterstitialCalls++;
+        capturedInterstitialPlacement = placementId;
       },
-      setBannerVisible(adUnitId, visible) {
-        capturedBannerUnit = adUnitId;
+      setBannerVisible(placementId, visible) {
+        capturedBannerPlacement = placementId;
         capturedBannerVisible = visible;
       },
     },
@@ -1332,22 +1334,23 @@ test('AdMob config uses production IDs and routes native JavascriptInterface rew
     assert.equal(monetizationService.isNativeAndroidBridge(), true);
 
     monetizationService.setBannerVisible(true, false);
-    assert.equal(capturedBannerUnit, 'ca-app-pub-5703232582358249/4864250061');
+    assert.equal(capturedBannerPlacement, 'BP_Banner_Android');
     assert.equal(capturedBannerVisible, true);
 
     monetizationService.setBannerVisible(true, true);
     assert.equal(capturedBannerVisible, false);
 
     const inter = await monetizationService.showInterstitialIfAllowed(3, false);
-    assert.equal(inter.completed, false);
+    assert.equal(inter.completed, true);
     assert.equal(inter.isBrowserStub, false);
-    assert.equal(capturedInterstitialCalls, 0);
+    assert.equal(capturedInterstitialCalls, 1);
+    assert.equal(capturedInterstitialPlacement, 'BP_Interstitial_Android');
 
     const granted = await monetizationService.tryRewardedAd('unlock_powerup', 'bomb');
     assert.ok(granted);
     assert.equal(granted.completed, true);
     assert.equal(granted.isBrowserStub, false);
-    assert.equal(capturedRewardedUnit, 'ca-app-pub-5703232582358249/6861314289');
+    assert.equal(capturedRewardedPlacement, 'BP_Rewarded_Android');
 
     const skipped = await monetizationService.tryRewardedAd('extra_moves');
     assert.ok(skipped);
@@ -1371,4 +1374,13 @@ test('Playgama banner transition helper avoids duplicate calls and respects supp
   assert.equal(resolvePlaygamaBannerAction(true, true, false), 'hide');
 });
 
-
+test('Playgama host environment helper detects Playgama domains and non-mock platform_id', () => {
+  assert.equal(isPlaygamaHostEnvironment('?platform_id=playgama_sandbox', 'example.com'), true);
+  assert.equal(isPlaygamaHostEnvironment('?platform_id=qa_tool', 'localhost'), true);
+  assert.equal(isPlaygamaHostEnvironment('', 'sb-th3c67ad2or3b4.games.playgama.net'), true);
+  assert.equal(isPlaygamaHostEnvironment('', 'playgama.ai'), true);
+  assert.equal(isPlaygamaHostEnvironment('', 'sub.playgama.com'), true);
+  assert.equal(isPlaygamaHostEnvironment('?platform_id=mock', 'localhost'), false);
+  assert.equal(isPlaygamaHostEnvironment('', 'moviebox-ai.github.io'), false);
+  assert.equal(isPlaygamaHostEnvironment('', 'notplaygama.ai'), false);
+});

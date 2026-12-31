@@ -50,6 +50,47 @@ export function isPlaygamaInitialized(): boolean {
 }
 
 /**
+ * True when running on a Playgama host domain or launched with a non-mock `platform_id`
+ * query parameter — used even if Bridge initialization fails or is still running so we
+ * never fall back to dev preview modals or external Firebase/GA4 requests.
+ */
+export function isPlaygamaHostEnvironment(
+  search?: string,
+  hostname?: string
+): boolean {
+  const rawSearch =
+    search !== undefined
+      ? search
+      : typeof window !== 'undefined'
+      ? window.location.search
+      : '';
+  const rawHost = (
+    hostname !== undefined
+      ? hostname
+      : typeof window !== 'undefined'
+      ? window.location.hostname
+      : ''
+  ).toLowerCase();
+
+  try {
+    const params = new URLSearchParams(rawSearch);
+    const pid = (params.get('platform_id') ?? '').trim().toLowerCase();
+    if (pid && pid !== PLATFORM_ID.MOCK) return true;
+  } catch {
+    // Ignore malformed query strings
+  }
+
+  return (
+    rawHost === 'playgama.ai' ||
+    rawHost.endsWith('.playgama.ai') ||
+    rawHost === 'playgama.com' ||
+    rawHost.endsWith('.playgama.com') ||
+    rawHost === 'playgama.net' ||
+    rawHost.endsWith('.playgama.net')
+  );
+}
+
+/**
  * True when running inside a real Playgama-distributed host platform
  * (Playgama, Sandbox, QA Tool, CrazyGames, Poki, Yandex, MSN, etc.) rather
  * than plain local browser / native Android WebView mock fallback.

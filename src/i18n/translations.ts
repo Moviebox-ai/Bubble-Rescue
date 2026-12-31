@@ -99,7 +99,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     grantingMoves: 'Loading Ad…',
     retryLevel: 'Retry Level',
     adStubNote:
-      'Browser development stub — replace with AdMob RewardedAd in Android wrapper.',
+      'Browser development stub — native Unity Ads RewardedAd runs in Android build.',
     rewardedUnavailable: 'Rewarded ads are not available on this platform.',
     waitBeforeAd: 'Please wait a moment before watching another ad.',
     extendedAimShots: (shots) =>
@@ -152,7 +152,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     grantingMoves: 'विज्ञापन लोड हो रहा है…',
     retryLevel: 'फिर से खेलें',
     adStubNote:
-      'ब्राउज़र डेमो स्टब — Android बिल्ड में AdMob RewardedAd से बदलें।',
+      'ब्राउज़र डेमो स्टब — Android बिल्ड में Unity Ads RewardedAd चलेगा।',
     rewardedUnavailable: 'इस प्लेटफॉर्म पर रिवॉर्डेड विज्ञापन उपलब्ध नहीं हैं।',
     waitBeforeAd: 'अगला विज्ञापन देखने से पहले कृपया थोड़ा रुकें।',
     extendedAimShots: (shots) => `लंबी एम गाइड · ${shots} शॉट बाकी`,

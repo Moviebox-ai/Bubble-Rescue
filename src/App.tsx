@@ -283,7 +283,7 @@ export default function App() {
     }
   }, [screen]);
 
-  // Keep body data-state accurate and hide AdMob banners during active gameplay
+  // Keep body data-state accurate and hide Unity Ads / Playgama banners during active gameplay
   const lastPhaseRef = useRef<HudSnapshot['phase']>(hud.phase);
   useEffect(() => {
     const prevPhase = lastPhaseRef.current;

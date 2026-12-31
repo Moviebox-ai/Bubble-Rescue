@@ -59,6 +59,18 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'playgama-host-csp',
+        apply: 'build',
+        transformIndexHtml(html: string): string {
+          if (process.env.VITE_PLAYGAMA_BUILD !== 'true') {
+            return html;
+          }
+          // Playgama and its partner portals inject their own HTTP CSP headers and
+          // dynamic ad/bridge scripts; a static meta CSP blocks platform bridges.
+          return html.replace(/^\s*<meta\s+http-equiv=["']Content-Security-Policy["'][^>]*>\r?\n?/im, '');
+        },
+      },
     ],
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
