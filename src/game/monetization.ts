@@ -9,7 +9,8 @@
  *   in-app RewardedAdModal countdown preview so unlock flows can be tested honestly.
  *
  * Store Policy Rules enforced here:
- * - Never display ads during active aiming/shooting or after "Remove Ads" (for banners/interstitials).
+ * - Never overlap active aiming/shooting controls or power-ups with ads; native banners
+ *   render in a dedicated bottom strip strictly below the WebView power-ups dock.
  * - Rewarded ads are strictly opt-in (user-initiated) to unlock power-ups or +5 extra moves.
  * - Rewards are ONLY granted after full ad completion (`completed: true`).
  * - Includes an anti-spam cooldown & single-flight guard against double rewards.

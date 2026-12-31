@@ -270,7 +270,7 @@ export class CanvasRenderer {
     this.drawAmbientMotes(ctx, viewWidth, viewHeight, state.world, state.time);
 
     // 2. Fit logical 488x640 game board neatly centered inside the HUD safe insets
-    const padX = 8;
+    const padX = 12;
     const topInset = insets?.top ?? 6;
     const bottomInset = insets?.bottom ?? 6;
     const availH = Math.max(200, viewHeight - topInset - bottomInset);
@@ -2149,14 +2149,14 @@ export class CanvasRenderer {
     fctx.setTransform(scale, 0, 0, scale, 0, 0);
     fctx.clearRect(0, 0, CANVAS_LOGICAL_WIDTH, CANVAS_LOGICAL_HEIGHT);
 
-    const rx = BOARD_LEFT - 12;
-    const ry = BOARD_TOP - 14;
-    const rw = BOARD_WIDTH + 24;
+    const rx = BOARD_LEFT - 16;
+    const ry = BOARD_TOP - 16;
+    const rw = BOARD_WIDTH + 32;
     const rh = CANVAS_LOGICAL_HEIGHT - ry - 6;
 
     // Soft outer ambient drop shadow behind the entire game board window
     fctx.fillStyle = 'rgba(12, 18, 20, 0.28)';
-    this.roundRect(fctx, rx + 2, ry + 8, rw - 4, rh - 2, 28);
+    this.roundRect(fctx, rx + 2, ry + 8, rw - 4, rh - 2, 26);
     fctx.fill();
 
     // Subtle frosted tinted glass backing so glossy bubbles pop vividly over bright worlds
@@ -2165,33 +2165,45 @@ export class CanvasRenderer {
     glassGrad.addColorStop(0.55, 'rgba(18, 30, 38, 0.2)');
     glassGrad.addColorStop(1, 'rgba(18, 30, 38, 0.34)');
     fctx.fillStyle = glassGrad;
-    this.roundRect(fctx, BOARD_LEFT, BOARD_TOP, BOARD_WIDTH, rh - 18, 20);
+    this.roundRect(fctx, BOARD_LEFT, BOARD_TOP, BOARD_WIDTH, rh - 20, 18);
     fctx.fill();
 
     // Subtle vertical light guide rails along inner walls for bank-shot readability
     fctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
     fctx.lineWidth = 2;
     fctx.beginPath();
-    fctx.moveTo(BOARD_LEFT + 2, BOARD_TOP + 18);
-    fctx.lineTo(BOARD_LEFT + 2, LAUNCHER_Y - 12);
-    fctx.moveTo(BOARD_RIGHT - 2, BOARD_TOP + 18);
-    fctx.lineTo(BOARD_RIGHT - 2, LAUNCHER_Y - 12);
+    fctx.moveTo(BOARD_LEFT + 1, BOARD_TOP + 18);
+    fctx.lineTo(BOARD_LEFT + 1, LAUNCHER_Y - 12);
+    fctx.moveTo(BOARD_RIGHT - 1, BOARD_TOP + 18);
+    fctx.lineTo(BOARD_RIGHT - 1, LAUNCHER_Y - 12);
     fctx.stroke();
 
-    // Thick 3D carved wood & gold-inlay storybook border frame
+    // Thick 3D carved wood & gold-inlay storybook border frame (kept strictly outside BOARD_LEFT/BOARD_RIGHT)
     fctx.strokeStyle = 'rgba(28, 16, 8, 0.65)';
-    fctx.lineWidth = 14;
-    this.roundRect(fctx, rx + 7, ry + 7, rw - 14, rh - 14, 26);
+    fctx.lineWidth = 12;
+    this.roundRect(fctx, rx + 8, ry + 8, rw - 16, rh - 16, 24);
     fctx.stroke();
 
     fctx.strokeStyle = world.frameColor;
-    fctx.lineWidth = 10;
-    this.roundRect(fctx, rx + 7, ry + 7, rw - 14, rh - 14, 26);
+    fctx.lineWidth = 8.5;
+    this.roundRect(fctx, rx + 8, ry + 8, rw - 16, rh - 16, 24);
     fctx.stroke();
 
     fctx.strokeStyle = '#F7E0A3';
-    fctx.lineWidth = 2.6;
-    this.roundRect(fctx, rx + 7, ry + 7, rw - 14, rh - 14, 26);
+    fctx.lineWidth = 2.4;
+    this.roundRect(fctx, rx + 8, ry + 8, rw - 16, rh - 16, 24);
+    fctx.stroke();
+
+    // Ornate carved ceiling anchor canopy bar (drawn before rivets so all 4 corners remain symmetrical)
+    const railGrad = fctx.createLinearGradient(0, BOARD_TOP - 13, 0, BOARD_TOP + 6);
+    railGrad.addColorStop(0, '#FFF8E0');
+    railGrad.addColorStop(0.5, world.accentHex);
+    railGrad.addColorStop(1, world.frameColor);
+    fctx.fillStyle = railGrad;
+    fctx.strokeStyle = '#4A2E14';
+    fctx.lineWidth = 2;
+    this.roundRect(fctx, BOARD_LEFT - 4, BOARD_TOP - 11, BOARD_WIDTH + 8, 13, 6.5);
+    fctx.fill();
     fctx.stroke();
 
     // Decorative brass corner rivets / enchanted gems
@@ -2206,26 +2218,14 @@ export class CanvasRenderer {
       fctx.strokeStyle = '#5B3A14';
       fctx.lineWidth = 2;
       fctx.beginPath();
-      fctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+      fctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
       fctx.fill();
       fctx.stroke();
       fctx.fillStyle = '#FFFFFF';
       fctx.beginPath();
-      fctx.arc(cx - 1.5, cy - 1.5, 1.8, 0, Math.PI * 2);
+      fctx.arc(cx - 1.4, cy - 1.4, 1.7, 0, Math.PI * 2);
       fctx.fill();
     }
-
-    // Ornate carved ceiling anchor canopy bar
-    const railGrad = fctx.createLinearGradient(0, BOARD_TOP - 13, 0, BOARD_TOP + 6);
-    railGrad.addColorStop(0, '#FFF8E0');
-    railGrad.addColorStop(0.5, world.accentHex);
-    railGrad.addColorStop(1, world.frameColor);
-    fctx.fillStyle = railGrad;
-    fctx.strokeStyle = '#4A2E14';
-    fctx.lineWidth = 2;
-    this.roundRect(fctx, BOARD_LEFT - 4, BOARD_TOP - 10, BOARD_WIDTH + 8, 14, 7);
-    fctx.fill();
-    fctx.stroke();
 
     this.frameCacheCanvas = off;
     this.frameCacheKey = key;

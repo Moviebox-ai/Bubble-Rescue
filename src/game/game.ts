@@ -818,8 +818,7 @@ export class GameController {
     const parent = this.canvas.parentElement;
     const width = parent ? parent.clientWidth : window.innerWidth;
     const height = parent ? parent.clientHeight : window.innerHeight;
-    const isCompactOrTouch = window.matchMedia('(max-width: 768px), (pointer: coarse)').matches;
-    const maxDpr = isCompactOrTouch ? 1.5 : 2;
+    const maxDpr = 2;
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const pixelWidth = Math.max(1, Math.floor(width * dpr));
     const pixelHeight = Math.max(1, Math.floor(height * dpr));

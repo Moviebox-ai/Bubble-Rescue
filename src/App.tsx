@@ -19,6 +19,7 @@ import { logAnalyticsEvent } from './firebase';
 import {
   getPlaygamaLanguage,
   isPlaygamaAudioEnabled,
+  isPlaygamaBannerSupported,
   isPlaygamaPaused,
   isPlaygamaPlatformActive,
   PLATFORM_MESSAGE,
@@ -283,7 +284,7 @@ export default function App() {
     }
   }, [screen]);
 
-  // Keep body data-state accurate and hide Unity Ads / Playgama banners during active gameplay
+  // Keep body data-state accurate and show the non-overlapping bottom banner on home, worlds, and below the power-ups dock in gameplay
   const lastPhaseRef = useRef<HudSnapshot['phase']>(hud.phase);
   useEffect(() => {
     const prevPhase = lastPhaseRef.current;
@@ -292,7 +293,7 @@ export default function App() {
     if (screen === 'playing') {
       document.body.dataset.state =
         hud.phase === 'victory' || hud.phase === 'gameover' ? 'gameover' : hud.phase;
-      monetizationService.setBannerVisible(false, save.monetization.adsRemoved);
+      monetizationService.setBannerVisible(true, save.monetization.adsRemoved);
 
       if (prevPhase !== hud.phase) {
         if (hud.phase === 'paused') {
@@ -768,6 +769,11 @@ export default function App() {
   const t = TRANSLATIONS[appLanguage];
   const isPlaygamaHost = isPlaygamaPlatformActive();
   const rewardedAdsAvailable = !monetizationService.isRewardedAdUnavailableOnHost();
+  const reserveBottomBannerSpace =
+    !monetizationService.isNativeAndroidBridge() &&
+    isPlaygamaHost &&
+    isPlaygamaBannerSupported() &&
+    !save.monetization.adsRemoved;
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -849,7 +855,11 @@ export default function App() {
       )}
 
       {screen === 'playing' && (
-        <div className="fixed inset-0 flex flex-col overflow-hidden overscroll-none touch-none select-none">
+        <div
+          className={`fixed inset-0 flex flex-col overflow-hidden overscroll-none touch-none select-none ${
+            reserveBottomBannerSpace ? 'pb-[60px]' : ''
+          }`}
+        >
           <div className="relative flex-1 w-full h-full overflow-hidden overscroll-none touch-none">
             <canvas
               ref={canvasRef}
@@ -864,6 +874,7 @@ export default function App() {
             soundEnabled={save.settings.soundEnabled}
             t={t}
             rewardedAdsAvailable={rewardedAdsAvailable}
+            reserveBottomBannerSpace={reserveBottomBannerSpace}
             onPause={() => controllerRef.current?.setPhase('paused')}
             onRestart={handleRestartLevel}
             onToggleSound={handleToggleSound}

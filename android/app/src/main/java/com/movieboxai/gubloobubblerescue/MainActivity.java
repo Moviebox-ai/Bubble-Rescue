@@ -22,6 +22,10 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends AppCompatActivity {
@@ -120,7 +124,19 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(rootLayout);
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (view, windowInsets) -> {
+            Insets safeInsets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.navigationBars()
+            );
+            int minBezelPadPx = Math.round(6f * getResources().getDisplayMetrics().density);
+            int padTop = Math.max(safeInsets.top, minBezelPadPx);
+            int padBottom = Math.max(safeInsets.bottom, minBezelPadPx);
+            view.setPadding(safeInsets.left, padTop, safeInsets.right, padBottom);
+            return windowInsets;
+        });
+        ViewCompat.requestApplyInsets(rootLayout);
         hideSystemBars();
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
