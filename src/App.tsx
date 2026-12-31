@@ -335,27 +335,31 @@ export default function App() {
       const adPromise = monetizationService.tryRewardedAd(placement, powerUpType);
       if (adPromise) {
         setIsWatchingAd(true);
-        const res = await adPromise;
-        setIsWatchingAd(false);
-        if (res.completed) {
-          if (placement === 'extra_moves') {
-            controllerRef.current?.grantExtraMovesFromReward(5);
-          } else if (powerUpType) {
-            const updated = unlockPowerUpWithRewardedAd(saveRef.current, powerUpType, 1);
-            setSave(updated);
-            controllerRef.current?.syncExternalState({
-              skin: updated.equippedSkin,
-              showSymbols: updated.settings.colorblindSymbols,
-              powerUpInventory: updated.powerUps,
-              unlockedPowerUps: updated.unlockedPowerUps,
-              bestScore: updated.levelBestScores[activeLevel] ?? 0,
-            });
+        try {
+          const res = await adPromise;
+          if (res.completed) {
+            if (placement === 'extra_moves') {
+              controllerRef.current?.grantExtraMovesFromReward(5);
+            } else if (powerUpType) {
+              const updated = unlockPowerUpWithRewardedAd(saveRef.current, powerUpType, 1);
+              setSave(updated);
+              controllerRef.current?.syncExternalState({
+                skin: updated.equippedSkin,
+                showSymbols: updated.settings.colorblindSymbols,
+                powerUpInventory: updated.powerUps,
+                unlockedPowerUps: updated.unlockedPowerUps,
+                bestScore: updated.levelBestScores[activeLevel] ?? 0,
+              });
+              audioRef.current?.playReward();
+            }
+          }
+          showToast(res.message);
+        } finally {
+          setIsWatchingAd(false);
+          if (shouldResume && controllerRef.current?.getHudSnapshot().phase === 'paused') {
+            controllerRef.current.setPhase('playing');
           }
         }
-        if (shouldResume && controllerRef.current?.getHudSnapshot().phase === 'paused') {
-          controllerRef.current.setPhase('playing');
-        }
-        showToast(res.message);
         return;
       }
 
@@ -728,39 +732,6 @@ export default function App() {
     [showToast]
   );
 
-  const handlePurchaseRemoveAds = useCallback(async () => {
-    const res = await monetizationService.purchaseRemoveAds();
-    if (res.completed) {
-      setSave((prev) => {
-        const next: SaveData = {
-          ...prev,
-          monetization: { ...prev.monetization, adsRemoved: true },
-        };
-        persistSave(next);
-        return next;
-      });
-      audioRef.current?.playReward();
-      showToast(res.message);
-    }
-  }, [showToast]);
-
-  const handlePurchaseCosmeticPack = useCallback(async () => {
-    const res = await monetizationService.purchaseCosmeticPack();
-    if (res.completed) {
-      setSave((prev) => {
-        const next: SaveData = {
-          ...prev,
-          unlockedSkins: BUBBLE_SKINS.map((s) => s.id),
-          monetization: { ...prev.monetization, premiumPackOwned: true },
-        };
-        persistSave(next);
-        return next;
-      });
-      audioRef.current?.playReward();
-      showToast(res.message);
-    }
-  }, [showToast]);
-
   const handleResetProgress = useCallback(() => {
     const fresh = resetSave();
     setSave(fresh);
@@ -870,8 +841,6 @@ export default function App() {
           onClaimDailyLogin={handleClaimDailyLogin}
           onClaimDailyMission={handleClaimDailyMission}
           onClaimAchievement={handleClaimAchievement}
-          onPurchaseRemoveAds={handlePurchaseRemoveAds}
-          onPurchaseCosmeticPack={handlePurchaseCosmeticPack}
           onBack={() => {
             audioRef.current?.playClick();
             setScreen('home');
@@ -935,7 +904,7 @@ export default function App() {
               isWatchingAd={isWatchingAd}
               t={t}
               rewardedAdsAvailable={rewardedAdsAvailable}
-              isPlaygamaHost={isPlaygamaHost}
+              isPlaygamaHost={isPlaygamaHost || monetizationService.isNativeAndroidBridge()}
               onWatchAdExtraMoves={handleWatchAdExtraMoves}
               onRetry={() => void handleRetryFromGameOver()}
               onOpenWorlds={() => void handleExitToMenu('worlds')}
@@ -952,7 +921,6 @@ export default function App() {
           onToggleMusic={handleToggleMusic}
           onToggleSymbols={handleToggleSymbols}
           onCycleLanguage={handleCycleLanguage}
-          onPurchaseRemoveAds={handlePurchaseRemoveAds}
           onResetProgress={handleResetProgress}
           onClose={() => {
             audioRef.current?.playClick();

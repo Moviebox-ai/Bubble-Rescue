@@ -333,24 +333,4 @@ export const monetizationService = Object.freeze({
       });
     });
   },
-
-  async purchaseRemoveAds(): Promise<AdCallbackResult> {
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    return {
-      completed: true,
-      isBrowserStub: !this.isNativeAndroidBridge(),
-      placement: 'billing',
-      message: 'Demo unlock enabled locally. Wire Google Play Billing SKU "remove_ads" for production.',
-    };
-  },
-
-  async purchaseCosmeticPack(): Promise<AdCallbackResult> {
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    return {
-      completed: true,
-      isBrowserStub: !this.isNativeAndroidBridge(),
-      placement: 'billing',
-      message: 'Demo cosmetic pack unlocked locally. Wire Google Play Billing SKU "cosmetic_bundle" for production.',
-    };
-  },
 });

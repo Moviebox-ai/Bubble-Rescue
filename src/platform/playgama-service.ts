@@ -21,16 +21,19 @@ export interface PlaygamaRewardedOutcome {
 
 /**
  * Pure helper enforcing Playgama's mandatory rewarded-ad rule:
- * rewards may only be granted when the SDK emitted the `rewarded` state.
+ * rewards may only be granted when the SDK emitted the `rewarded` state
+ * for the active placement and the ad did not end in `failed`.
  */
 export function resolveRewardedStateResult(
   sawRewarded: boolean,
   finalState: string
 ): PlaygamaRewardedOutcome {
+  const normalized = String(finalState ?? '').trim().toLowerCase();
+  const granted = sawRewarded && normalized === REWARDED_STATE.CLOSED;
   return {
-    completed: sawRewarded,
-    rewarded: sawRewarded,
-    state: finalState,
+    completed: granted,
+    rewarded: granted,
+    state: normalized,
   };
 }
 
@@ -313,14 +316,18 @@ export function showPlaygamaInterstitial(placement: string = 'level_completed'):
   });
 }
 
+let activeRewardedInFlight = false;
+
 /**
  * Triggers a Playgama rewarded ad and resolves `completed: true` ONLY when
- * the host emits `REWARDED_STATE.REWARDED`.
+ * the host emits `REWARDED_STATE.REWARDED` for the active placement and ends in `closed`.
  */
 export function showPlaygamaRewarded(placement: string): Promise<PlaygamaRewardedOutcome> {
-  if (!isPlaygamaPlatformActive() || !isPlaygamaRewardedSupported()) {
+  if (!isPlaygamaPlatformActive() || !isPlaygamaRewardedSupported() || activeRewardedInFlight) {
     return Promise.resolve(resolveRewardedStateResult(false, REWARDED_STATE.FAILED));
   }
+
+  activeRewardedInFlight = true;
 
   return new Promise((resolve) => {
     let sawRewarded = false;
@@ -329,6 +336,7 @@ export function showPlaygamaRewarded(placement: string): Promise<PlaygamaRewarde
     const finish = (finalState: string) => {
       if (settled) return;
       settled = true;
+      activeRewardedInFlight = false;
       try {
         bridge.advertisement.off(EVENT_NAME.REWARDED_STATE_CHANGED, onState);
       } catch {
@@ -338,9 +346,17 @@ export function showPlaygamaRewarded(placement: string): Promise<PlaygamaRewarde
     };
 
     const onState = (state: unknown) => {
-      const s = String(state ?? '');
+      const s = String(state ?? '').trim().toLowerCase();
       if (s === REWARDED_STATE.REWARDED) {
-        sawRewarded = true;
+        let activePlacement: string | null | undefined;
+        try {
+          activePlacement = bridge.advertisement.rewardedPlacement;
+        } catch {
+          activePlacement = undefined;
+        }
+        if (!activePlacement || activePlacement === placement) {
+          sawRewarded = true;
+        }
       } else if (s === REWARDED_STATE.CLOSED || s === REWARDED_STATE.FAILED) {
         finish(s);
       }

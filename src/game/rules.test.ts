@@ -1174,7 +1174,7 @@ test('resolveAssetUrl supports relative Playgama base path', () => {
   );
 });
 
-test('Playgama rewarded state grants reward only when rewarded state was emitted', () => {
+test('Playgama rewarded state grants reward only when rewarded state was emitted and ad closed cleanly', () => {
   assert.deepEqual(resolveRewardedStateResult(false, 'closed'), {
     completed: false,
     rewarded: false,
@@ -1185,7 +1185,22 @@ test('Playgama rewarded state grants reward only when rewarded state was emitted
     rewarded: false,
     state: 'failed',
   });
+  assert.deepEqual(resolveRewardedStateResult(true, 'failed'), {
+    completed: false,
+    rewarded: false,
+    state: 'failed',
+  });
+  assert.deepEqual(resolveRewardedStateResult(false, 'opened'), {
+    completed: false,
+    rewarded: false,
+    state: 'opened',
+  });
   assert.deepEqual(resolveRewardedStateResult(true, 'closed'), {
+    completed: true,
+    rewarded: true,
+    state: 'closed',
+  });
+  assert.deepEqual(resolveRewardedStateResult(true, ' CLOSED '), {
     completed: true,
     rewarded: true,
     state: 'closed',

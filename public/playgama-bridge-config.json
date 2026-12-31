@@ -9,6 +9,8 @@
       ]
     },
     "rewarded": {
+      "disable": false,
+      "placementFallback": "unlock_powerup",
       "placements": [
         { "id": "unlock_powerup" },
         { "id": "refill_powerup" },

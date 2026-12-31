@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Award, Calendar, Check, Coins, ShieldCheck, Trophy } from 'lucide-react';
+import { ArrowLeft, Award, Calendar, Check, Coins, Trophy } from 'lucide-react';
 import { ACHIEVEMENTS, DAILY_LOGIN_REWARDS, WORLDS } from '../game/constants';
 import { canClaimDailyLogin, getAchievementMetric } from '../game/save-manager';
 import { SaveData } from '../game/types';
@@ -9,8 +9,6 @@ interface RewardsScreenProps {
   onClaimDailyLogin: () => void;
   onClaimDailyMission: () => void;
   onClaimAchievement: (id: string) => void;
-  onPurchaseRemoveAds: () => void;
-  onPurchaseCosmeticPack: () => void;
   onBack: () => void;
 }
 
@@ -19,8 +17,6 @@ export function RewardsScreen({
   onClaimDailyLogin,
   onClaimDailyMission,
   onClaimAchievement,
-  onPurchaseRemoveAds,
-  onPurchaseCosmeticPack,
   onBack,
 }: RewardsScreenProps) {
   const [tab, setTab] = useState<'daily' | 'badges' | 'scores'>('daily');
@@ -182,40 +178,6 @@ export function RewardsScreen({
                     }`}
                   >
                     {save.dailyMission.claimed ? 'Claimed' : missionReady ? 'Claim Reward' : 'In Progress'}
-                  </button>
-                </div>
-              </section>
-
-              {/* Store preview stubs clearly labeled */}
-              <section className="pt-4 border-t border-amber-900/15">
-                <h2 className="font-display text-lg font-bold text-amber-950 mb-1">
-                  Optional Upgrades (Browser Demo Mode)
-                </h2>
-                <p className="text-xs text-amber-900/70 mb-3">
-                  Real Google Play Billing and AdMob purchases must be connected in an Android wrapper. These buttons test the unlock states locally with no real money.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    disabled={save.monetization.adsRemoved}
-                    onClick={onPurchaseRemoveAds}
-                    className={`btn-toy py-3 px-4 text-sm ${
-                      save.monetization.adsRemoved ? 'btn-primary-green' : 'btn-cream'
-                    }`}
-                  >
-                    <ShieldCheck className="w-4 h-4" />
-                    {save.monetization.adsRemoved ? 'Remove Ads Active (Demo)' : 'Test Remove Ads Unlock'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={save.monetization.premiumPackOwned}
-                    onClick={onPurchaseCosmeticPack}
-                    className={`btn-toy py-3 px-4 text-sm ${
-                      save.monetization.premiumPackOwned ? 'btn-primary-green' : 'btn-primary-sky'
-                    }`}
-                  >
-                    <Coins className="w-4 h-4" />
-                    {save.monetization.premiumPackOwned ? 'Skin Bundle Unlocked (Demo)' : 'Test Cosmetic Skin Bundle'}
                   </button>
                 </div>
               </section>

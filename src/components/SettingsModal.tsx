@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, Globe, Music, RotateCcw, ShieldCheck, Volume2, X } from 'lucide-react';
+import { Eye, Globe, Music, RotateCcw, Volume2, X } from 'lucide-react';
 import { SaveData } from '../game/types';
 import { Translations } from '../i18n/translations';
 
@@ -10,7 +10,6 @@ interface SettingsModalProps {
   onToggleMusic: () => void;
   onToggleSymbols: () => void;
   onCycleLanguage: () => void;
-  onPurchaseRemoveAds: () => void;
   onResetProgress: () => void;
   onClose: () => void;
 }
@@ -22,7 +21,6 @@ export function SettingsModal({
   onToggleMusic,
   onToggleSymbols,
   onCycleLanguage,
-  onPurchaseRemoveAds,
   onResetProgress,
   onClose,
 }: SettingsModalProps) {
@@ -117,18 +115,6 @@ export function SettingsModal({
           </div>
 
           <div className="pt-3 border-t border-amber-900/15 space-y-2">
-            <button
-              type="button"
-              disabled={save.monetization.adsRemoved}
-              onClick={onPurchaseRemoveAds}
-              className={`btn-toy w-full py-2.5 text-sm ${
-                save.monetization.adsRemoved ? 'btn-primary-green' : 'btn-cream'
-              }`}
-            >
-              <ShieldCheck className="w-4 h-4" />
-              {save.monetization.adsRemoved ? t.adsRemovedDemo : t.removeAdsDemo}
-            </button>
-
             {!confirmReset ? (
               <button
                 type="button"

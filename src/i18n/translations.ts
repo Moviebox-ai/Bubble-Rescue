@@ -17,8 +17,6 @@ export interface Translations {
   bubbleSymbols: string;
   on: string;
   off: string;
-  removeAdsDemo: string;
-  adsRemovedDemo: string;
   resetProgress: string;
   cancel: string;
   confirmReset: string;
@@ -71,8 +69,6 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     bubbleSymbols: 'Bubble Symbols',
     on: 'On',
     off: 'Off',
-    removeAdsDemo: 'Remove Ads (Browser Demo Stub)',
-    adsRemovedDemo: 'Ads Removed (Demo Active)',
     resetProgress: 'Reset Saved Progress',
     cancel: 'Cancel',
     confirmReset: 'Confirm Reset',
@@ -100,7 +96,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     rescued: 'Rescued',
     extraMovesAd: '+5 Moves (Watch Ad)',
     extraMovesAdDemo: '+5 Moves (Rewarded Ad Demo)',
-    grantingMoves: 'Granting +5 Moves…',
+    grantingMoves: 'Loading Ad…',
     retryLevel: 'Retry Level',
     adStubNote:
       'Browser development stub — replace with AdMob RewardedAd in Android wrapper.',
@@ -126,8 +122,6 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     bubbleSymbols: 'बबल सिंबल',
     on: 'चालू',
     off: 'बंद',
-    removeAdsDemo: 'विज्ञापन हटाएं (डेमो)',
-    adsRemovedDemo: 'विज्ञापन हटे (डेमो चालू)',
     resetProgress: 'सेव प्रोग्रेस रीसेट करें',
     cancel: 'रद्द करें',
     confirmReset: 'रीसेट पक्का करें',
@@ -155,7 +149,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     rescued: 'बचाए',
     extraMovesAd: '+5 चालें (विज्ञापन देखें)',
     extraMovesAdDemo: '+5 चालें (विज्ञापन डेमो)',
-    grantingMoves: '+5 चालें मिल रही हैं…',
+    grantingMoves: 'विज्ञापन लोड हो रहा है…',
     retryLevel: 'फिर से खेलें',
     adStubNote:
       'ब्राउज़र डेमो स्टब — Android बिल्ड में AdMob RewardedAd से बदलें।',
