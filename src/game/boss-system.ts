@@ -5,10 +5,10 @@ import type { BossPersonalityId } from './boss-roster';
 
 export const BOSS_ARENA_X = LAUNCHER_X;
 export const BOSS_ARENA_Y = 236;
-export const BOSS_HIT_RADIUS = 94;
-export const BOSS_DRAW_SIZE = 286;
-export const BOSS_SHIELD_RING_RADIUS = BOSS_HIT_RADIUS + 34;
-export const BOSS_SHIELD_BUBBLE_RADIUS = 19;
+export const BOSS_HIT_RADIUS = 80;
+export const BOSS_DRAW_SIZE = 236;
+export const BOSS_SHIELD_RING_RADIUS = 148;
+export const BOSS_SHIELD_BUBBLE_RADIUS = 17;
 
 export type BossShieldFormation =
   | 'orbit_ring'
@@ -92,10 +92,10 @@ export const BOSS_SHIELD_PROFILES: Record<BossPersonalityId, BossShieldProfile> 
     formation: 'orbit_ring',
     mechanic: 'standard',
     count: 7,
-    bubbleRadius: 19,
+    bubbleRadius: 16,
     maxHits: 3,
-    ringRadiusX: BOSS_SHIELD_RING_RADIUS,
-    ringRadiusY: BOSS_SHIELD_RING_RADIUS * 0.9,
+    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 4,
+    ringRadiusY: 134,
     innerRadiusX: 0,
     innerRadiusY: 0,
     orbitSpeed: 0.68,
@@ -119,17 +119,17 @@ export const BOSS_SHIELD_PROFILES: Record<BossPersonalityId, BossShieldProfile> 
     formation: 'front_arc',
     mechanic: 'lava_gate',
     count: 6,
-    bubbleRadius: 20,
+    bubbleRadius: 16,
     maxHits: 3,
-    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 4,
-    ringRadiusY: BOSS_SHIELD_RING_RADIUS * 0.94,
+    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 8,
+    ringRadiusY: 144,
     innerRadiusX: 0,
     innerRadiusY: 0,
     orbitSpeed: 0,
     innerSpeedRatio: 1,
-    pulseAmp: 4,
+    pulseAmp: 3,
     pulseSpeed: 4.1,
-    swayAmp: 0.72,
+    swayAmp: 0.42,
     swaySpeed: 1.32,
     reverses: false,
     phaseCycleSeconds: 0,
@@ -146,12 +146,12 @@ export const BOSS_SHIELD_PROFILES: Record<BossPersonalityId, BossShieldProfile> 
     formation: 'dual_rings',
     mechanic: 'chain_arc',
     count: 8,
-    bubbleRadius: 17,
+    bubbleRadius: 15,
     maxHits: 3,
-    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 18,
-    ringRadiusY: (BOSS_SHIELD_RING_RADIUS + 18) * 0.88,
-    innerRadiusX: BOSS_SHIELD_RING_RADIUS - 14,
-    innerRadiusY: (BOSS_SHIELD_RING_RADIUS - 14) * 0.88,
+    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 20,
+    ringRadiusY: 146,
+    innerRadiusX: BOSS_SHIELD_RING_RADIUS - 10,
+    innerRadiusY: 120,
     orbitSpeed: -0.88,
     innerSpeedRatio: -1.68,
     pulseAmp: 0,
@@ -173,15 +173,15 @@ export const BOSS_SHIELD_PROFILES: Record<BossPersonalityId, BossShieldProfile> 
     formation: 'breathing_lobes',
     mechanic: 'goo_splash',
     count: 7,
-    bubbleRadius: 22,
+    bubbleRadius: 17,
     maxHits: 3,
-    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 4,
-    ringRadiusY: BOSS_SHIELD_RING_RADIUS * 0.92,
+    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 8,
+    ringRadiusY: 138,
     innerRadiusX: 0,
     innerRadiusY: 0,
     orbitSpeed: 0.56,
     innerSpeedRatio: 1,
-    pulseAmp: 22,
+    pulseAmp: 12,
     pulseSpeed: 2.95,
     swayAmp: 0,
     swaySpeed: 0,
@@ -200,10 +200,10 @@ export const BOSS_SHIELD_PROFILES: Record<BossPersonalityId, BossShieldProfile> 
     formation: 'hex_prism',
     mechanic: 'frozen_armor',
     count: 6,
-    bubbleRadius: 20,
+    bubbleRadius: 16,
     maxHits: 3,
-    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 2,
-    ringRadiusY: BOSS_SHIELD_RING_RADIUS * 0.94,
+    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 6,
+    ringRadiusY: 136,
     innerRadiusX: 0,
     innerRadiusY: 0,
     orbitSpeed: 0.46,
@@ -227,15 +227,15 @@ export const BOSS_SHIELD_PROFILES: Record<BossPersonalityId, BossShieldProfile> 
     formation: 'phase_ring',
     mechanic: 'phase_shift',
     count: 6,
-    bubbleRadius: 20,
+    bubbleRadius: 16,
     maxHits: 3,
-    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 10,
-    ringRadiusY: BOSS_SHIELD_RING_RADIUS * 0.84,
+    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 8,
+    ringRadiusY: 132,
     innerRadiusX: 0,
     innerRadiusY: 0,
     orbitSpeed: 0.72,
     innerSpeedRatio: 1,
-    pulseAmp: 6,
+    pulseAmp: 4,
     pulseSpeed: 2.5,
     swayAmp: 0,
     swaySpeed: 0,
@@ -254,17 +254,17 @@ export const BOSS_SHIELD_PROFILES: Record<BossPersonalityId, BossShieldProfile> 
     formation: 'spiral_arms',
     mechanic: 'tidal_link',
     count: 6,
-    bubbleRadius: 19,
+    bubbleRadius: 16,
     maxHits: 3,
-    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 6,
-    ringRadiusY: BOSS_SHIELD_RING_RADIUS * 0.92,
+    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 10,
+    ringRadiusY: 136,
     innerRadiusX: 0,
     innerRadiusY: 0,
     orbitSpeed: 0.22,
     innerSpeedRatio: 1,
-    pulseAmp: 9,
+    pulseAmp: 6,
     pulseSpeed: 3.3,
-    swayAmp: 0.36,
+    swayAmp: 0.28,
     swaySpeed: 1.75,
     reverses: false,
     phaseCycleSeconds: 0,
@@ -283,8 +283,8 @@ export const BOSS_SHIELD_PROFILES: Record<BossPersonalityId, BossShieldProfile> 
     count: 5,
     bubbleRadius: 26,
     maxHits: 4,
-    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 6,
-    ringRadiusY: BOSS_SHIELD_RING_RADIUS * 0.92,
+    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 12,
+    ringRadiusY: 142,
     innerRadiusX: 0,
     innerRadiusY: 0,
     orbitSpeed: 0.42,
@@ -308,10 +308,10 @@ export const BOSS_SHIELD_PROFILES: Record<BossPersonalityId, BossShieldProfile> 
     formation: 'figure_eight',
     mechanic: 'volatile_core',
     count: 8,
-    bubbleRadius: 18,
+    bubbleRadius: 15,
     maxHits: 3,
-    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 26,
-    ringRadiusY: 82,
+    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 18,
+    ringRadiusY: 32,
     innerRadiusX: 0,
     innerRadiusY: 0,
     orbitSpeed: 0.98,
@@ -335,15 +335,15 @@ export const BOSS_SHIELD_PROFILES: Record<BossPersonalityId, BossShieldProfile> 
     formation: 'galactic_layers',
     mechanic: 'cosmic_prism',
     count: 8,
-    bubbleRadius: 18,
+    bubbleRadius: 15,
     maxHits: 3,
-    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 22,
-    ringRadiusY: (BOSS_SHIELD_RING_RADIUS + 22) * 0.86,
-    innerRadiusX: BOSS_SHIELD_RING_RADIUS - 16,
-    innerRadiusY: (BOSS_SHIELD_RING_RADIUS - 16) * 0.86,
+    ringRadiusX: BOSS_SHIELD_RING_RADIUS + 20,
+    ringRadiusY: 146,
+    innerRadiusX: BOSS_SHIELD_RING_RADIUS - 10,
+    innerRadiusY: 120,
     orbitSpeed: 0.86,
     innerSpeedRatio: -1.85,
-    pulseAmp: 10,
+    pulseAmp: 6,
     pulseSpeed: 2.75,
     swayAmp: 0,
     swaySpeed: 0,
@@ -416,8 +416,8 @@ export function buildBossShieldSlot(
   let radius = profile.bubbleRadius;
 
   if (profile.formation === 'front_arc') {
-    // Bottom protective firewall arc centered straight ahead of the launcher (Math.PI / 2)
-    const span = Math.PI * 0.86;
+    // Bottom protective firewall arc centered below the boss straight ahead of the launcher (Math.PI / 2)
+    const span = Math.PI * 0.72;
     const t = count > 1 ? slot / (count - 1) - 0.5 : 0;
     angle = Math.PI / 2 + t * span;
     groupIndex = 0;
@@ -538,23 +538,23 @@ export function getBossShieldBubblePos(
     const t = bubble.angle + ringRotation;
     const sinT = Math.sin(t);
     const cosT = Math.cos(t);
-    // Horizontal infinity / lemniscate path sweeping right across Pyrocore
+    // Horizontal infinity / lemniscate firewall ribbon sweeping cleanly beneath Pyrocore
     return {
       x: bossX + cosT * p.ringRadiusX,
-      y: bossY + sinT * cosT * 2 * p.ringRadiusY + 26,
+      y: bossY + sinT * cosT * 2 * p.ringRadiusY + 132,
     };
   }
 
   if (p.formation === 'spiral_arms') {
     const sway = Math.sin(time * p.swaySpeed + (bubble.groupIndex === 0 ? 0 : Math.PI)) * p.swayAmp;
     const step = bubble.slot % 3;
-    const baseRx = p.ringRadiusX + (step === 0 ? 12 : step === 1 ? 2 : -14);
+    const baseRx = p.ringRadiusX + (step === 0 ? 14 : step === 1 ? 4 : -6);
     const baseRy = p.ringRadiusY + (step === 2 ? 12 : 0);
     const wave = Math.sin(time * p.pulseSpeed + bubble.slot * 0.9) * p.pulseAmp;
     const a = bubble.angle + sway * (0.45 + step * 0.35);
     return {
       x: bossX + Math.cos(a) * (baseRx + wave * 0.65),
-      y: bossY + Math.sin(a) * (baseRy + wave * 0.45) + 12,
+      y: bossY + Math.sin(a) * (baseRy + wave * 0.45) + 18,
     };
   }
 

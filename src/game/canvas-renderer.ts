@@ -1245,22 +1245,23 @@ export class CanvasRenderer {
       }), time);
     }
 
-    // Draw the back half of orbiting weak-color orbs behind the 3D boss for true depth layering
+    // Draw orbiting weak-color orbs cleanly around the floor pedestal BELOW the boss silhouette
     const drawWeakOrbitOrbs = (frontPass: boolean) => {
       if (boss.defeated) return;
       const orbitCount = 3;
-      const orbitRx = boss.hitRadius + 30;
-      const orbitRy = 42;
-      const orbitSpeed = 1.4 + charge * 0.85;
+      const orbitRx = boss.hitRadius + 46;
+      const orbitRy = 16;
+      const orbitCenterY = boss.hitRadius + 24;
+      const orbitSpeed = 1.45 + charge * 0.75;
       for (let i = 0; i < orbitCount; i++) {
         const ang = time * orbitSpeed + (i * Math.PI * 2) / orbitCount;
         const depthSin = Math.sin(ang);
         const isFront = depthSin >= 0;
         if (isFront !== frontPass) continue;
-        const depthScale = 0.78 + (depthSin + 1) * 0.19;
+        const depthScale = 0.8 + (depthSin + 1) * 0.16;
         const bx = Math.cos(ang) * orbitRx;
-        const by = depthSin * orbitRy + 18;
-        const br = (12.5 + Math.sin(time * 5 + i) * 1.4) * depthScale;
+        const by = depthSin * orbitRy + orbitCenterY;
+        const br = (9.6 + Math.sin(time * 5 + i) * 1.0) * depthScale;
 
         // Luminous fading comet trail behind each weak-color orb
         ctx.save();
@@ -1270,19 +1271,19 @@ export class CanvasRenderer {
           const prevA = ang - seg * 0.16;
           const nextA = ang - (seg - 1) * 0.16;
           ctx.strokeStyle = weakPalette.light;
-          ctx.globalAlpha = (isFront ? 0.34 : 0.18) * (1 - seg * 0.25);
-          ctx.lineWidth = Math.max(1.5, br * (0.56 - seg * 0.14));
+          ctx.globalAlpha = (isFront ? 0.36 : 0.18) * (1 - seg * 0.25);
+          ctx.lineWidth = Math.max(1.5, br * (0.52 - seg * 0.12));
           ctx.beginPath();
-          ctx.moveTo(Math.cos(prevA) * orbitRx, Math.sin(prevA) * orbitRy + 18);
-          ctx.lineTo(Math.cos(nextA) * orbitRx, Math.sin(nextA) * orbitRy + 18);
+          ctx.moveTo(Math.cos(prevA) * orbitRx, Math.sin(prevA) * orbitRy + orbitCenterY);
+          ctx.lineTo(Math.cos(nextA) * orbitRx, Math.sin(nextA) * orbitRy + orbitCenterY);
           ctx.stroke();
         }
         ctx.restore();
 
         ctx.save();
-        ctx.globalAlpha = isFront ? 1 : 0.76;
+        ctx.globalAlpha = isFront ? 1 : 0.78;
         ctx.shadowColor = weakPalette.main;
-        ctx.shadowBlur = isFront ? 14 : 6;
+        ctx.shadowBlur = isFront ? 12 : 5;
         const orbGrad = ctx.createRadialGradient(bx - br * 0.36, by - br * 0.36, 1.5, bx, by, br);
         orbGrad.addColorStop(0, '#FFFFFF');
         orbGrad.addColorStop(0.32, weakPalette.light);
@@ -1290,7 +1291,7 @@ export class CanvasRenderer {
         orbGrad.addColorStop(1, weakPalette.dark);
         ctx.fillStyle = orbGrad;
         ctx.strokeStyle = isFront ? '#FFF9C4' : `${weakPalette.light}CC`;
-        ctx.lineWidth = isFront ? 2.4 : 1.6;
+        ctx.lineWidth = isFront ? 2 : 1.4;
         ctx.beginPath();
         ctx.arc(bx, by, br, 0, Math.PI * 2);
         ctx.fill();
@@ -1302,7 +1303,7 @@ export class CanvasRenderer {
 
         // Pulsing cross-star glint on foreground orbs signaling 2x weak color
         if (isFront) {
-          const gs = 4.2 + Math.sin(time * 7 + i * 2) * 1.4;
+          const gs = 3.6 + Math.sin(time * 7 + i * 2) * 1.1;
           ctx.fillStyle = '#FFFFFF';
           ctx.beginPath();
           ctx.moveTo(bx, by - gs);
@@ -1474,10 +1475,10 @@ export class CanvasRenderer {
     // 1. Unique energy track & structural barrier behind each boss's protective bubbles
     ctx.save();
     if (formation === 'front_arc') {
-      // Emberjaw: curved molten firewall gate directly across the front arc
+      // Emberjaw: curved molten firewall gate directly beneath the boss
       const sway = profile ? Math.sin(shieldTime * profile.swaySpeed) * profile.swayAmp : 0;
-      const startA = Math.PI / 2 - Math.PI * 0.45 + sway;
-      const endA = Math.PI / 2 + Math.PI * 0.45 + sway;
+      const startA = Math.PI / 2 - Math.PI * 0.38 + sway;
+      const endA = Math.PI / 2 + Math.PI * 0.38 + sway;
       ctx.strokeStyle = 'rgba(251, 146, 60, 0.45)';
       ctx.lineWidth = 10;
       ctx.lineCap = 'round';
@@ -1533,14 +1534,14 @@ export class CanvasRenderer {
         ctx.stroke();
       }
     } else if (formation === 'figure_eight' && profile) {
-      // Pyrocore: glowing crimson-gold infinity ribbon (∞) looping across the reactor core
+      // Pyrocore: glowing crimson-gold infinity ribbon (∞) sweeping cleanly beneath the boss
       ctx.strokeStyle = 'rgba(239, 68, 68, 0.42)';
       ctx.lineWidth = 8;
       ctx.beginPath();
       for (let i = 0; i <= 72; i++) {
         const t = (i / 72) * Math.PI * 2;
         const px = boss.x + Math.cos(t) * profile.ringRadiusX;
-        const py = boss.y + Math.sin(t) * Math.cos(t) * 2 * profile.ringRadiusY + 26;
+        const py = boss.y + Math.sin(t) * Math.cos(t) * 2 * profile.ringRadiusY + 132;
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
