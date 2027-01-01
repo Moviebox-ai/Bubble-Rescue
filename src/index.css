@@ -16,6 +16,9 @@
     --emerald-dark: #137a3f;
     --coral: #f04e58;
     --sky: #259df4;
+    --native-safe-top: 0px;
+    --native-safe-bottom: 0px;
+    --native-banner-height: 0px;
   }
 
   html,

@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -16,7 +17,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -33,8 +33,13 @@ public class MainActivity extends AppCompatActivity {
     private static final String START_URL = "https://" + ASSET_HOST + "/assets/www/index.html";
 
     private WebView webView;
+    private FrameLayout bannerContainer;
     private WebViewAssetLoader assetLoader;
     private AndroidAdBridge adBridge;
+
+    private int lastSafeTopDp = 18;
+    private int lastSafeBottomDp = 6;
+    private int lastBannerHeightDp = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -43,8 +48,9 @@ public class MainActivity extends AppCompatActivity {
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
-        LinearLayout rootLayout = new LinearLayout(this);
-        rootLayout.setOrientation(LinearLayout.VERTICAL);
+        // Full-bleed FrameLayout so the painted game background fills behind the notch,
+        // rounded corners, and around the centered Unity Ads banner with zero green strips.
+        FrameLayout rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(Color.parseColor("#1E513F"));
 
         webView = new WebView(this);
@@ -53,25 +59,23 @@ public class MainActivity extends AppCompatActivity {
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
 
-        FrameLayout bannerContainer = new FrameLayout(this);
-        bannerContainer.setBackgroundColor(Color.parseColor("#1E513F"));
+        bannerContainer = new FrameLayout(this);
+        bannerContainer.setBackgroundColor(Color.TRANSPARENT);
         bannerContainer.setVisibility(View.GONE);
 
         rootLayout.addView(
                 webView,
-                new LinearLayout.LayoutParams(
+                new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
-                        0,
-                        1f
+                        ViewGroup.LayoutParams.MATCH_PARENT
                 )
         );
-        rootLayout.addView(
-                bannerContainer,
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                )
+        FrameLayout.LayoutParams bannerParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
         );
+        rootLayout.addView(bannerContainer, bannerParams);
 
         assetLoader = new WebViewAssetLoader.Builder()
                 .setDomain(ASSET_HOST)
@@ -88,6 +92,10 @@ public class MainActivity extends AppCompatActivity {
         settings.setSupportMultipleWindows(false);
 
         adBridge = new AndroidAdBridge(this, webView, bannerContainer, ASSET_HOST);
+        adBridge.setBannerHeightListener(heightDp -> {
+            lastBannerHeightDp = heightDp;
+            pushSafeInsetsToWebView();
+        });
         webView.addJavascriptInterface(adBridge, "AndroidAdBridgeNative");
         adBridge.initialize();
 
@@ -100,6 +108,12 @@ public class MainActivity extends AppCompatActivity {
                     @NonNull WebResourceRequest request
             ) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
+            public void onPageFinished(@NonNull WebView view, @NonNull String url) {
+                super.onPageFinished(view, url);
+                pushSafeInsetsToWebView();
             }
 
             @Override
@@ -125,15 +139,34 @@ public class MainActivity extends AppCompatActivity {
         });
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
         setContentView(rootLayout);
+
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (view, windowInsets) -> {
-            Insets safeInsets = windowInsets.getInsets(
-                    WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.navigationBars()
-            );
-            int minBezelPadPx = Math.round(6f * getResources().getDisplayMetrics().density);
-            int padTop = Math.max(safeInsets.top, minBezelPadPx);
-            int padBottom = Math.max(safeInsets.bottom, minBezelPadPx);
-            view.setPadding(safeInsets.left, padTop, safeInsets.right, padBottom);
+            Insets navInsets = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars());
+            float density = getResources().getDisplayMetrics().density;
+            int navBottomDp = density > 0 ? Math.round(navInsets.bottom / density) : 0;
+
+            // Keep rootLayout completely unpadded so the painted game background fills edge-to-edge.
+            view.setPadding(0, 0, 0, 0);
+
+            lastSafeTopDp = 18;
+            lastSafeBottomDp = Math.max(navBottomDp, 6);
+
+            // Lift the transparent banner container above visible nav keys / bottom rounded corners.
+            ViewGroup.LayoutParams lp = bannerContainer.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams flp) {
+                int targetBottomMarginPx = Math.round(lastSafeBottomDp * density);
+                if (flp.bottomMargin != targetBottomMarginPx || flp.leftMargin != navInsets.left || flp.rightMargin != navInsets.right) {
+                    flp.bottomMargin = targetBottomMarginPx;
+                    flp.leftMargin = navInsets.left;
+                    flp.rightMargin = navInsets.right;
+                    bannerContainer.setLayoutParams(flp);
+                }
+            }
+
+            pushSafeInsetsToWebView();
             return windowInsets;
         });
         ViewCompat.requestApplyInsets(rootLayout);
@@ -155,6 +188,24 @@ public class MainActivity extends AppCompatActivity {
         } else {
             webView.loadUrl(START_URL);
         }
+    }
+
+    private void pushSafeInsetsToWebView() {
+        if (webView == null) return;
+        final int top = lastSafeTopDp;
+        final int bottom = lastSafeBottomDp;
+        final int bannerH = lastBannerHeightDp;
+        final String js = "try{var r=document.documentElement.style;"
+                + "r.setProperty('--native-safe-top','" + top + "px');"
+                + "r.setProperty('--native-safe-bottom','" + bottom + "px');"
+                + "r.setProperty('--native-banner-height','" + bannerH + "px');"
+                + "if(window.__gublooOnSafeInsetsChanged)window.__gublooOnSafeInsetsChanged();"
+                + "}catch(e){}";
+        webView.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(js, null);
+            }
+        });
     }
 
     private void hideSystemBars() {

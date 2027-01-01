@@ -103,7 +103,10 @@ export function GameplayHud({
   return (
     <>
       {/* Top perimeter HUD bar */}
-      <div className="pointer-events-none fixed top-0 inset-x-0 z-20 flex items-center justify-between gap-1.5 sm:gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:pt-3">
+      <div
+        className="pointer-events-none fixed top-0 inset-x-0 z-20 flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-5 sm:pt-3"
+        style={{ paddingTop: 'max(0.5rem, var(--native-safe-top, 0px))' }}
+      >
         {/* Left: Level, Score & live 3-Star progress bar */}
         <div className="pointer-events-auto game-hud-plate rounded-xl sm:rounded-2xl px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-3 shrink-0">
           <div>
@@ -392,9 +395,12 @@ export function GameplayHud({
 
       {/* Bottom Power-Up dock */}
       <div
-        className={`pointer-events-none fixed inset-x-0 z-20 flex flex-col items-center pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:pb-3 sm:px-2 ${
-          reserveBottomBannerSpace ? 'bottom-[60px]' : 'bottom-0'
-        }`}
+        className="pointer-events-none fixed inset-x-0 z-20 flex flex-col items-center px-2 pb-2 sm:pb-3"
+        style={{
+          bottom: reserveBottomBannerSpace
+            ? '60px'
+            : 'calc(var(--native-banner-height, 0px) + var(--native-safe-bottom, 0px))',
+        }}
       >
         <div className="pointer-events-auto max-w-full overflow-x-auto overscroll-x-contain touch-pan-x scroll-clean py-2 -my-2">
           <div role="group" aria-label="Bubble swap and power-ups" className="game-hud-plate rounded-2xl px-1.5 sm:px-2 py-1.5 flex items-center gap-1 sm:gap-2 w-max min-w-max">

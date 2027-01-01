@@ -141,6 +141,8 @@ export class GameController {
   private swapAnim = 0;
   private resizeObserver: ResizeObserver | null = null;
   private lastTransform = { scale: 1, offsetX: 0, offsetY: 0 };
+  private safeTopExtra = 0;
+  private safeBottomExtra = 0;
   private previousTouchAction = '';
 
   private phase: ActiveGamePhase = 'playing';
@@ -806,6 +808,8 @@ export class GameController {
     window.addEventListener('blur', this.handleWindowBlur);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
+    (window as unknown as { __gublooOnSafeInsetsChanged?: () => void }).__gublooOnSafeInsetsChanged =
+      this.syncCanvasSize;
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.syncCanvasSize());
       this.resizeObserver.observe(this.canvas.parentElement ?? this.canvas);
@@ -815,6 +819,13 @@ export class GameController {
   }
 
   private syncCanvasSize = (): void => {
+    const rootStyle = document.documentElement.style;
+    const nativeTop = parseFloat(rootStyle.getPropertyValue('--native-safe-top')) || 0;
+    const nativeBottom = parseFloat(rootStyle.getPropertyValue('--native-safe-bottom')) || 0;
+    const nativeBannerH = parseFloat(rootStyle.getPropertyValue('--native-banner-height')) || 0;
+    this.safeTopExtra = Math.max(0, nativeTop - 8);
+    this.safeBottomExtra = Math.max(0, nativeBottom + nativeBannerH);
+
     const parent = this.canvas.parentElement;
     const width = parent ? parent.clientWidth : window.innerWidth;
     const height = parent ? parent.clientHeight : window.innerHeight;
@@ -2625,8 +2636,8 @@ export class GameController {
         } : null,
       },
       {
-        top: this.level.boss ? (isNarrow ? 140 : 152) : (isNarrow ? 64 : 72),
-        bottom: isNarrow ? 76 : 84,
+        top: (this.level.boss ? (isNarrow ? 140 : 152) : (isNarrow ? 64 : 72)) + this.safeTopExtra,
+        bottom: (isNarrow ? 76 : 84) + this.safeBottomExtra,
       }
     );
   }
@@ -2649,6 +2660,10 @@ export class GameController {
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleWindowBlur);
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    const w = window as unknown as { __gublooOnSafeInsetsChanged?: () => void };
+    if (w.__gublooOnSafeInsetsChanged === this.syncCanvasSize) {
+      delete w.__gublooOnSafeInsetsChanged;
+    }
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;

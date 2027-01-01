@@ -68,6 +68,14 @@ public class AndroidAdBridge {
     private boolean desiredBannerVisible = false;
     private boolean bannerLoaded = false;
 
+    public interface BannerHeightListener {
+        void onBannerHeightChanged(int heightDp);
+    }
+
+    @Nullable
+    private BannerHeightListener bannerHeightListener;
+    private int loadedBannerHeightDp = 0;
+
     @Nullable
     private String pendingRewardedRequestId;
     @Nullable
@@ -76,6 +84,10 @@ public class AndroidAdBridge {
     private InterstitialAd interstitialAd;
     @Nullable
     private RewardedAd rewardedAd;
+
+    public void setBannerHeightListener(@Nullable BannerHeightListener listener) {
+        this.bannerHeightListener = listener;
+    }
 
     public AndroidAdBridge(
             @NonNull Activity activity,
@@ -294,9 +306,11 @@ public class AndroidAdBridge {
             }
         };
 
+        BannerSize resolvedSize = resolveBannerSize();
+        final int bannerHeightDp = resolvedSize.getHeight();
         BannerConfiguration config = new BannerConfiguration.Builder(
                 placementId,
-                resolveBannerSize(),
+                resolvedSize,
                 showListener
         ).build();
 
@@ -306,7 +320,9 @@ public class AndroidAdBridge {
 
             if (ad == null || error != null) {
                 bannerLoaded = false;
+                loadedBannerHeightDp = 0;
                 bannerContainer.setVisibility(View.GONE);
+                notifyBannerHeight(0);
                 if (BuildConfig.DEBUG && error != null) {
                     Log.w(TAG, "Banner failed to load (" + error.getCode() + "): " + error.getMessage());
                 }
@@ -317,7 +333,9 @@ public class AndroidAdBridge {
             View adView = ad.getView();
             if (adView == null) {
                 bannerLoaded = false;
+                loadedBannerHeightDp = 0;
                 bannerContainer.setVisibility(View.GONE);
+                notifyBannerHeight(0);
                 scheduleBannerRetry();
                 return;
             }
@@ -346,6 +364,7 @@ public class AndroidAdBridge {
             bannerContainer.addView(adView, params);
             bannerAd = ad;
             bannerLoaded = true;
+            loadedBannerHeightDp = bannerHeightDp;
             updateBannerVisibility();
         }));
     }
@@ -353,8 +372,16 @@ public class AndroidAdBridge {
     private void clearBannerView() {
         bannerAd = null;
         bannerLoaded = false;
+        loadedBannerHeightDp = 0;
         bannerContainer.removeAllViews();
         bannerContainer.setVisibility(View.GONE);
+        notifyBannerHeight(0);
+    }
+
+    private void notifyBannerHeight(int heightDp) {
+        if (bannerHeightListener != null) {
+            bannerHeightListener.onBannerHeightChanged(heightDp);
+        }
     }
 
     private void scheduleBannerRetry() {
@@ -376,7 +403,9 @@ public class AndroidAdBridge {
     }
 
     private void updateBannerVisibility() {
-        bannerContainer.setVisibility(desiredBannerVisible && bannerLoaded ? View.VISIBLE : View.GONE);
+        boolean visible = desiredBannerVisible && bannerLoaded;
+        bannerContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
+        notifyBannerHeight(visible ? loadedBannerHeightDp : 0);
     }
 
     private void preloadInterstitial() {

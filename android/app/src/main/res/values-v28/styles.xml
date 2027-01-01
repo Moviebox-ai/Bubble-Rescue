@@ -2,8 +2,8 @@
 <resources>
     <style name="Theme.GublooGame" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">#1E513F</item>
-        <item name="android:statusBarColor">#1E513F</item>
-        <item name="android:navigationBarColor">#102520</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
