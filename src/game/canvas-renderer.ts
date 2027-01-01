@@ -1,6 +1,6 @@
 import { drawAnimal } from './animal-renderer';
 import { drawLivingBubbleBoss } from './living-bubble-boss';
-import { AimPoint } from './collision';
+import { AimPoint, gridToPixel } from './collision';
 import {
   BOARD_LEFT,
   BOARD_RIGHT,
@@ -125,6 +125,10 @@ export interface RenderSceneState {
   shakeX: number;
   shakeY: number;
   dangerActive: boolean;
+  feverCharge?: number;
+  feverSpecialReady?: SpecialBubbleType | null;
+  hintTarget?: { x: number; y: number } | null;
+  levelElapsed?: number;
   blastFlash?: number;
   blastColor?: string;
   bossAbilityTelegraph?: BossAbilityTelegraph | null;
@@ -511,6 +515,62 @@ export class CanvasRenderer {
     // 10. Pooled burst particles
     this.drawParticles(ctx, state.particles);
 
+    // 10b. Early-level 2.6s spotlight pulse on trapped animals so goals are instantly readable
+    if ((state.levelElapsed ?? 99) < 2.6 && !state.boss) {
+      const introFade = Math.min(1, (2.6 - (state.levelElapsed ?? 0)) / 0.8);
+      for (const cell of state.grid.values()) {
+        if (!cell.animal) continue;
+        const pos = gridToPixel(cell.row, cell.col);
+        const pulse = 0.5 + 0.5 * Math.sin(state.time * 7 + cell.id);
+        ctx.save();
+        ctx.globalAlpha = introFade * (0.45 + pulse * 0.45);
+        ctx.strokeStyle = '#FEF08A';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, BUBBLE_RADIUS + 4 + pulse * 6, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 10c. First-shot onboarding aim hint (Levels 1-2 before shot 1)
+    if (state.hintTarget && state.canShoot) {
+      const ht = state.hintTarget;
+      const pulse = 0.5 + 0.5 * Math.sin(state.time * 6.5);
+      ctx.save();
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.65 + pulse * 0.3})`;
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([7, 6]);
+      ctx.lineDashOffset = -state.time * 36;
+      ctx.beginPath();
+      ctx.moveTo(LAUNCHER_X, LAUNCHER_Y - 26);
+      ctx.lineTo(ht.x, ht.y + 18);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(ht.x, ht.y, BUBBLE_RADIUS + 5 + pulse * 6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Compact floating pill above target
+      const labelY = Math.max(46, ht.y - BUBBLE_RADIUS - 22 - pulse * 3);
+      ctx.fillStyle = 'rgba(30, 20, 12, 0.86)';
+      ctx.beginPath();
+      ctx.roundRect(ht.x - 46, labelY - 12, 92, 24, 12);
+      ctx.fill();
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = '#FEF9C3';
+      ctx.font = '700 12px "Fredoka", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TAP & POP!', ht.x, labelY + 0.5);
+      ctx.restore();
+    }
+
     // 11. Launcher cannon & next-bubble preview pedestal
     this.drawLauncher(
       ctx,
@@ -526,6 +586,48 @@ export class CanvasRenderer {
       !state.projectile && state.canShoot,
       state.swapAnim ?? 0
     );
+
+    // 11b. Combo Fever Charge Bar directly beneath the launcher cannon
+    const feverPct = Math.max(0, Math.min(1, (state.feverCharge ?? 0) / 100));
+    const feverReady = Boolean(state.feverSpecialReady);
+    if (feverPct > 0.01 || feverReady) {
+      const barW = 92;
+      const barH = 9;
+      const bx = LAUNCHER_X - barW / 2;
+      const by = LAUNCHER_Y + 46;
+      ctx.save();
+      ctx.fillStyle = 'rgba(28, 16, 44, 0.78)';
+      ctx.beginPath();
+      ctx.roundRect(bx - 2, by - 2, barW + 4, barH + 4, 7);
+      ctx.fill();
+      ctx.strokeStyle = feverReady ? '#FEF08A' : 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = feverReady ? 1.8 : 1.2;
+      ctx.stroke();
+
+      const fillGrad = ctx.createLinearGradient(bx, by, bx + barW, by);
+      fillGrad.addColorStop(0, '#F59E0B');
+      fillGrad.addColorStop(0.5, '#F43F5E');
+      fillGrad.addColorStop(1, '#38BDF8');
+      ctx.fillStyle = feverReady
+        ? (Math.sin(state.time * 12) > 0 ? '#FEF08A' : '#F472B6')
+        : fillGrad;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, barW * (feverReady ? 1 : feverPct), barH, 5);
+      ctx.fill();
+
+      ctx.font = '800 8.5px "Nunito", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = 'rgba(0,0,0,0.85)';
+      ctx.shadowBlur = 3;
+      ctx.fillText(
+        feverReady ? `FREE ${state.feverSpecialReady!.toUpperCase()}!` : `FEVER ${Math.round(feverPct * 100)}%`,
+        LAUNCHER_X,
+        by + barH * 0.5 + 0.5
+      );
+      ctx.restore();
+    }
 
     // 12. Happy rescued animal parachute / leap celebration animations
     for (const ra of state.rescuedAnims) {

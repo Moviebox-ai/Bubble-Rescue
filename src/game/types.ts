@@ -223,6 +223,7 @@ export interface SaveData {
     premiumPackOwned: boolean;
   };
   levelsClearedSinceInterstitial: number;
+  winStreak?: number;
 }
 
 export interface FlyingProjectile {
@@ -324,4 +325,8 @@ export interface HudSnapshot {
   bossDefenseReady?: boolean;
   bossDefenseCooldownRatio?: number;
   bossPortraitFilter?: string | null;
+  feverCharge?: number;
+  feverSpecialReady?: SpecialBubbleType | null;
+  winStreak?: number;
+  shotsFired?: number;
 }

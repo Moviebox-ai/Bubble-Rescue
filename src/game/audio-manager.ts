@@ -358,6 +358,15 @@ export class AudioManager {
     this.playTone(930, 'triangle', 0.14, 0.07, now + 0.02, 520);
   }
 
+  public playFeverReady(): void {
+    if (!this.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    notes.forEach((n, idx) => {
+      this.playTone(n, idx % 2 === 0 ? 'triangle' : 'sine', 0.24, 0.095, now + idx * 0.045, n * 1.04);
+    });
+  }
+
   public playGuardBreak(): void {
     if (!this.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;

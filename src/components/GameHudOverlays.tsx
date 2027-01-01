@@ -916,6 +916,11 @@ export function GameOverModal({
         </div>
 
         <div className="flex flex-col gap-2.5">
+          {(hud.winStreak ?? 0) >= 2 && !hud.extraMovesAdUsed && (
+            <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 border border-yellow-200 text-white font-display font-bold text-xs shadow">
+              🔥 {t.saveStreak(hud.winStreak ?? 0)}
+            </div>
+          )}
           {!hud.extraMovesAdUsed && rewardedAdsAvailable && (
             <button
               type="button"

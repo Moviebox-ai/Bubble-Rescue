@@ -433,4 +433,72 @@ export function showPlaygamaRewarded(placement: string): Promise<PlaygamaRewarde
   });
 }
 
+export const PLAYGAMA_MAIN_LEADERBOARD_ID = 'high_score';
+
+export interface PlaygamaLeaderboardEntry {
+  rank: number;
+  name: string;
+  score: number;
+  photo?: string;
+}
+
+export function getPlaygamaLeaderboardType(): 'in_game' | 'native' | 'native_popup' | 'not_available' {
+  if (!isPlaygamaPlatformActive()) return 'not_available';
+  try {
+    const t = bridge.leaderboards?.type;
+    if (t === 'in_game' || t === 'native' || t === 'native_popup') return t;
+    return 'not_available';
+  } catch {
+    return 'not_available';
+  }
+}
+
+export async function submitPlaygamaScore(
+  score: number,
+  leaderboardId: string = PLAYGAMA_MAIN_LEADERBOARD_ID
+): Promise<boolean> {
+  if (!isPlaygamaPlatformActive() || !Number.isFinite(score) || score <= 0) return false;
+  const lbType = getPlaygamaLeaderboardType();
+  if (lbType === 'not_available') return false;
+  try {
+    await bridge.leaderboards.setScore(leaderboardId, Math.floor(score));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchPlaygamaLeaderboardEntries(
+  leaderboardId: string = PLAYGAMA_MAIN_LEADERBOARD_ID
+): Promise<PlaygamaLeaderboardEntry[]> {
+  if (!isPlaygamaPlatformActive()) return [];
+  const lbType = getPlaygamaLeaderboardType();
+  if (lbType !== 'in_game') return [];
+  try {
+    const entries = await bridge.leaderboards.getEntries(leaderboardId);
+    if (!Array.isArray(entries)) return [];
+    return entries
+      .map((rawEntry, idx: number) => {
+        const entry = rawEntry as unknown as {
+          rank?: unknown;
+          name?: unknown;
+          score?: unknown;
+          photo?: unknown;
+        };
+        return {
+          rank: typeof entry?.rank === 'number' && entry.rank > 0 ? Math.floor(entry.rank) : idx + 1,
+          name:
+            typeof entry?.name === 'string' && entry.name.trim().length > 0
+              ? entry.name.trim()
+              : `Player #${idx + 1}`,
+          score: typeof entry?.score === 'number' && Number.isFinite(entry.score) ? Math.floor(entry.score) : 0,
+          photo: typeof entry?.photo === 'string' ? entry.photo : undefined,
+        };
+      })
+      .slice(0, 15);
+  } catch {
+    return [];
+  }
+}
+
 export { PLATFORM_MESSAGE };

@@ -24,5 +24,8 @@
         { "id": "menu_banner" }
       ]
     }
-  }
+  },
+  "leaderboards": [
+    { "id": "high_score", "isMain": true }
+  ]
 }

@@ -52,6 +52,13 @@ export interface Translations {
   waitBeforeAd: string;
   extendedAimShots: (shots: number) => string;
   worldMapTitle: string;
+  bossRush: string;
+  chooseBoss: string;
+  streakBadge: (count: number) => string;
+  saveStreak: (count: number) => string;
+  globalTab: string;
+  localTab: string;
+  noGlobalScores: string;
 }
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
@@ -109,6 +116,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     extendedAimShots: (shots) =>
       `Extended Aim Guide · ${shots} shot${shots === 1 ? '' : 's'} left`,
     worldMapTitle: 'Worlds',
+    bossRush: 'Boss Rush',
+    chooseBoss: 'Choose a Boss',
+    streakBadge: (count) => `${count} Win Streak`,
+    saveStreak: (count) => `Save your ${count} Win Streak!`,
+    globalTab: 'Global',
+    localTab: 'Local',
+    noGlobalScores: 'Global leaderboard is available when playing on Playgama.',
   },
   hi: {
     playLevel: (level) => `लेवल ${level} खेलें`,
@@ -163,6 +177,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     waitBeforeAd: 'अगला विज्ञापन देखने से पहले कृपया थोड़ा रुकें।',
     extendedAimShots: (shots) => `लंबी एम गाइड · ${shots} शॉट बाकी`,
     worldMapTitle: 'वर्ल्ड्स',
+    bossRush: 'बॉस युद्ध',
+    chooseBoss: 'बॉस चुनें',
+    streakBadge: (count) => `${count} जीत स्ट्रीक`,
+    saveStreak: (count) => `अपनी ${count} जीत स्ट्रीक बचाएं!`,
+    globalTab: 'ग्लोबल',
+    localTab: 'लोकल',
+    noGlobalScores: 'ग्लोबल लीडरबोर्ड Playgama पर खेलने पर उपलब्ध होता है।',
   },
 };
 

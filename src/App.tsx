@@ -26,6 +26,7 @@ import {
   reportPlaygamaLoadingProgress,
   sendPlaygamaGameReady,
   sendPlaygamaMessage,
+  submitPlaygamaScore,
   subscribePlaygamaPlatformEvents,
 } from './platform/playgama-service';
 import {
@@ -41,8 +42,10 @@ import {
   claimDailyMissionReward,
   getTodayKey,
   getTotalStars,
+  getWinStreakBonus,
   loadSave,
   persistSave,
+  recordLevelDefeat,
   recordLevelVictory,
   resetSave,
   unlockPowerUpWithRewardedAd,
@@ -429,6 +432,7 @@ export default function App() {
         const unlockedNow = next.unlockedAnimals.filter((id) => !prevUnlocked.has(id));
         commitSave(next);
         setNewlyUnlockedAnimals(unlockedNow);
+        void submitPlaygamaScore(next.highScore);
         sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_COMPLETED, { level: result.levelNumber });
         sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STOPPED);
         logAnalyticsEvent('level_complete', {
@@ -460,12 +464,17 @@ export default function App() {
     });
     controllerRef.current = controller;
 
+    const currentStreak = saveRef.current.winStreak ?? 0;
+    const streakBonus = getWinStreakBonus(currentStreak);
     controller.loadLevel(activeLevel, {
       bestScore: saveRef.current.levelBestScores[activeLevel] ?? 0,
       skin: saveRef.current.equippedSkin,
       showSymbols: saveRef.current.settings.colorblindSymbols,
       powerUpInventory: saveRef.current.powerUps,
       unlockedPowerUps: saveRef.current.unlockedPowerUps,
+      winStreak: currentStreak,
+      bonusMoves: streakBonus.bonusMoves,
+      starterSpecial: streakBonus.starterSpecial,
     });
     sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_STARTED, { level: activeLevel });
     sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STARTED);
@@ -550,7 +559,8 @@ export default function App() {
         const interstitial = await monetizationService.showInterstitialIfAllowed(
           saveRef.current.levelsClearedSinceInterstitial,
           saveRef.current.monetization.adsRemoved,
-          placement
+          placement,
+          activeLevelRef.current
         );
         if (interstitial.completed) {
           commitSave({ ...saveRef.current, levelsClearedSinceInterstitial: 0 });
@@ -565,12 +575,17 @@ export default function App() {
   const handleRestartLevel = useCallback(() => {
     audioRef.current?.playClick();
     setNewlyUnlockedAnimals([]);
+    const currentStreak = saveRef.current.winStreak ?? 0;
+    const streakBonus = getWinStreakBonus(currentStreak);
     controllerRef.current?.loadLevel(activeLevel, {
       bestScore: saveRef.current.levelBestScores[activeLevel] ?? 0,
       skin: saveRef.current.equippedSkin,
       showSymbols: saveRef.current.settings.colorblindSymbols,
       powerUpInventory: saveRef.current.powerUps,
       unlockedPowerUps: saveRef.current.unlockedPowerUps,
+      winStreak: currentStreak,
+      bonusMoves: streakBonus.bonusMoves,
+      starterSpecial: streakBonus.starterSpecial,
     });
     sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_STARTED, { level: activeLevel });
     sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STARTED);
@@ -585,17 +600,23 @@ export default function App() {
 
   const handleRetryFromGameOver = useCallback(async () => {
     audioRef.current?.playClick();
+    const afterDefeat = recordLevelDefeat(saveRef.current);
+    if (afterDefeat !== saveRef.current) commitSave(afterDefeat);
     await runInterstitialIfAllowed('level_failed');
     handleRestartLevel();
-  }, [runInterstitialIfAllowed, handleRestartLevel]);
+  }, [runInterstitialIfAllowed, handleRestartLevel, commitSave]);
 
   const handleExitToMenu = useCallback(
     async (dest: 'home' | 'worlds') => {
       audioRef.current?.playClick();
+      if (controllerRef.current?.getHudSnapshot().phase === 'gameover') {
+        const afterDefeat = recordLevelDefeat(saveRef.current);
+        if (afterDefeat !== saveRef.current) commitSave(afterDefeat);
+      }
       await runInterstitialIfAllowed('return_to_menu');
       setScreen(dest);
     },
-    [runInterstitialIfAllowed]
+    [runInterstitialIfAllowed, commitSave]
   );
 
   const handleUsePowerUp = useCallback(
@@ -865,6 +886,7 @@ export default function App() {
           dailyClaimable={dailyClaimable}
           reserveBottomBannerSpace={reserveBottomBannerSpace}
           onPlay={() => startLevel(save.highestUnlockedLevel)}
+          onPlayBossRush={(bossLevel) => startLevel(bossLevel)}
           onOpenWorlds={() => {
             audioRef.current?.playClick();
             setScreen('worlds');

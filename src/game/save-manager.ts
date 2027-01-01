@@ -10,6 +10,7 @@ import {
   BubbleSkinId,
   PowerUpType,
   SaveData,
+  SpecialBubbleType,
 } from './types';
 
 const POWER_UP_IDS: PowerUpType[] = POWER_UPS.map((p) => p.id);
@@ -71,7 +72,7 @@ export function createDefaultSave(todayKey: string = getTodayKey()): SaveData {
       extra_moves: 1,
       aim_booster: 2,
     },
-    unlockedPowerUps: [],
+    unlockedPowerUps: ['rainbow', 'bomb', 'aim_booster'],
     powerUpsUsed: 0,
     bestCombo: 0,
     unlockedSkins: ['classic'],
@@ -99,6 +100,7 @@ export function createDefaultSave(todayKey: string = getTodayKey()): SaveData {
       premiumPackOwned: false,
     },
     levelsClearedSinceInterstitial: 0,
+    winStreak: 0,
   };
 }
 
@@ -248,6 +250,7 @@ export function sanitizeSaveData(input: unknown, todayKey: string = getTodayKey(
       premiumPackOwned: typeof rawMonetization.premiumPackOwned === 'boolean' ? rawMonetization.premiumPackOwned : false,
     },
     levelsClearedSinceInterstitial: boundedInt(input.levelsClearedSinceInterstitial, 0, 0, 1_000_000),
+    winStreak: boundedInt(input.winStreak, 0, 0, 999),
   };
 }
 
@@ -493,9 +496,30 @@ export function recordLevelVictory(
     dailyMission: mission,
     leaderboard: nextLeaderboard,
     levelsClearedSinceInterstitial: data.levelsClearedSinceInterstitial + 1,
+    winStreak: Math.min(999, (data.winStreak ?? 0) + 1),
   };
   persistSave(updated);
   return updated;
+}
+
+export function recordLevelDefeat(data: SaveData): SaveData {
+  if ((data.winStreak ?? 0) === 0) return data;
+  const updated: SaveData = {
+    ...data,
+    winStreak: 0,
+  };
+  persistSave(updated);
+  return updated;
+}
+
+export function getWinStreakBonus(streak: number): {
+  bonusMoves: number;
+  starterSpecial: SpecialBubbleType | null;
+} {
+  if (streak >= 5) return { bonusMoves: 4, starterSpecial: 'rainbow' };
+  if (streak >= 3) return { bonusMoves: 3, starterSpecial: 'bomb' };
+  if (streak >= 2) return { bonusMoves: 2, starterSpecial: null };
+  return { bonusMoves: 0, starterSpecial: null };
 }
 
 export function adjustPowerUpStock(data: SaveData, type: PowerUpType, delta: number, coinCost = 0): SaveData {

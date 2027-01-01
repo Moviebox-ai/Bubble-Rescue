@@ -1,8 +1,13 @@
-import { useState } from 'react';
-import { ArrowLeft, Award, Calendar, Check, Coins, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Award, Calendar, Check, Coins, Globe, Trophy } from 'lucide-react';
 import { ACHIEVEMENTS, DAILY_LOGIN_REWARDS, WORLDS } from '../game/constants';
 import { canClaimDailyLogin, getAchievementMetric } from '../game/save-manager';
 import { SaveData } from '../game/types';
+import {
+  fetchPlaygamaLeaderboardEntries,
+  getPlaygamaLeaderboardType,
+  PlaygamaLeaderboardEntry,
+} from '../platform/playgama-service';
 
 interface RewardsScreenProps {
   save: SaveData;
@@ -20,6 +25,28 @@ export function RewardsScreen({
   onBack,
 }: RewardsScreenProps) {
   const [tab, setTab] = useState<'daily' | 'badges' | 'scores'>('daily');
+  const [boardView, setBoardView] = useState<'global' | 'local'>(() =>
+    getPlaygamaLeaderboardType() === 'in_game' ? 'global' : 'local'
+  );
+  const [globalEntries, setGlobalEntries] = useState<PlaygamaLeaderboardEntry[]>([]);
+  const [globalLoading, setGlobalLoading] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 'scores' || boardView !== 'global') return;
+    let cancelled = false;
+    setGlobalLoading(true);
+    void fetchPlaygamaLeaderboardEntries()
+      .then((rows) => {
+        if (!cancelled) setGlobalEntries(rows);
+      })
+      .finally(() => {
+        if (!cancelled) setGlobalLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, boardView]);
+
   const loginReady = canClaimDailyLogin(save);
   const missionReady =
     !save.dailyMission.claimed &&
@@ -55,8 +82,8 @@ export function RewardsScreen({
           Home
         </button>
 
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-amber-50 text-stroke-dark truncate">
-          Rewards &amp; Ranks
+        <h1 className="font-display text-lg sm:text-3xl font-bold text-amber-50 text-stroke-dark whitespace-nowrap">
+          Rewards<span className="hidden min-[380px]:inline"> &amp; Ranks</span>
         </h1>
 
         <div className="game-hud-plate rounded-xl px-3 py-1.5 flex items-center gap-1.5 text-sm font-display font-bold tabular-nums text-amber-950 shrink-0">
@@ -253,20 +280,93 @@ export function RewardsScreen({
 
           {tab === 'scores' && (
             <div>
-              <div className="flex items-center justify-between pb-3 border-b border-amber-900/15 mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-amber-900/15 mb-4">
                 <div>
-                  <h2 className="font-display text-xl font-bold text-amber-950">Local Leaderboard</h2>
-                  <p className="text-xs text-amber-900/70">Top 10 personal level scores saved on this device</p>
+                  <h2 className="font-display text-xl font-bold text-amber-950 flex items-center gap-1.5">
+                    {boardView === 'global' ? (
+                      <>
+                        <Globe className="w-5 h-5 text-sky-600" />
+                        Global Leaderboard
+                      </>
+                    ) : (
+                      <>
+                        <Trophy className="w-5 h-5 text-amber-600" />
+                        Local Leaderboard
+                      </>
+                    )}
+                  </h2>
+                  <p className="text-xs text-amber-900/70">
+                    {boardView === 'global'
+                      ? 'Top players across Playgama'
+                      : 'Top 10 personal level scores saved on this device'}
+                  </p>
                 </div>
-                <div className="text-right">
-                  <div className="text-xs font-bold text-amber-900/60">High Score</div>
-                  <div className="font-display text-2xl font-bold text-amber-950 tabular-nums">
-                    {save.highScore}
+                <div className="flex items-center gap-3">
+                  <div className="inline-flex rounded-xl bg-amber-900/10 p-0.5 border border-amber-900/15">
+                    <button
+                      type="button"
+                      onClick={() => setBoardView('global')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                        boardView === 'global'
+                          ? 'bg-sky-500 text-white shadow'
+                          : 'text-amber-900/75 hover:text-amber-950'
+                      }`}
+                    >
+                      Global
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBoardView('local')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                        boardView === 'local'
+                          ? 'bg-amber-500 text-white shadow'
+                          : 'text-amber-900/75 hover:text-amber-950'
+                      }`}
+                    >
+                      Local
+                    </button>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs font-bold text-amber-900/60">High Score</div>
+                    <div className="font-display text-2xl font-bold text-amber-950 tabular-nums">
+                      {save.highScore}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {save.leaderboard.length === 0 ? (
+              {boardView === 'global' ? (
+                globalLoading ? (
+                  <div className="text-center py-8 text-amber-900/70 font-semibold">
+                    Loading global rankings…
+                  </div>
+                ) : globalEntries.length === 0 ? (
+                  <div className="text-center py-8 text-amber-900/70 font-semibold">
+                    Global rankings are active when playing on Playgama! Play &amp; beat your high score.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-amber-900/10">
+                    {globalEntries.map((entry) => (
+                      <div
+                        key={`${entry.rank}-${entry.name}-${entry.score}`}
+                        className="flex items-center justify-between py-2.5 px-2 text-sm"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="font-display font-bold w-6 text-sky-700 tabular-nums">
+                            #{entry.rank}
+                          </span>
+                          <div className="font-bold text-amber-950 truncate max-w-[160px]">
+                            {entry.name}
+                          </div>
+                        </div>
+                        <span className="font-display font-bold text-lg text-amber-950 tabular-nums">
+                          {entry.score}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : save.leaderboard.length === 0 ? (
                 <div className="text-center py-8 text-amber-900/70 font-semibold">
                   Complete your first level to appear on the local leaderboard.
                 </div>

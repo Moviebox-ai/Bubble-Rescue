@@ -157,8 +157,13 @@ export const monetizationService = Object.freeze({
     postNativeWebMessage({ action: 'setPrivacyConsent', granted: Boolean(granted) });
   },
 
-  shouldShowInterstitial(levelsClearedSinceLast: number, adsRemoved: boolean): boolean {
+  shouldShowInterstitial(
+    levelsClearedSinceLast: number,
+    adsRemoved: boolean,
+    currentLevelNumber?: number
+  ): boolean {
     if (adsRemoved) return false;
+    if (currentLevelNumber !== undefined && currentLevelNumber <= 2) return false;
     return levelsClearedSinceLast >= UNITY_ADS_CONFIG.interstitialFrequencyLevels;
   },
 
@@ -192,7 +197,8 @@ export const monetizationService = Object.freeze({
   async showInterstitialIfAllowed(
     levelsClearedSinceLast: number,
     adsRemoved: boolean,
-    placement: 'level_completed' | 'level_failed' | 'return_to_menu' = 'level_completed'
+    placement: 'level_completed' | 'level_failed' | 'return_to_menu' = 'level_completed',
+    currentLevelNumber?: number
   ): Promise<AdCallbackResult> {
     if (adsRemoved) {
       return {
@@ -200,6 +206,15 @@ export const monetizationService = Object.freeze({
         isBrowserStub: !this.isNativeAndroidBridge(),
         placement: 'interstitial',
         message: 'Ads disabled (Remove Ads active).',
+      };
+    }
+
+    if (currentLevelNumber !== undefined && currentLevelNumber <= 2) {
+      return {
+        completed: false,
+        isBrowserStub: !this.isNativeAndroidBridge(),
+        placement: 'interstitial',
+        message: 'Early-level ad grace active.',
       };
     }
 
@@ -230,7 +245,7 @@ export const monetizationService = Object.freeze({
       };
     }
 
-    if (!this.shouldShowInterstitial(levelsClearedSinceLast, adsRemoved)) {
+    if (!this.shouldShowInterstitial(levelsClearedSinceLast, adsRemoved, currentLevelNumber)) {
       return {
         completed: false,
         isBrowserStub: !this.isNativeAndroidBridge(),

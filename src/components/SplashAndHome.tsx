@@ -1,17 +1,21 @@
 import {
+  Flame,
   Gift,
   Map,
   Music,
   Play,
   Settings,
+  Swords,
   Volume2,
   VolumeX,
+  X,
   Heart,
   Coins,
   Star,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DEFAULT_DEVELOPER_NAME, subscribeDeveloperCredit } from '../firebase';
+import { BOSS_ROSTER_100 } from '../game/boss-roster';
 import { WORLDS } from '../game/constants';
 import { SaveData } from '../game/types';
 import { Translations } from '../i18n/translations';
@@ -125,6 +129,7 @@ interface HomeScreenProps {
   dailyClaimable: boolean;
   reserveBottomBannerSpace?: boolean;
   onPlay: () => void;
+  onPlayBossRush?: (bossLevel: number) => void;
   onOpenWorlds: () => void;
   onOpenCollection: () => void;
   onOpenRewards: () => void;
@@ -140,6 +145,7 @@ export function HomeScreen({
   dailyClaimable,
   reserveBottomBannerSpace = false,
   onPlay,
+  onPlayBossRush,
   onOpenWorlds,
   onOpenCollection,
   onOpenRewards,
@@ -149,6 +155,9 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const forest = WORLDS[0];
   const developerName = useDeveloperCredit();
+  const [bossPickerOpen, setBossPickerOpen] = useState(false);
+  const streakCount = save.winStreak ?? 0;
+  const featuredBosses = BOSS_ROSTER_100.slice(0, 10);
 
   return (
     <div
@@ -301,17 +310,40 @@ export function HomeScreen({
           </div>
         </div>
 
-        {/* Primary Play action + compact 3-button menu */}
-        <div className="flex flex-col items-center gap-3 w-full max-w-xs">
+        {/* Primary Play action + Boss Rush + compact 3-button menu */}
+        <div className="flex flex-col items-center gap-2.5 w-full max-w-xs">
+          {streakCount >= 2 && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 border-2 border-yellow-200 shadow-lg text-white font-display font-bold text-xs tracking-wide animate-pulse-gentle">
+              <Flame className="w-3.5 h-3.5 fill-yellow-200 text-yellow-100" />
+              {t.streakBadge(streakCount)}
+            </div>
+          )}
+
           <button
             type="button"
             data-start="true"
             onClick={onPlay}
-            className="btn-toy btn-primary-green w-full py-4 px-8 text-2xl rounded-2xl whitespace-nowrap"
+            className="btn-toy btn-primary-green w-full py-3.5 px-8 text-2xl rounded-2xl whitespace-nowrap"
           >
             <Play className="w-6 h-6 fill-current" aria-hidden="true" />
             {t.playLevel(save.highestUnlockedLevel)}
           </button>
+
+          {onPlayBossRush && (
+            <button
+              type="button"
+              data-testid="boss-rush-btn"
+              onClick={() => setBossPickerOpen(true)}
+              className="btn-toy w-full py-2.5 px-5 rounded-xl text-sm sm:text-base font-display font-bold text-white whitespace-nowrap border-2 border-amber-200/80 shadow-lg"
+              style={{
+                background: 'linear-gradient(180deg, #9333ea 0%, #c026d3 55%, #db2777 100%)',
+                boxShadow: '0 4px 0 #581c87, 0 8px 18px rgba(88, 28, 135, 0.45)',
+              }}
+            >
+              <Swords className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+              {t.bossRush} · 10 Bosses
+            </button>
+          )}
 
           <div className="grid grid-cols-3 gap-2.5 w-full">
             <button
@@ -346,6 +378,74 @@ export function HomeScreen({
           </div>
         </div>
       </main>
+
+      {/* Boss Rush Picker Modal */}
+      {bossPickerOpen && onPlayBossRush && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.chooseBoss}
+          onClick={() => setBossPickerOpen(false)}
+        >
+          <div
+            className="w-full max-w-md max-h-[82vh] flex flex-col rounded-3xl border-2 border-amber-300/90 shadow-2xl overflow-hidden"
+            style={{
+              background: 'linear-gradient(180deg, #2e1065 0%, #1e1b4b 100%)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-white/15">
+              <div className="flex items-center gap-2 text-amber-200 font-display font-bold text-lg">
+                <Swords className="w-5 h-5" />
+                {t.chooseBoss}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBossPickerOpen(false)}
+                aria-label="Close boss picker"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 p-3 overflow-y-auto">
+              {featuredBosses.map((boss) => (
+                <button
+                  key={boss.id}
+                  type="button"
+                  onClick={() => {
+                    setBossPickerOpen(false);
+                    onPlayBossRush(boss.level);
+                  }}
+                  className="flex flex-col items-center gap-1 p-2.5 rounded-2xl border transition hover:scale-[1.03] active:scale-95 text-center"
+                  style={{
+                    background: 'rgba(255,255,255,0.08)',
+                    borderColor: `${boss.accentHex}99`,
+                  }}
+                >
+                  <div
+                    className="w-12 h-12 rounded-full overflow-hidden border-2 bg-black/30 shadow-md"
+                    style={{ borderColor: boss.accentHex }}
+                  >
+                    <img
+                      src={boss.characterImageUrl}
+                      alt={boss.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="font-display font-bold text-xs text-white leading-tight">
+                    {boss.icon} {boss.name}
+                  </div>
+                  <div className="text-[10px] font-bold text-amber-200/90 leading-tight">
+                    LVL {boss.level} · {boss.defenseName ?? 'Shield Boss'}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Subtle studio footer + controls */}
       <footer

@@ -168,6 +168,12 @@ export class GameController {
   private rescuedThisLevel: AnimalId[] = [];
   private combo = 0;
   private maxCombo = 0;
+  private feverCharge = 0;
+  private feverTriggerCount = 0;
+  private shotsFired = 0;
+  private winStreak = 0;
+  private activeSpecialIsFree = false;
+  private levelElapsed = 0;
   private extraMovesAdUsed = false;
   private starsEarned = 0;
   private rewardCoinsEarned = 0;
@@ -309,6 +315,9 @@ export class GameController {
       showSymbols: boolean;
       powerUpInventory: Record<PowerUpType, number>;
       unlockedPowerUps: PowerUpType[];
+      winStreak?: number;
+      bonusMoves?: number;
+      starterSpecial?: SpecialBubbleType | null;
     }
   ): void {
     this.level = createLevelAttempt(levelNumber);
@@ -349,11 +358,17 @@ export class GameController {
     this.unlockedPowerUps = new Set(options.unlockedPowerUps);
     this.bestScore = options.bestScore;
     this.score = 0;
-    this.movesLeft = this.level.moves;
+    this.winStreak = options.winStreak ?? 0;
+    const bonusMoves = options.bonusMoves ?? 0;
+    this.movesLeft = this.level.moves + bonusMoves;
     this.rescuedCount = 0;
     this.rescuedThisLevel = [];
     this.combo = 0;
     this.maxCombo = 0;
+    this.feverCharge = 0;
+    this.feverTriggerCount = 0;
+    this.shotsFired = 0;
+    this.levelElapsed = 0;
     this.extraMovesAdUsed = false;
     this.starsEarned = 0;
     this.rewardCoinsEarned = 0;
@@ -413,7 +428,8 @@ export class GameController {
       this.bossShieldProfile = null;
       this.bossShield = [];
     }
-    this.activeSpecial = null;
+    this.activeSpecial = options.starterSpecial ?? null;
+    this.activeSpecialIsFree = Boolean(options.starterSpecial);
     this.aimBoosterShots = 0;
     this.aimAngle = -Math.PI / 2;
     this.projectile = null;
@@ -421,6 +437,12 @@ export class GameController {
     this.popAnimations = [];
     this.rescuedAnims = [];
     this.popups = [];
+    if (bonusMoves > 0 || options.starterSpecial) {
+      const label = options.starterSpecial
+        ? `🔥 Streak +${bonusMoves} & Free ${options.starterSpecial.toUpperCase()}!`
+        : `🔥 Streak Bonus +${bonusMoves} Moves!`;
+      this.spawnPopup(label, LAUNCHER_X, LAUNCHER_Y - 76, '#FFE066', 1.05);
+    }
     this.isResolving = false;
     this.pendingOutcomeTimer = null;
     this.pendingOutcome = null;
@@ -477,11 +499,13 @@ export class GameController {
     }
 
     if (type === 'rainbow' || type === 'bomb' || type === 'lightning' || type === 'fire') {
-      // Toggle off if already selected
+      // Toggle off if already selected (keep free special loaded)
       if (this.activeSpecial === type) {
-        this.activeSpecial = null;
-        this.audio.playClick();
-        this.emitHud();
+        if (!this.activeSpecialIsFree) {
+          this.activeSpecial = null;
+          this.audio.playClick();
+          this.emitHud();
+        }
         return true;
       }
       if ((this.powerUpInventory[type] ?? 0) <= 0) {
@@ -489,6 +513,7 @@ export class GameController {
         return false;
       }
       this.activeSpecial = type;
+      this.activeSpecialIsFree = false;
       this.audio.playSwap();
       this.emitHud();
       return true;
@@ -554,10 +579,15 @@ export class GameController {
 
     const specialToFire = this.activeSpecial;
     if (specialToFire) {
-      this.powerUpInventory[specialToFire] = Math.max(0, (this.powerUpInventory[specialToFire] ?? 0) - 1);
-      this.callbacks.onPowerUpConsumed(specialToFire);
+      if (!this.activeSpecialIsFree) {
+        this.powerUpInventory[specialToFire] = Math.max(0, (this.powerUpInventory[specialToFire] ?? 0) - 1);
+        this.callbacks.onPowerUpConsumed(specialToFire);
+      }
       this.activeSpecial = null;
+      this.activeSpecialIsFree = false;
     }
+
+    this.shotsFired++;
 
     if (this.aimBoosterShots > 0) {
       this.aimBoosterShots--;
@@ -648,7 +678,68 @@ export class GameController {
           ? Math.max(0, Math.min(1, this.bossDefenseCooldown / this.bossDefenseMaxCooldown))
           : 0,
       bossPortraitFilter: this.level.boss?.portraitFilter ?? null,
+      feverCharge: this.feverCharge,
+      feverSpecialReady: this.activeSpecialIsFree ? this.activeSpecial : null,
+      winStreak: this.winStreak,
+      shotsFired: this.shotsFired,
     };
+  }
+
+  private addFeverCharge(amount: number): void {
+    if (this.level.boss && this.bossHealth <= 0) return;
+    if (amount < 0) {
+      this.feverCharge = Math.max(0, this.feverCharge + amount);
+      return;
+    }
+    this.feverCharge += amount;
+    if (this.feverCharge >= 100) {
+      this.feverCharge = 0;
+      const rotation: SpecialBubbleType[] = ['bomb', 'rainbow', 'fire'];
+      const freeSpecial = rotation[this.feverTriggerCount % rotation.length];
+      this.feverTriggerCount++;
+      this.audio.playFeverReady();
+      this.trauma = Math.min(1, this.trauma + 0.34);
+      this.spawnShockwave(LAUNCHER_X, LAUNCHER_Y, 96, '#FFE066');
+      this.spawnParticles(LAUNCHER_X, LAUNCHER_Y, '#FFE066', 18, 220, 'star');
+      const label =
+        freeSpecial === 'bomb'
+          ? 'FEVER! FREE BOMB!'
+          : freeSpecial === 'rainbow'
+          ? 'FEVER! FREE RAINBOW!'
+          : 'FEVER! FREE FIRE!';
+      if (!this.activeSpecial) {
+        this.activeSpecial = freeSpecial;
+        this.activeSpecialIsFree = true;
+      } else {
+        this.powerUpInventory[freeSpecial] = (this.powerUpInventory[freeSpecial] ?? 0) + 1;
+      }
+      this.spawnPopup(label, LAUNCHER_X, LAUNCHER_Y - 72, '#FFE066', 1.2);
+    }
+  }
+
+  private computeFirstShotHint(): { x: number; y: number } | null {
+    if (
+      this.phase !== 'playing' ||
+      this.level.boss ||
+      this.level.levelNumber > 2 ||
+      this.shotsFired > 0 ||
+      this.isPointerAiming ||
+      this.projectile ||
+      this.isResolving
+    ) {
+      return null;
+    }
+    let best: { x: number; y: number; score: number } | null = null;
+    for (const cell of this.grid.values()) {
+      if (cell.color !== this.currentColor) continue;
+      const pos = gridToPixel(cell.row, cell.col);
+      // Prefer lower, closer, animal-adjacent matching bubbles on the first shot
+      const score = pos.y + (cell.animal ? 180 : 0) - Math.abs(pos.x - LAUNCHER_X) * 0.15;
+      if (!best || score > best.score) {
+        best = { x: pos.x, y: pos.y, score };
+      }
+    }
+    return best ? { x: best.x, y: best.y } : null;
   }
 
   private emitHud(): void {
@@ -891,6 +982,9 @@ export class GameController {
     this.swapAnim = Math.max(0, this.swapAnim - dt * 4.5);
 
     if (this.phase === 'paused') return;
+    if (this.phase === 'playing') {
+      this.levelElapsed += dt;
+    }
 
     // Keyboard fine aiming
     if (this.phase === 'playing') {
@@ -1335,6 +1429,7 @@ export class GameController {
       if (didClear) {
         this.combo++;
         this.maxCombo = Math.max(this.maxCombo, this.combo);
+        this.addFeverCharge(20 + Math.min(poppedCells.length * 3, 20));
       } else {
         this.combo = 0;
       }
@@ -1367,11 +1462,13 @@ export class GameController {
         didClear = true;
         this.combo++;
         this.maxCombo = Math.max(this.maxCombo, this.combo);
+        this.addFeverCharge(28 + Math.min(poppedCells.length * 4, 24));
         this.audio.playPop(this.combo);
         this.trauma = Math.min(1, this.trauma + (cluster.length >= 5 ? 0.32 : 0.14));
         if (cluster.length >= 5) this.hitstopTimer = 0.04;
       } else {
         this.combo = 0;
+        this.addFeverCharge(-10);
         // Gently wobble adjacent neighbors for juicy impact feedback
         for (const cell of this.grid.values()) {
           const p = gridToPixel(cell.row, cell.col);
@@ -1974,6 +2071,7 @@ export class GameController {
     this.bossHealth = Math.max(0, this.bossHealth - chipDamage);
     this.combo++;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
+    this.addFeverCharge(32);
     this.score += popped.length * 140 + chipDamage * 180;
 
     this.audio.playPop(Math.max(2, this.combo));
@@ -2619,7 +2717,11 @@ export class GameController {
         launcherRecoil: this.launcherRecoil,
         shakeX,
         shakeY,
-        dangerActive: (!this.level.boss && hasBubbleCrossedDangerLine(this.grid)) || this.movesLeft <= 4,
+        dangerActive: (!this.level.boss && hasBubbleCrossedDangerLine(this.grid)) || this.movesLeft <= 3,
+        feverCharge: this.feverCharge,
+        feverSpecialReady: this.activeSpecialIsFree ? this.activeSpecial : null,
+        hintTarget: this.computeFirstShotHint(),
+        levelElapsed: this.levelElapsed,
         blastFlash: this.bossBlastFlash,
         blastColor: this.bossBlastColor,
         bossAbilityTelegraph,
