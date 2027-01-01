@@ -54,7 +54,6 @@ import {
   drawArticulatedBossPortrait,
 } from './boss-limbs';
 import {
-  BUBBLE_KING_SHEET_MAP,
   BUBBLE_KING_SHEETS,
   BubbleKingAnimationId,
   getBubbleKingFrameRect,
@@ -189,6 +188,7 @@ export class CanvasRenderer {
   private pedestalCacheKey = '';
   private bubbleSpriteCache = new Map<string, HTMLCanvasElement>();
   private rescueHaloCache = new Map<number, HTMLCanvasElement>();
+  private shieldSortScratch: BossShieldBubble[] = [];
   private ambientMotes: Array<{
     x: number;
     y: number;
@@ -536,23 +536,24 @@ export class CanvasRenderer {
       ctx.restore();
     }
 
-    // 14. Full-screen dramatic white-gold flash when a boss blasts apart
+    ctx.restore();
+
+    // 14. Full-viewport dramatic white-gold flash when a boss blasts apart
     if (state.blastFlash && state.blastFlash > 0.01) {
       const f = Math.min(1, state.blastFlash);
-      const bx = state.boss?.x ?? 244;
-      const by = state.boss?.y ?? 236;
-      const flashGrad = ctx.createRadialGradient(bx, by, 18, bx, by, 560);
+      const bx = offsetX + (state.boss?.x ?? 244) * scale;
+      const by = offsetY + (state.boss?.y ?? 236) * scale;
+      const maxR = Math.max(viewWidth, viewHeight) * 0.9;
+      const flashGrad = ctx.createRadialGradient(bx, by, 18 * scale, bx, by, maxR);
       flashGrad.addColorStop(0, `rgba(255, 255, 255, ${f * 0.92})`);
       flashGrad.addColorStop(0.45, state.blastColor ? `${state.blastColor}` : '#FFE66D');
       flashGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.save();
       ctx.globalAlpha = f * 0.78;
       ctx.fillStyle = flashGrad;
-      ctx.fillRect(-160, -160, 820, 980);
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
       ctx.restore();
     }
-
-    ctx.restore();
 
     // 15. Subtle pulsing screen-edge warning vignette when danger line or low moves triggers
     if (state.dangerActive && state.canShoot) {
@@ -1418,7 +1419,10 @@ export class CanvasRenderer {
       ctx.setLineDash([]);
     } else if (formation === 'hex_prism') {
       // Cryonix: crisp faceted hexagonal ice fortress wall connecting all 6 crystal vertices
-      const sorted = [...shieldBubbles].sort((a, b) => a.slot - b.slot);
+      const sorted = this.shieldSortScratch;
+      sorted.length = 0;
+      for (let i = 0; i < shieldBubbles.length; i++) sorted.push(shieldBubbles[i]);
+      sorted.sort((a, b) => a.slot - b.slot);
       if (sorted.length >= 2) {
         ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
         ctx.lineWidth = 6;
@@ -2017,7 +2021,10 @@ export class CanvasRenderer {
   ): void {
     const iw = Math.max(1, Math.round(w));
     const ih = Math.max(1, Math.round(h));
-    const key = `${world.mapKey ?? world.id}:${iw}x${ih}`;
+    const dpr = Math.min(2, Math.max(1, ctx.getTransform().a || 1));
+    const pw = Math.max(1, Math.round(iw * dpr));
+    const ph = Math.max(1, Math.round(ih * dpr));
+    const key = `${world.mapKey ?? world.id}:${pw}x${ph}`;
 
     if (this.bgCacheCanvas && this.bgCacheKey === key) {
       ctx.drawImage(this.bgCacheCanvas, 0, 0, iw, ih);
@@ -2028,10 +2035,11 @@ export class CanvasRenderer {
       if (!this.bgCacheCanvas) {
         this.bgCacheCanvas = document.createElement('canvas');
       }
-      this.bgCacheCanvas.width = iw;
-      this.bgCacheCanvas.height = ih;
+      this.bgCacheCanvas.width = pw;
+      this.bgCacheCanvas.height = ph;
       const bctx = this.bgCacheCanvas.getContext('2d');
       if (bctx) {
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const grad = bctx.createLinearGradient(0, 0, 0, ih);
         grad.addColorStop(0, world.secondaryHex);
         grad.addColorStop(1, world.accentHex);
@@ -2135,7 +2143,7 @@ export class CanvasRenderer {
 
   private getBoardFrameCache(world: WorldDef): HTMLCanvasElement | null {
     if (typeof document === 'undefined') return null;
-    const key = world.id;
+    const key = `${world.mapKey ?? world.id}:${world.frameColor}:${world.accentHex}`;
     if (this.frameCacheCanvas && this.frameCacheKey === key) {
       return this.frameCacheCanvas;
     }
@@ -2275,7 +2283,6 @@ export class CanvasRenderer {
         : '#FFFFFF'
       : BUBBLE_PALETTE[color].light;
 
-    const animOffset = (time * 36) % 18;
     ctx.save();
 
     // A soft continuous guide makes the bank-shot path easier to read on small screens.
@@ -2296,7 +2303,7 @@ export class CanvasRenderer {
       if (i % 2 !== 0 && !boosted) continue;
       const frac = i / points.length;
       const r = boosted ? 5.2 - frac * 1.4 : 4.8 - frac * 1.5;
-      const pulse = 0.8 + 0.2 * Math.sin(time * 8 - i * 0.5 + animOffset * 0.1);
+      const pulse = 0.8 + 0.2 * Math.sin(time * 4.4 - i * 0.5);
       ctx.globalAlpha = Math.max(0.42, (1 - frac * 0.42) * pulse);
       ctx.fillStyle = dotColor;
       ctx.strokeStyle = 'rgba(30, 20, 14, 0.72)';
@@ -2709,7 +2716,8 @@ export class CanvasRenderer {
 
   private getBarrelCache(world: WorldDef): HTMLCanvasElement | null {
     if (typeof document === 'undefined') return null;
-    if (this.barrelCacheCanvas && this.barrelCacheKey === world.id) {
+    const cacheKey = `${world.mapKey ?? world.id}:${world.frameColor}:${world.accentHex}`;
+    if (this.barrelCacheCanvas && this.barrelCacheKey === cacheKey) {
       return this.barrelCacheCanvas;
     }
     const off = this.barrelCacheCanvas ?? document.createElement('canvas');
@@ -2757,13 +2765,14 @@ export class CanvasRenderer {
     bctx.fill();
 
     this.barrelCacheCanvas = off;
-    this.barrelCacheKey = world.id;
+    this.barrelCacheKey = cacheKey;
     return off;
   }
 
   private getPedestalCache(world: WorldDef): HTMLCanvasElement | null {
     if (typeof document === 'undefined') return null;
-    if (this.pedestalCacheCanvas && this.pedestalCacheKey === world.id) {
+    const cacheKey = `${world.mapKey ?? world.id}:${world.frameColor}:${world.accentHex}`;
+    if (this.pedestalCacheCanvas && this.pedestalCacheKey === cacheKey) {
       return this.pedestalCacheCanvas;
     }
     const off = this.pedestalCacheCanvas ?? document.createElement('canvas');
@@ -2877,7 +2886,7 @@ export class CanvasRenderer {
     pctx.stroke();
 
     this.pedestalCacheCanvas = off;
-    this.pedestalCacheKey = world.id;
+    this.pedestalCacheKey = cacheKey;
     return off;
   }
 

@@ -3,27 +3,30 @@ plugins {
 }
 
 val appIdProp = (findProperty("APPLICATION_ID") as String?) ?: "com.movieboxai.gubloobubblerescue"
-val versionCodeProp = ((findProperty("VERSION_CODE") as String?) ?: "1").toInt()
+val versionCodeProp = ((findProperty("VERSION_CODE") as String?)?.trim()?.toIntOrNull()) ?: 1
 val versionNameProp = (findProperty("VERSION_NAME") as String?) ?: "1.0.0"
 val unityGameIdProp = (findProperty("UNITY_ADS_GAME_ID") as String?) ?: "800573544"
 val unityBannerPlacementProp = (findProperty("UNITY_ADS_BANNER_PLACEMENT_ID") as String?) ?: "BP_Banner_Android"
 val unityInterstitialPlacementProp = (findProperty("UNITY_ADS_INTERSTITIAL_PLACEMENT_ID") as String?) ?: "BP_Interstitial_Android"
 val unityRewardedPlacementProp = (findProperty("UNITY_ADS_REWARDED_PLACEMENT_ID") as String?) ?: "BP_Rewarded_Android"
 
+fun escapeJavaString(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
     namespace = "com.movieboxai.gubloobubblerescue"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = appIdProp
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = versionCodeProp
         versionName = versionNameProp
-        buildConfigField("String", "UNITY_ADS_GAME_ID", "\"$unityGameIdProp\"")
-        buildConfigField("String", "UNITY_ADS_BANNER_PLACEMENT_ID", "\"$unityBannerPlacementProp\"")
-        buildConfigField("String", "UNITY_ADS_INTERSTITIAL_PLACEMENT_ID", "\"$unityInterstitialPlacementProp\"")
-        buildConfigField("String", "UNITY_ADS_REWARDED_PLACEMENT_ID", "\"$unityRewardedPlacementProp\"")
+        buildConfigField("String", "UNITY_ADS_GAME_ID", "\"${escapeJavaString(unityGameIdProp)}\"")
+        buildConfigField("String", "UNITY_ADS_BANNER_PLACEMENT_ID", "\"${escapeJavaString(unityBannerPlacementProp)}\"")
+        buildConfigField("String", "UNITY_ADS_INTERSTITIAL_PLACEMENT_ID", "\"${escapeJavaString(unityInterstitialPlacementProp)}\"")
+        buildConfigField("String", "UNITY_ADS_REWARDED_PLACEMENT_ID", "\"${escapeJavaString(unityRewardedPlacementProp)}\"")
     }
 
     buildFeatures {
@@ -68,8 +71,8 @@ android {
     }
 
     androidResources {
-        // Keep JS/JSON/image assets untouched so WebViewAssetLoader serves exact MIME types fast
-        noCompress += listOf("js", "mjs", "css", "json", "png", "jpg", "jpeg", "webp", "svg")
+        // Keep JS/JSON/binary/font/image assets untouched so WebViewAssetLoader serves exact MIME types fast
+        noCompress += listOf("js", "mjs", "css", "json", "png", "jpg", "jpeg", "webp", "svg", "bin", "woff2")
     }
 }
 

@@ -20,6 +20,8 @@ const SECRET_PATTERNS = [
   /\bghp_[A-Za-z0-9]{30,}\b/,
   /\bgithub_pat_[A-Za-z0-9_]{30,}\b/,
   /\bAKIA[0-9A-Z]{16}\b/,
+  /\bsk-[A-Za-z0-9_-]{20,}\b/,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
 ];
 
 function walk(dir) {
@@ -43,7 +45,7 @@ function walk(dir) {
     if (rel === 'src/assets/sprites/boss-manifest-100.json') {
       leakedRawAssets.push(rel);
     }
-    if (/\.(js|mjs|css|html|json)$/i.test(rel) && st.size <= 3_000_000) {
+    if (/\.(js|mjs|css|html|json)$/i.test(rel)) {
       const content = readFileSync(fullPath, 'utf8');
       for (const pattern of SECRET_PATTERNS) {
         if (pattern.test(content)) {

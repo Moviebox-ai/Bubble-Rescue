@@ -10,11 +10,17 @@ const MAPS_PER_VOLUME = 10; // 10 maps × 20 levels = 200 levels per tab
 
 interface WorldMapScreenProps {
   save: SaveData;
+  reserveBottomBannerSpace?: boolean;
   onSelectLevel: (levelNumber: number) => void;
   onBack: () => void;
 }
 
-export function WorldMapScreen({ save, onSelectLevel, onBack }: WorldMapScreenProps) {
+export function WorldMapScreen({
+  save,
+  reserveBottomBannerSpace = false,
+  onSelectLevel,
+  onBack,
+}: WorldMapScreenProps) {
   const allLevels = useMemo(() => getAllLevels(), []);
 
   const initialMapIndex = Math.max(
@@ -84,7 +90,10 @@ export function WorldMapScreen({ save, onSelectLevel, onBack }: WorldMapScreenPr
       <div className="absolute inset-0 bg-slate-950/28 pointer-events-none" />
 
       {/* Top header */}
-      <div className="relative z-10 flex items-center justify-between px-4 sm:px-6 pt-3 pb-2 gap-3">
+      <div
+        className="relative z-10 flex items-center justify-between px-4 sm:px-6 pb-2 gap-3"
+        style={{ paddingTop: 'max(0.75rem, var(--native-safe-top, 0px))' }}
+      >
         <button
           type="button"
           onClick={onBack}
@@ -186,7 +195,14 @@ export function WorldMapScreen({ save, onSelectLevel, onBack }: WorldMapScreenPr
       </div>
 
       {/* Main 20-level map grid (exact same clean layout as Levels 1–20!) */}
-      <main className="relative z-10 flex-1 overflow-y-auto scroll-clean px-4 sm:px-6 pb-6">
+      <main
+        className="relative z-10 flex-1 overflow-y-auto scroll-clean px-4 sm:px-6"
+        style={{
+          paddingBottom: reserveBottomBannerSpace
+            ? '72px'
+            : 'calc(1.5rem + var(--native-banner-height, 0px) + var(--native-safe-bottom, 0px))',
+        }}
+      >
         <div className="max-w-4xl mx-auto game-panel overflow-hidden">
           <div className="relative h-28 sm:h-32 flex items-end justify-between p-4 sm:p-6 overflow-hidden border-b-2 border-amber-900/20">
             <div

@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { Eye, Globe, Music, RotateCcw, Volume2, X } from 'lucide-react';
+import { ExternalLink, Eye, Globe, Music, RotateCcw, Shield, Volume2, X } from 'lucide-react';
 import { SaveData } from '../game/types';
 import { Translations } from '../i18n/translations';
+import { useDialogFocus } from './GameHudOverlays';
+
+const PRIVACY_POLICY_URL = 'https://github.com/Moviebox-ai/Gubloo-Bubble-Rescue/blob/main/SECURITY.md';
 
 interface SettingsModalProps {
   save: SaveData;
@@ -9,6 +12,7 @@ interface SettingsModalProps {
   onToggleSound: () => void;
   onToggleMusic: () => void;
   onToggleSymbols: () => void;
+  onTogglePersonalizedAds: () => void;
   onCycleLanguage: () => void;
   onResetProgress: () => void;
   onClose: () => void;
@@ -20,14 +24,17 @@ export function SettingsModal({
   onToggleSound,
   onToggleMusic,
   onToggleSymbols,
+  onTogglePersonalizedAds,
   onCycleLanguage,
   onResetProgress,
   onClose,
 }: SettingsModalProps) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const panelRef = useDialogFocus();
   const langPref = save.settings.language ?? 'auto';
   const langLabel =
     langPref === 'hi' ? t.languageHi : langPref === 'en' ? t.languageEn : t.languageAuto;
+  const personalizedAdsOn = Boolean(save.settings.personalizedAdsConsent);
 
   return (
     <div
@@ -36,7 +43,11 @@ export function SettingsModal({
       aria-modal="true"
       aria-labelledby="settings-title"
     >
-      <div className="game-panel w-full max-w-md p-5 sm:p-6 animate-pop-in">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="game-panel w-full max-w-md p-5 sm:p-6 animate-pop-in focus:outline-none"
+      >
         <div className="flex items-center justify-between pb-3 border-b border-amber-900/15 mb-4">
           <h2 id="settings-title" className="font-display text-2xl font-bold text-amber-950">
             {t.settings}
@@ -114,6 +125,23 @@ export function SettingsModal({
             </button>
           </div>
 
+          <div className="flex items-center justify-between gap-3 py-1">
+            <div className="flex items-center gap-2.5 font-bold text-amber-950">
+              <Shield className="w-5 h-5 text-teal-700" />
+              {t.personalizedAds}
+            </div>
+            <button
+              type="button"
+              onClick={onTogglePersonalizedAds}
+              aria-pressed={personalizedAdsOn}
+              className={`btn-toy px-4 py-1.5 text-sm min-w-[78px] ${
+                personalizedAdsOn ? 'btn-primary-green' : 'btn-cream'
+              }`}
+            >
+              {personalizedAdsOn ? t.on : t.off}
+            </button>
+          </div>
+
           <div className="pt-3 border-t border-amber-900/15 space-y-2">
             {!confirmReset ? (
               <button
@@ -147,9 +175,20 @@ export function SettingsModal({
             )}
           </div>
 
-          <p className="text-[11px] text-amber-900/65 leading-snug pt-2">
-            {t.settingsNote}
-          </p>
+          <div className="flex items-center justify-between gap-2 pt-2">
+            <p className="text-[11px] text-amber-900/65 leading-snug">
+              {t.settingsNote}
+            </p>
+            <a
+              href={PRIVACY_POLICY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-amber-900/80 underline hover:text-amber-950"
+            >
+              {t.privacyPolicy}
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
         </div>
       </div>
     </div>

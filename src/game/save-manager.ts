@@ -178,16 +178,16 @@ export function sanitizeSaveData(input: unknown, todayKey: string = getTodayKey(
   const dailyLogin = { lastClaimDate, streak: boundedInt(rawLogin.streak, 0, 0, 7) };
 
   const rawMission = isRecord(input.dailyMission) ? input.dailyMission : {};
+  const targetRescues = boundedInt(rawMission.targetRescues, fallback.dailyMission.targetRescues, 1, 100);
   const dailyMission = rawMission.dateKey === todayKey
     ? {
         dateKey: todayKey,
-        targetRescues: boundedInt(rawMission.targetRescues, fallback.dailyMission.targetRescues, 1, 100),
-        progressRescues: 0,
+        targetRescues,
+        progressRescues: boundedInt(rawMission.progressRescues, 0, 0, targetRescues),
         rewardCoins: boundedInt(rawMission.rewardCoins, fallback.dailyMission.rewardCoins, 0, 10_000),
         claimed: typeof rawMission.claimed === 'boolean' ? rawMission.claimed : false,
       }
     : { ...fallback.dailyMission };
-  dailyMission.progressRescues = boundedInt(rawMission.progressRescues, 0, 0, dailyMission.targetRescues);
 
   const leaderboard = Array.isArray(input.leaderboard)
     ? input.leaderboard.filter((entry): entry is Record<string, unknown> => isRecord(entry))
@@ -237,6 +237,10 @@ export function sanitizeSaveData(input: unknown, todayKey: string = getTodayKey(
         rawSettings.language === 'en' || rawSettings.language === 'hi' || rawSettings.language === 'auto'
           ? rawSettings.language
           : 'auto',
+      personalizedAdsConsent:
+        typeof rawSettings.personalizedAdsConsent === 'boolean'
+          ? rawSettings.personalizedAdsConsent
+          : false,
     },
     // These client-side flags are not verified purchase entitlements.
     monetization: {

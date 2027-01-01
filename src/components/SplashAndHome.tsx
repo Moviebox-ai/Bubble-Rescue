@@ -123,6 +123,7 @@ interface HomeScreenProps {
   t: Translations;
   totalStars: number;
   dailyClaimable: boolean;
+  reserveBottomBannerSpace?: boolean;
   onPlay: () => void;
   onOpenWorlds: () => void;
   onOpenCollection: () => void;
@@ -137,6 +138,7 @@ export function HomeScreen({
   t,
   totalStars,
   dailyClaimable,
+  reserveBottomBannerSpace = false,
   onPlay,
   onOpenWorlds,
   onOpenCollection,
@@ -191,7 +193,10 @@ export function HomeScreen({
       </div>
 
       {/* Top utility row */}
-      <div className="relative z-10 flex items-center justify-between px-4 sm:px-6 pt-4">
+      <div
+        className="relative z-10 flex items-center justify-between px-4 sm:px-6"
+        style={{ paddingTop: 'max(1rem, var(--native-safe-top, 0px))' }}
+      >
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="game-hud-plate rounded-2xl px-3 py-1.5 flex items-center gap-1.5">
             <Coins className="w-4 h-4 text-amber-600" aria-hidden="true" />
@@ -343,7 +348,14 @@ export function HomeScreen({
       </main>
 
       {/* Subtle studio footer + controls */}
-      <footer className="relative z-10 pb-3 px-3 text-center text-[11px] sm:text-sm font-bold text-white/95 drop-shadow whitespace-nowrap">
+      <footer
+        className="relative z-10 px-3 text-center text-[11px] sm:text-sm font-bold text-white/95 drop-shadow whitespace-nowrap"
+        style={{
+          paddingBottom: reserveBottomBannerSpace
+            ? '72px'
+            : 'calc(0.75rem + var(--native-banner-height, 0px) + var(--native-safe-bottom, 0px))',
+        }}
+      >
         Aim &amp; tap to shoot · Right-click / S swap · 1–6 power-ups · Esc pause
       </footer>
     </div>

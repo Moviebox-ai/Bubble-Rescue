@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -27,11 +28,19 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import java.util.Collections;
+import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
     private static final String ASSET_HOST = "appassets.androidplatform.net";
-    private static final String START_URL = "https://" + ASSET_HOST + "/assets/www/index.html";
+    private static final String TRUSTED_ORIGIN = "https://" + ASSET_HOST;
+    private static final String START_URL = TRUSTED_ORIGIN + "/assets/www/index.html";
+    private static final String WEB_MESSAGE_LISTENER_NAME = "GublooAdBridge";
 
+    private FrameLayout rootLayout;
     private WebView webView;
     private FrameLayout bannerContainer;
     private WebViewAssetLoader assetLoader;
@@ -50,7 +59,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Full-bleed FrameLayout so the painted game background fills behind the notch,
         // rounded corners, and around the centered Unity Ads banner with zero green strips.
-        FrameLayout rootLayout = new FrameLayout(this);
+        rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(Color.parseColor("#1E513F"));
 
         webView = new WebView(this);
@@ -96,7 +105,27 @@ public class MainActivity extends AppCompatActivity {
             lastBannerHeightDp = heightDp;
             pushSafeInsetsToWebView();
         });
-        webView.addJavascriptInterface(adBridge, "AndroidAdBridgeNative");
+
+        // Prefer origin- & main-frame-scoped WebMessageListener over addJavascriptInterface.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            Set<String> allowedOrigins = Collections.singleton(TRUSTED_ORIGIN);
+            WebViewCompat.addWebMessageListener(
+                    webView,
+                    WEB_MESSAGE_LISTENER_NAME,
+                    allowedOrigins,
+                    (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
+                        if (!isMainFrame) return;
+                        if (sourceOrigin == null || !TRUSTED_ORIGIN.equalsIgnoreCase(sourceOrigin.toString())) {
+                            return;
+                        }
+                        if (adBridge != null) {
+                            adBridge.handleWebMessage(message.getData());
+                        }
+                    }
+            );
+        } else {
+            webView.addJavascriptInterface(adBridge, "AndroidAdBridgeNative");
+        }
         adBridge.initialize();
 
         webView.setWebChromeClient(new WebChromeClient());
@@ -122,17 +151,36 @@ public class MainActivity extends AppCompatActivity {
                     @NonNull WebResourceRequest request
             ) {
                 Uri uri = request.getUrl();
+                String scheme = uri.getScheme();
                 String host = uri.getHost();
-                if (ASSET_HOST.equalsIgnoreCase(host)) {
+                if ("https".equalsIgnoreCase(scheme) && ASSET_HOST.equalsIgnoreCase(host)) {
                     return false;
                 }
-                // Block untrusted navigation inside WebView; allow safe external HTTPS links in system browser.
-                if ("https".equalsIgnoreCase(uri.getScheme())) {
+                // Only open external HTTPS links from explicit user gestures in the main frame.
+                if (request.isForMainFrame() && request.hasGesture() && "https".equalsIgnoreCase(scheme)) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, uri));
                     } catch (Exception ignored) {
                         // No handler available
                     }
+                }
+                return true;
+            }
+
+            @Override
+            public boolean onRenderProcessGone(@NonNull WebView view, @NonNull RenderProcessGoneDetail detail) {
+                // Recover gracefully from renderer crash/OOM instead of killing the entire app.
+                if (rootLayout != null && webView != null) {
+                    rootLayout.removeView(webView);
+                }
+                try {
+                    view.destroy();
+                } catch (Exception ignored) {
+                    // Already gone
+                }
+                webView = null;
+                if (!isFinishing() && !isDestroyed()) {
+                    recreate();
                 }
                 return true;
             }
@@ -145,23 +193,30 @@ public class MainActivity extends AppCompatActivity {
 
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (view, windowInsets) -> {
             Insets navInsets = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars());
+            Insets cutoutInsets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
             float density = getResources().getDisplayMetrics().density;
             int navBottomDp = density > 0 ? Math.round(navInsets.bottom / density) : 0;
+            int cutoutTopDp = density > 0 ? Math.round(cutoutInsets.top / density) : 0;
 
             // Keep rootLayout completely unpadded so the painted game background fills edge-to-edge.
             view.setPadding(0, 0, 0, 0);
 
-            lastSafeTopDp = 18;
+            // Preserve compact top placement (18dp baseline) while protecting taller center cutouts (capped at 36dp).
+            lastSafeTopDp = Math.max(18, Math.min(cutoutTopDp, 36));
             lastSafeBottomDp = Math.max(navBottomDp, 6);
 
-            // Lift the transparent banner container above visible nav keys / bottom rounded corners.
+            // Lift the transparent banner container above visible nav keys / bottom & landscape cutouts.
             ViewGroup.LayoutParams lp = bannerContainer.getLayoutParams();
             if (lp instanceof FrameLayout.LayoutParams flp) {
                 int targetBottomMarginPx = Math.round(lastSafeBottomDp * density);
-                if (flp.bottomMargin != targetBottomMarginPx || flp.leftMargin != navInsets.left || flp.rightMargin != navInsets.right) {
+                int targetLeftMarginPx = Math.max(navInsets.left, cutoutInsets.left);
+                int targetRightMarginPx = Math.max(navInsets.right, cutoutInsets.right);
+                if (flp.bottomMargin != targetBottomMarginPx
+                        || flp.leftMargin != targetLeftMarginPx
+                        || flp.rightMargin != targetRightMarginPx) {
                     flp.bottomMargin = targetBottomMarginPx;
-                    flp.leftMargin = navInsets.left;
-                    flp.rightMargin = navInsets.right;
+                    flp.leftMargin = targetLeftMarginPx;
+                    flp.rightMargin = targetRightMarginPx;
                     bannerContainer.setLayoutParams(flp);
                 }
             }
@@ -238,7 +293,6 @@ public class MainActivity extends AppCompatActivity {
         }
         if (webView != null) {
             webView.onResume();
-            webView.resumeTimers();
         }
     }
 
@@ -247,9 +301,10 @@ public class MainActivity extends AppCompatActivity {
         if (adBridge != null) {
             adBridge.onPause();
         }
+        // IMPORTANT: Do NOT call webView.pauseTimers() — it is process-global and freezes
+        // Unity Ads HTML5/MRAID/VAST WebViews during fullscreen ads.
         if (webView != null) {
             webView.onPause();
-            webView.pauseTimers();
         }
         super.onPause();
     }
@@ -269,11 +324,20 @@ public class MainActivity extends AppCompatActivity {
             adBridge = null;
         }
         if (webView != null) {
-            webView.removeJavascriptInterface("AndroidAdBridgeNative");
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                WebViewCompat.removeWebMessageListener(webView, WEB_MESSAGE_LISTENER_NAME);
+            } else {
+                webView.removeJavascriptInterface("AndroidAdBridgeNative");
+            }
+            if (rootLayout != null) {
+                rootLayout.removeView(webView);
+            }
             webView.loadUrl("about:blank");
             webView.destroy();
             webView = null;
         }
+        rootLayout = null;
+        bannerContainer = null;
         super.onDestroy();
     }
 }

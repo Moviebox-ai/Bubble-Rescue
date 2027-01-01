@@ -41,7 +41,10 @@ export function RewardsScreen({
     >
       <div className="absolute inset-0 bg-indigo-950/32 pointer-events-none" />
 
-      <div className="relative z-10 flex items-center justify-between px-4 sm:px-6 py-4 gap-3">
+      <div
+        className="relative z-10 flex items-center justify-between px-4 sm:px-6 pb-4 gap-3"
+        style={{ paddingTop: 'max(1rem, var(--native-safe-top, 0px))' }}
+      >
         <button
           type="button"
           onClick={onBack}
@@ -62,9 +65,11 @@ export function RewardsScreen({
         </div>
       </div>
 
-      <div className="relative z-10 flex justify-center px-4 pb-3 gap-2">
+      <div role="tablist" aria-label="Rewards sections" className="relative z-10 flex justify-center px-4 pb-3 gap-2">
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'daily'}
           onClick={() => setTab('daily')}
           className={`btn-toy px-4 py-2 text-sm whitespace-nowrap ${
             tab === 'daily' ? 'btn-primary-gold' : 'btn-cream'
@@ -75,6 +80,8 @@ export function RewardsScreen({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'badges'}
           onClick={() => setTab('badges')}
           className={`btn-toy px-4 py-2 text-sm whitespace-nowrap ${
             tab === 'badges' ? 'btn-primary-sky' : 'btn-cream'
@@ -85,6 +92,8 @@ export function RewardsScreen({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'scores'}
           onClick={() => setTab('scores')}
           className={`btn-toy px-4 py-2 text-sm whitespace-nowrap ${
             tab === 'scores' ? 'btn-primary-green' : 'btn-cream'
@@ -95,7 +104,10 @@ export function RewardsScreen({
         </button>
       </div>
 
-      <main className="relative z-10 flex-1 overflow-y-auto scroll-clean px-4 sm:px-6 pb-6">
+      <main
+        className="relative z-10 flex-1 overflow-y-auto scroll-clean px-4 sm:px-6"
+        style={{ paddingBottom: 'calc(1.5rem + var(--native-safe-bottom, 0px))' }}
+      >
         <div className="max-w-3xl mx-auto game-panel p-4 sm:p-6 space-y-6">
           {tab === 'daily' && (
             <>
@@ -123,8 +135,9 @@ export function RewardsScreen({
                 <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
                   {DAILY_LOGIN_REWARDS.map((amt, i) => {
                     const dayNum = i + 1;
-                    const claimed = dayNum <= save.dailyLogin.streak;
-                    const isNext = loginReady && dayNum === (save.dailyLogin.streak >= 7 ? 1 : save.dailyLogin.streak + 1);
+                    const isCycleReset = loginReady && save.dailyLogin.streak >= 7;
+                    const isNext = loginReady && dayNum === (isCycleReset ? 1 : save.dailyLogin.streak + 1);
+                    const claimed = !isCycleReset && dayNum <= save.dailyLogin.streak;
                     return (
                       <div
                         key={dayNum}

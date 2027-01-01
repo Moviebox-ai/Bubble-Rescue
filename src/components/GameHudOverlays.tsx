@@ -19,7 +19,7 @@ import { Translations } from '../i18n/translations';
 import { AnimalSvg } from './AnimalSvg';
 import { PowerUpIcon } from './PowerUpIcons';
 
-function useDialogFocus() {
+export function useDialogFocus() {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -245,10 +245,11 @@ export function GameplayHud({
       {hud.bossName && hud.bossMaxHealth > 0 && (
         <div
           data-testid="boss-hp-bar"
-          className={`pointer-events-none fixed top-[56px] sm:top-[68px] left-1/2 -translate-x-1/2 z-20 w-[min(86vw,390px)] rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-2 border-2 shadow-lg transition-transform ${
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 w-[min(86vw,390px)] rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-2 border-2 shadow-lg transition-transform ${
             hud.bossAbilityCharging ? 'border-rose-300 ring-2 ring-amber-300/80 scale-[1.02]' : 'border-amber-400'
           }`}
           style={{
+            top: 'calc(54px + max(0px, var(--native-safe-top, 0px) - 8px))',
             background:
               hud.bossBarBackground ??
               'linear-gradient(180deg, rgba(61,27,118,0.95) 0%, rgba(33,15,69,0.95) 100%)',

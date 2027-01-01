@@ -46,7 +46,7 @@ writeFileSync(path.join(assetsDir, payloadFile), encryptedPayload);
 unlinkSync(entryPath);
 
 // Remove any extra split JS chunks left over if any (none expected with codeSplitting: false)
-const remainingJs = readdirSync(assetsDir).filter((f) => /^(App|firebase)-.+\.js$/.test(f));
+const remainingJs = readdirSync(assetsDir).filter((f) => f.endsWith('.js') && f !== 'boot.js');
 if (remainingJs.length > 0) {
   throw new Error(`Unexpected unencrypted chunks remain: ${remainingJs.join(', ')}`);
 }
@@ -67,7 +67,7 @@ if (!scriptMatch) {
 }
 
 const originalSrc = scriptMatch[1];
-const basePrefix = originalSrc.slice(0, originalSrc.indexOf('assets/'));
+const basePrefix = originalSrc.slice(0, originalSrc.lastIndexOf('assets/'));
 const payloadUrl = `${basePrefix}assets/${payloadFile}`;
 const bootUrl = `${basePrefix}assets/boot.js`;
 
@@ -139,10 +139,10 @@ let updatedHtml = html.replace(
   scriptMatch[0],
   `<script type="module" src="${bootUrl}"></script>`
 );
-if (/script-src\s+([^;]+);/i.test(updatedHtml)) {
-  updatedHtml = updatedHtml.replace(/script-src\s+([^;]+);/i, (match, list) => {
+if (/\bscript-src\s+([^;"]+)(;?)/i.test(updatedHtml)) {
+  updatedHtml = updatedHtml.replace(/\bscript-src\s+([^;"]+)(;?)/i, (match, list, semi) => {
     if (/\bblob:/i.test(list)) return match;
-    return `script-src ${list.trim()} blob:;`;
+    return `script-src ${list.trim()} blob:${semi}`;
   });
 }
 writeFileSync(indexPath, updatedHtml, 'utf8');

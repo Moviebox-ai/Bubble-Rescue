@@ -24,7 +24,7 @@ export default defineConfig(() => {
         : {}),
     },
     plugins: [
-      playgamaBridge({ mode: 'local' }),
+      ...(process.env.VITE_ANDROID_BUILD !== 'true' ? [playgamaBridge({ mode: 'local' })] : []),
       react(),
       tailwindcss(),
       // Copies only runtime-used src/assets files into the build output so

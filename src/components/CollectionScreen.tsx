@@ -25,7 +25,10 @@ export function CollectionScreen({ save, onBuyOrEquipSkin, onBack }: CollectionS
     >
       <div className="absolute inset-0 bg-rose-950/24 pointer-events-none" />
 
-      <div className="relative z-10 flex items-center justify-between px-4 sm:px-6 py-4 gap-3">
+      <div
+        className="relative z-10 flex items-center justify-between px-4 sm:px-6 pb-4 gap-3"
+        style={{ paddingTop: 'max(1rem, var(--native-safe-top, 0px))' }}
+      >
         <button
           type="button"
           onClick={onBack}
@@ -47,9 +50,11 @@ export function CollectionScreen({ save, onBuyOrEquipSkin, onBack }: CollectionS
       </div>
 
       {/* Segmented switcher */}
-      <div className="relative z-10 flex justify-center px-4 pb-3 gap-2">
+      <div role="tablist" aria-label="Collection sections" className="relative z-10 flex justify-center px-4 pb-3 gap-2">
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'animals'}
           onClick={() => setTab('animals')}
           className={`btn-toy px-5 py-2 text-sm whitespace-nowrap ${
             tab === 'animals' ? 'btn-primary-gold' : 'btn-cream'
@@ -59,6 +64,8 @@ export function CollectionScreen({ save, onBuyOrEquipSkin, onBack }: CollectionS
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'skins'}
           onClick={() => setTab('skins')}
           className={`btn-toy px-5 py-2 text-sm whitespace-nowrap ${
             tab === 'skins' ? 'btn-primary-sky' : 'btn-cream'
@@ -68,7 +75,10 @@ export function CollectionScreen({ save, onBuyOrEquipSkin, onBack }: CollectionS
         </button>
       </div>
 
-      <main className="relative z-10 flex-1 overflow-y-auto scroll-clean px-4 sm:px-6 pb-6">
+      <main
+        className="relative z-10 flex-1 overflow-y-auto scroll-clean px-4 sm:px-6"
+        style={{ paddingBottom: 'calc(1.5rem + var(--native-safe-bottom, 0px))' }}
+      >
         <div className="max-w-4xl mx-auto game-panel p-4 sm:p-6">
           {tab === 'animals' ? (
             <>

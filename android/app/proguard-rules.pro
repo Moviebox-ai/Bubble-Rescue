@@ -8,5 +8,4 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
--keepattributes JavascriptInterface
--keep class androidx.webkit.** { *; }
+-keepattributes RuntimeVisibleAnnotations

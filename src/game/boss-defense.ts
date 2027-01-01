@@ -268,8 +268,8 @@ export function evaluateBossDefense(params: {
 
   switch (profile.kind) {
     case 'deflect_dome': {
-      // Ricochets bubble diagonally sideways off the golden crown dome
-      const angle = awaySign > 0 ? -0.34 : -Math.PI + 0.34;
+      // Ricochets bubble diagonally sideways-down off the golden crown dome
+      const angle = awaySign > 0 ? 0.34 : Math.PI - 0.34;
       return {
         triggered: true,
         outcome: 'deflected',
@@ -377,18 +377,23 @@ export function evaluateBossDefense(params: {
       };
     }
     case 'magnet_repel':
-    case 'gravity_bend':
-      // Continuous forcefields bend trajectory sideways smoothly while active!
+    case 'gravity_bend': {
+      // Continuous forcefields bend trajectory sideways smoothly while preserving shot speed
+      const rawVx = projectile.vx + awaySign * (profile.kind === 'magnet_repel' ? 540 : 460);
+      const rawVy = projectile.vy * 0.82;
+      const mag = Math.max(1, Math.hypot(rawVx, rawVy));
+      const targetSpeed = speed * 0.98;
       return {
         triggered: true,
         outcome: 'deflected',
         popupText: profile.labelOnTrigger,
         popupColor: profile.color,
-        newVx: projectile.vx + awaySign * (profile.kind === 'magnet_repel' ? 540 : 460),
-        newVy: projectile.vy * 0.82,
+        newVx: (rawVx / mag) * targetSpeed,
+        newVy: (rawVy / mag) * targetSpeed,
         nextCooldown: nextCd,
         vfxDuration: 0.62,
       };
+    }
   }
 }
 

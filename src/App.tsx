@@ -39,6 +39,7 @@ import {
   claimAchievement,
   claimDailyLoginReward,
   claimDailyMissionReward,
+  getTodayKey,
   getTotalStars,
   loadSave,
   persistSave,
@@ -121,8 +122,10 @@ export default function App() {
   const [screen, setScreen] = useState<ScreenName>(isAutoStart ? 'playing' : 'splash');
   const [splashProgress, setSplashProgress] = useState(isAutoStart ? 100 : 12);
   const [activeLevel, setActiveLevel] = useState<number>(
-    () => requestedLevel ?? loadSave().highestUnlockedLevel
+    () => requestedLevel ?? save.highestUnlockedLevel
   );
+  const activeLevelRef = useRef(activeLevel);
+  activeLevelRef.current = activeLevel;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isWatchingAd, setIsWatchingAd] = useState(false);
@@ -138,11 +141,30 @@ export default function App() {
   const controllerRef = useRef<GameController | null>(null);
   const audioRef = useRef<AudioManager | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const interstitialInFlightRef = useRef(false);
+
+  const commitSave = useCallback((next: SaveData) => {
+    saveRef.current = next;
+    persistSave(next);
+    setSave(next);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
   }, []);
 
   // Initialize audio manager once and wire Playgama platform audio/pause state
@@ -152,18 +174,26 @@ export default function App() {
     audio.setPlatformAudioEnabled(isPlaygamaAudioEnabled() && !isPlaygamaPaused());
     audioRef.current = audio;
     monetizationService.init();
+    monetizationService.setPrivacyConsent(Boolean(saveRef.current.settings.personalizedAdsConsent));
 
     const unsubscribePlatform = subscribePlaygamaPlatformEvents({
       onAudioStateChanged: (isEnabled) => {
         audio.setPlatformAudioEnabled(isEnabled);
       },
       onPauseStateChanged: (isPaused) => {
-        audio.setPlatformAudioEnabled(!isPaused && isPlaygamaAudioEnabled());
+        const audioAllowed = !isPaused && isPlaygamaAudioEnabled();
+        audio.setPlatformAudioEnabled(audioAllowed);
         if (isPaused) {
           audio.stopMusic();
           if (controllerRef.current?.getHudSnapshot().phase === 'playing') {
             controllerRef.current.setPhase('paused');
           }
+        } else if (
+          audioAllowed &&
+          saveRef.current.settings.musicEnabled &&
+          controllerRef.current
+        ) {
+          audio.startMusic();
         }
       },
     });
@@ -220,10 +250,18 @@ export default function App() {
   }, [screen, hud.phase, save.settings.musicEnabled]);
 
   // Keep latest navigation state in a ref so edge-swipe / back-button interception never closes the app
-  const navStateRef = useRef({ screen, phase: hud.phase, hasPendingAd: Boolean(pendingAd) });
+  const navStateRef = useRef({
+    screen,
+    phase: hud.phase,
+    isBlockingAd: Boolean(pendingAd) || isWatchingAd,
+  });
   useEffect(() => {
-    navStateRef.current = { screen, phase: hud.phase, hasPendingAd: Boolean(pendingAd) };
-  }, [screen, hud.phase, pendingAd]);
+    navStateRef.current = {
+      screen,
+      phase: hud.phase,
+      isBlockingAd: Boolean(pendingAd) || isWatchingAd,
+    };
+  }, [screen, hud.phase, pendingAd, isWatchingAd]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -237,7 +275,7 @@ export default function App() {
       // Re-push the guard immediately so accidental edge swipes never exit the game
       window.history.pushState(guardState, '');
 
-      if (current.hasPendingAd) return;
+      if (current.isBlockingAd) return;
 
       if (current.screen === 'playing') {
         if (current.phase === 'playing') {
@@ -265,7 +303,6 @@ export default function App() {
       setSplashProgress((p) => {
         if (p >= 100) {
           window.clearInterval(step);
-          setScreen('home');
           return 100;
         }
         const next = Math.min(100, p + 10);
@@ -275,6 +312,12 @@ export default function App() {
     }, 105);
     return () => window.clearInterval(step);
   }, [screen]);
+
+  useEffect(() => {
+    if (screen === 'splash' && splashProgress >= 100) {
+      setScreen('home');
+    }
+  }, [screen, splashProgress]);
 
   // Send Playgama `game_ready` once the first playable/interactive frame is visible
   useEffect(() => {
@@ -323,7 +366,7 @@ export default function App() {
         return;
       }
       if (!monetizationService.canShowRewardedNow()) {
-        showToast('Please wait a moment before watching another ad.');
+        showToast(TRANSLATIONS[resolveAppLanguage(saveRef.current.settings.language)].waitBeforeAd);
         return;
       }
 
@@ -343,13 +386,13 @@ export default function App() {
               controllerRef.current?.grantExtraMovesFromReward(5);
             } else if (powerUpType) {
               const updated = unlockPowerUpWithRewardedAd(saveRef.current, powerUpType, 1);
-              setSave(updated);
+              commitSave(updated);
               controllerRef.current?.syncExternalState({
                 skin: updated.equippedSkin,
                 showSymbols: updated.settings.colorblindSymbols,
                 powerUpInventory: updated.powerUps,
                 unlockedPowerUps: updated.unlockedPowerUps,
-                bestScore: updated.levelBestScores[activeLevel] ?? 0,
+                bestScore: updated.levelBestScores[activeLevelRef.current] ?? 0,
               });
               audioRef.current?.playReward();
             }
@@ -368,7 +411,7 @@ export default function App() {
       setIsWatchingAd(true);
       setPendingAd({ placement, powerUpType, resumePlaying: shouldResume });
     },
-    [activeLevel, isWatchingAd, pendingAd, showToast]
+    [commitSave, isWatchingAd, pendingAd, showToast]
   );
 
   const requestRewardedAdRef = useRef(requestRewardedAd);
@@ -384,7 +427,7 @@ export default function App() {
         const prevUnlocked = new Set(saveRef.current.unlockedAnimals);
         const next = recordLevelVictory(saveRef.current, result);
         const unlockedNow = next.unlockedAnimals.filter((id) => !prevUnlocked.has(id));
-        setSave(next);
+        commitSave(next);
         setNewlyUnlockedAnimals(unlockedNow);
         sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_COMPLETED, { level: result.levelNumber });
         sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STOPPED);
@@ -407,7 +450,8 @@ export default function App() {
         logAnalyticsEvent('level_fail', { level: activeLevel });
       },
       onPowerUpConsumed: (type) => {
-        setSave((prev) => adjustPowerUpStock(prev, type, -1, 0));
+        const next = adjustPowerUpStock(saveRef.current, type, -1, 0);
+        commitSave(next);
       },
       onPowerUpLocked: (type) => {
         const isUnlocked = saveRef.current.unlockedPowerUps.includes(type);
@@ -436,7 +480,7 @@ export default function App() {
       controller.dispose();
       controllerRef.current = null;
     };
-  }, [screen, activeLevel]);
+  }, [screen, activeLevel, commitSave, showToast]);
 
   // Global keyboard shortcuts (Enter/Space on Home, Escape/P during play, M mute)
   useEffect(() => {
@@ -446,7 +490,7 @@ export default function App() {
         setSettingsOpen(false);
         return;
       }
-      if (pendingAd && (k === 'escape' || k === 'p')) {
+      if ((pendingAd || isWatchingAd) && (k === 'escape' || k === 'p')) {
         return;
       }
       if (screen === 'home' && !settingsOpen && (k === 'enter' || k === ' ')) {
@@ -466,22 +510,28 @@ export default function App() {
       }
       if (k === 'm') {
         const prev = saveRef.current;
+        const nextMuted = prev.settings.soundEnabled || prev.settings.musicEnabled;
         const next: SaveData = {
           ...prev,
           settings: {
             ...prev.settings,
-            soundEnabled: !prev.settings.soundEnabled,
+            soundEnabled: !nextMuted,
+            musicEnabled: !nextMuted,
           },
         };
-        saveRef.current = next;
-        persistSave(next);
-        setSave(next);
+        commitSave(next);
         audioRef.current?.setPreferences(next.settings.soundEnabled, next.settings.musicEnabled);
+        if (!next.settings.musicEnabled) {
+          audioRef.current?.stopMusic();
+        } else if (screen === 'playing') {
+          audioRef.current?.unlock();
+          audioRef.current?.startMusic();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, settingsOpen, pendingAd]);
+  }, [screen, settingsOpen, pendingAd, isWatchingAd, commitSave]);
 
   const startLevel = useCallback((lvlNum: number) => {
     audioRef.current?.unlock();
@@ -491,6 +541,26 @@ export default function App() {
     setScreen('playing');
     logAnalyticsEvent('level_start', { level: lvlNum });
   }, []);
+
+  const runInterstitialIfAllowed = useCallback(
+    async (placement: 'level_completed' | 'level_failed' | 'return_to_menu') => {
+      if (interstitialInFlightRef.current) return;
+      interstitialInFlightRef.current = true;
+      try {
+        const interstitial = await monetizationService.showInterstitialIfAllowed(
+          saveRef.current.levelsClearedSinceInterstitial,
+          saveRef.current.monetization.adsRemoved,
+          placement
+        );
+        if (interstitial.completed) {
+          commitSave({ ...saveRef.current, levelsClearedSinceInterstitial: 0 });
+        }
+      } finally {
+        interstitialInFlightRef.current = false;
+      }
+    },
+    [commitSave]
+  );
 
   const handleRestartLevel = useCallback(() => {
     audioRef.current?.playClick();
@@ -502,45 +572,31 @@ export default function App() {
       powerUpInventory: saveRef.current.powerUps,
       unlockedPowerUps: saveRef.current.unlockedPowerUps,
     });
+    sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_STARTED, { level: activeLevel });
+    sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STARTED);
   }, [activeLevel]);
 
   const handleNextLevel = useCallback(async () => {
     audioRef.current?.playClick();
-    const interstitial = await monetizationService.showInterstitialIfAllowed(
-      saveRef.current.levelsClearedSinceInterstitial,
-      saveRef.current.monetization.adsRemoved,
-      'level_completed'
-    );
-    if (interstitial.completed) {
-      setSave((prev) => {
-        const next = { ...prev, levelsClearedSinceInterstitial: 0 };
-        persistSave(next);
-        return next;
-      });
-    }
-    const nextLvl = Math.min(TOTAL_LEVELS, activeLevel + 1);
+    await runInterstitialIfAllowed('level_completed');
+    const nextLvl = Math.min(TOTAL_LEVELS, activeLevelRef.current + 1);
     setActiveLevel(nextLvl);
-  }, [activeLevel]);
+  }, [runInterstitialIfAllowed]);
 
   const handleRetryFromGameOver = useCallback(async () => {
     audioRef.current?.playClick();
-    await monetizationService.showInterstitialIfAllowed(
-      saveRef.current.levelsClearedSinceInterstitial,
-      saveRef.current.monetization.adsRemoved,
-      'level_failed'
-    );
+    await runInterstitialIfAllowed('level_failed');
     handleRestartLevel();
-  }, [handleRestartLevel]);
+  }, [runInterstitialIfAllowed, handleRestartLevel]);
 
-  const handleExitToMenu = useCallback(async (dest: 'home' | 'worlds') => {
-    audioRef.current?.playClick();
-    await monetizationService.showInterstitialIfAllowed(
-      saveRef.current.levelsClearedSinceInterstitial,
-      saveRef.current.monetization.adsRemoved,
-      'return_to_menu'
-    );
-    setScreen(dest);
-  }, []);
+  const handleExitToMenu = useCallback(
+    async (dest: 'home' | 'worlds') => {
+      audioRef.current?.playClick();
+      await runInterstitialIfAllowed('return_to_menu');
+      setScreen(dest);
+    },
+    [runInterstitialIfAllowed]
+  );
 
   const handleUsePowerUp = useCallback(
     (type: PowerUpType) => {
@@ -550,14 +606,17 @@ export default function App() {
       const def = POWER_UPS.find((p) => p.id === type);
       if (!def) return;
 
-      if (!currentSave.unlockedPowerUps.includes(type)) {
-        void requestRewardedAd('unlock_powerup', type);
+      const stock = currentSave.powerUps[type] ?? 0;
+      const isUnlocked = currentSave.unlockedPowerUps.includes(type);
+      const adsUnavailable = monetizationService.isRewardedAdUnavailableOnHost();
+
+      if (stock > 0 && (isUnlocked || adsUnavailable)) {
+        ctrl.activatePowerUp(type);
         return;
       }
 
-      const stock = currentSave.powerUps[type] ?? 0;
-      if (stock > 0) {
-        ctrl.activatePowerUp(type);
+      if (!isUnlocked) {
+        void requestRewardedAd('unlock_powerup', type);
         return;
       }
 
@@ -583,13 +642,13 @@ export default function App() {
     if (powerUpType) {
       const def = POWER_UPS.find((p) => p.id === powerUpType);
       const updated = unlockPowerUpWithRewardedAd(saveRef.current, powerUpType, 1);
-      setSave(updated);
+      commitSave(updated);
       controllerRef.current?.syncExternalState({
         skin: updated.equippedSkin,
         showSymbols: updated.settings.colorblindSymbols,
         powerUpInventory: updated.powerUps,
         unlockedPowerUps: updated.unlockedPowerUps,
-        bestScore: updated.levelBestScores[activeLevel] ?? 0,
+        bestScore: updated.levelBestScores[activeLevelRef.current] ?? 0,
       });
       if (resumePlaying && controllerRef.current?.getHudSnapshot().phase === 'paused') {
         controllerRef.current.setPhase('playing');
@@ -601,7 +660,7 @@ export default function App() {
           : `+1 ${def?.name ?? 'Power-up'} added!`
       );
     }
-  }, [activeLevel, pendingAd, showToast]);
+  }, [commitSave, pendingAd, showToast]);
 
   const handleRewardedAdCancel = useCallback(() => {
     const resumePlaying = pendingAd?.resumePlaying;
@@ -623,12 +682,10 @@ export default function App() {
       ...prev,
       settings: { ...prev.settings, soundEnabled: !prev.settings.soundEnabled },
     };
-    saveRef.current = next;
-    persistSave(next);
-    setSave(next);
+    commitSave(next);
     audioRef.current?.setPreferences(next.settings.soundEnabled, next.settings.musicEnabled);
     if (next.settings.soundEnabled) audioRef.current?.playClick();
-  }, []);
+  }, [commitSave]);
 
   const handleToggleMusic = useCallback(() => {
     const prev = saveRef.current;
@@ -637,9 +694,7 @@ export default function App() {
       ...prev,
       settings: { ...prev.settings, musicEnabled: nextMusic },
     };
-    saveRef.current = next;
-    persistSave(next);
-    setSave(next);
+    commitSave(next);
     audioRef.current?.setPreferences(next.settings.soundEnabled, nextMusic);
     if (!nextMusic) {
       audioRef.current?.stopMusic();
@@ -649,113 +704,122 @@ export default function App() {
     if (screen === 'playing') {
       audioRef.current?.startMusic();
     }
-  }, [screen]);
+  }, [screen, commitSave]);
 
   const handleToggleSymbols = useCallback(() => {
-    setSave((prev) => {
-      const next: SaveData = {
-        ...prev,
-        settings: {
-          ...prev.settings,
-          colorblindSymbols: !prev.settings.colorblindSymbols,
-        },
-      };
-      persistSave(next);
-      controllerRef.current?.syncExternalState({
-        skin: next.equippedSkin,
-        showSymbols: next.settings.colorblindSymbols,
-        powerUpInventory: next.powerUps,
-        unlockedPowerUps: next.unlockedPowerUps,
-        bestScore: next.levelBestScores[activeLevel] ?? 0,
-      });
-      return next;
+    const prev = saveRef.current;
+    const next: SaveData = {
+      ...prev,
+      settings: {
+        ...prev.settings,
+        colorblindSymbols: !prev.settings.colorblindSymbols,
+      },
+    };
+    commitSave(next);
+    controllerRef.current?.syncExternalState({
+      skin: next.equippedSkin,
+      showSymbols: next.settings.colorblindSymbols,
+      powerUpInventory: next.powerUps,
+      unlockedPowerUps: next.unlockedPowerUps,
+      bestScore: next.levelBestScores[activeLevelRef.current] ?? 0,
     });
-  }, [activeLevel]);
+  }, [commitSave]);
+
+  const handleTogglePersonalizedAds = useCallback(() => {
+    const prev = saveRef.current;
+    const nextConsent = !prev.settings.personalizedAdsConsent;
+    const next: SaveData = {
+      ...prev,
+      settings: {
+        ...prev.settings,
+        personalizedAdsConsent: nextConsent,
+      },
+    };
+    commitSave(next);
+    monetizationService.setPrivacyConsent(nextConsent);
+    audioRef.current?.playClick();
+  }, [commitSave]);
 
   const handleBuyOrEquipSkin = useCallback(
     (skinId: BubbleSkinId) => {
       const def = BUBBLE_SKINS.find((s) => s.id === skinId);
       if (!def) return;
-      setSave((prev) => {
-        if (prev.unlockedSkins.includes(skinId)) {
-          const next = { ...prev, equippedSkin: skinId };
-          persistSave(next);
-          audioRef.current?.playClick();
-          showToast(`Equipped ${def.name}`);
-          return next;
-        }
-        if (prev.coins < def.costCoins) {
-          showToast('Collect more coins to unlock this skin.');
-          return prev;
-        }
-        const next: SaveData = {
-          ...prev,
-          coins: prev.coins - def.costCoins,
-          unlockedSkins: [...prev.unlockedSkins, skinId],
-          equippedSkin: skinId,
-        };
-        persistSave(next);
-        audioRef.current?.playReward();
-        showToast(`Unlocked & equipped ${def.name}!`);
-        return next;
-      });
+      const prev = saveRef.current;
+      if (prev.unlockedSkins.includes(skinId)) {
+        const next = { ...prev, equippedSkin: skinId };
+        commitSave(next);
+        audioRef.current?.playClick();
+        showToast(`Equipped ${def.name}`);
+        return;
+      }
+      if (prev.coins < def.costCoins) {
+        showToast('Collect more coins to unlock this skin.');
+        return;
+      }
+      const next: SaveData = {
+        ...prev,
+        coins: prev.coins - def.costCoins,
+        unlockedSkins: [...prev.unlockedSkins, skinId],
+        equippedSkin: skinId,
+      };
+      commitSave(next);
+      audioRef.current?.playReward();
+      showToast(`Unlocked & equipped ${def.name}!`);
     },
-    [showToast]
+    [commitSave, showToast]
   );
 
   const handleClaimDailyLogin = useCallback(() => {
     const res = claimDailyLoginReward(saveRef.current);
     if (res.rewardCoins > 0) {
-      setSave(res.updated);
+      commitSave(res.updated);
       audioRef.current?.playReward();
       showToast(`Day ${res.streak} bonus: +${res.rewardCoins} coins!`);
     }
-  }, [showToast]);
+  }, [commitSave, showToast]);
 
   const handleClaimDailyMission = useCallback(() => {
     const res = claimDailyMissionReward(saveRef.current);
     if (res.rewardCoins > 0) {
-      setSave(res.updated);
+      commitSave(res.updated);
       audioRef.current?.playReward();
       showToast(`Mission reward: +${res.rewardCoins} coins!`);
     }
-  }, [showToast]);
+  }, [commitSave, showToast]);
 
   const handleClaimAchievement = useCallback(
     (id: string) => {
       const res = claimAchievement(saveRef.current, id);
       if (res.rewardCoins > 0) {
-        setSave(res.updated);
+        commitSave(res.updated);
         audioRef.current?.playReward();
         showToast(`Achievement reward: +${res.rewardCoins} coins!`);
       }
     },
-    [showToast]
+    [commitSave, showToast]
   );
 
   const handleResetProgress = useCallback(() => {
     const fresh = resetSave();
-    setSave(fresh);
+    commitSave(fresh);
+    monetizationService.setPrivacyConsent(Boolean(fresh.settings.personalizedAdsConsent));
     setActiveLevel(1);
     audioRef.current?.setPreferences(fresh.settings.soundEnabled, fresh.settings.musicEnabled);
     showToast('Saved progress reset.');
-  }, [showToast]);
+  }, [commitSave, showToast]);
 
   const handleCycleLanguage = useCallback(() => {
-    setSave((prev) => {
-      const next: SaveData = {
-        ...prev,
-        settings: {
-          ...prev.settings,
-          language: nextLanguagePreference(prev.settings.language),
-        },
-      };
-      saveRef.current = next;
-      persistSave(next);
-      return next;
-    });
+    const prev = saveRef.current;
+    const next: SaveData = {
+      ...prev,
+      settings: {
+        ...prev.settings,
+        language: nextLanguagePreference(prev.settings.language),
+      },
+    };
+    commitSave(next);
     audioRef.current?.playClick();
-  }, []);
+  }, [commitSave]);
 
   const appLanguage = useMemo(
     () =>
@@ -782,9 +846,11 @@ export default function App() {
   }, [appLanguage]);
 
   const totalStars = getTotalStars(save);
+  const todayKey = getTodayKey();
   const dailyClaimable =
-    canClaimDailyLogin(save) ||
-    (!save.dailyMission.claimed &&
+    canClaimDailyLogin(save, todayKey) ||
+    (save.dailyMission.dateKey === todayKey &&
+      !save.dailyMission.claimed &&
       save.dailyMission.progressRescues >= save.dailyMission.targetRescues);
 
   return (
@@ -797,6 +863,7 @@ export default function App() {
           t={t}
           totalStars={totalStars}
           dailyClaimable={dailyClaimable}
+          reserveBottomBannerSpace={reserveBottomBannerSpace}
           onPlay={() => startLevel(save.highestUnlockedLevel)}
           onOpenWorlds={() => {
             audioRef.current?.playClick();
@@ -822,6 +889,7 @@ export default function App() {
       {screen === 'worlds' && (
         <WorldMapScreen
           save={save}
+          reserveBottomBannerSpace={reserveBottomBannerSpace}
           onSelectLevel={startLevel}
           onBack={() => {
             audioRef.current?.playClick();
@@ -931,6 +999,7 @@ export default function App() {
           onToggleSound={handleToggleSound}
           onToggleMusic={handleToggleMusic}
           onToggleSymbols={handleToggleSymbols}
+          onTogglePersonalizedAds={handleTogglePersonalizedAds}
           onCycleLanguage={handleCycleLanguage}
           onResetProgress={handleResetProgress}
           onClose={() => {

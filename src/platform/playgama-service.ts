@@ -317,21 +317,33 @@ export async function deletePlaygamaStorage(key: string): Promise<void> {
   }
 }
 
+let activeInterstitialInFlight = false;
+const INTERSTITIAL_TIMEOUT_MS = 25_000;
+const REWARDED_TIMEOUT_MS = 75_000;
+
 /**
  * Triggers a Playgama interstitial at a natural pause.
  * Per Playgama docs, no custom timer/cooldown is added in game code;
  * Bridge enforces the platform's minimum interval automatically.
  */
 export function showPlaygamaInterstitial(placement: string = 'level_completed'): Promise<boolean> {
-  if (!isPlaygamaPlatformActive() || !isPlaygamaInterstitialSupported()) {
+  if (!isPlaygamaPlatformActive() || !isPlaygamaInterstitialSupported() || activeInterstitialInFlight) {
     return Promise.resolve(false);
   }
 
+  activeInterstitialInFlight = true;
+
   return new Promise((resolve) => {
     let settled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
     const finish = (shown: boolean) => {
       if (settled) return;
       settled = true;
+      activeInterstitialInFlight = false;
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
       try {
         bridge.advertisement.off(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, onState);
       } catch {
@@ -347,6 +359,8 @@ export function showPlaygamaInterstitial(placement: string = 'level_completed'):
         finish(false);
       }
     };
+
+    timerId = setTimeout(() => finish(false), INTERSTITIAL_TIMEOUT_MS);
 
     try {
       bridge.advertisement.on(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, onState);
@@ -373,11 +387,16 @@ export function showPlaygamaRewarded(placement: string): Promise<PlaygamaRewarde
   return new Promise((resolve) => {
     let sawRewarded = false;
     let settled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
 
     const finish = (finalState: string) => {
       if (settled) return;
       settled = true;
       activeRewardedInFlight = false;
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
       try {
         bridge.advertisement.off(EVENT_NAME.REWARDED_STATE_CHANGED, onState);
       } catch {
@@ -402,6 +421,8 @@ export function showPlaygamaRewarded(placement: string): Promise<PlaygamaRewarde
         finish(s);
       }
     };
+
+    timerId = setTimeout(() => finish(REWARDED_STATE.FAILED), REWARDED_TIMEOUT_MS);
 
     try {
       bridge.advertisement.on(EVENT_NAME.REWARDED_STATE_CHANGED, onState);

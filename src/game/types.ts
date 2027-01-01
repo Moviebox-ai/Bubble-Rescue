@@ -216,6 +216,7 @@ export interface SaveData {
     musicEnabled: boolean;
     colorblindSymbols: boolean;
     language?: 'auto' | 'en' | 'hi';
+    personalizedAdsConsent?: boolean;
   };
   monetization: {
     adsRemoved: boolean;

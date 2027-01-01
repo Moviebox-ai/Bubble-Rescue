@@ -4,7 +4,6 @@ import { doc, getFirestore, onSnapshot, type Firestore } from 'firebase/firestor
 import {
   isPlaygamaHostEnvironment,
   isPlaygamaPlatformActive,
-  sendPlaygamaMessage,
 } from './platform/playgama-service';
 
 const firebaseConfig = {
@@ -80,9 +79,6 @@ export function logAnalyticsEvent(
   params?: Record<string, string | number | boolean>
 ): void {
   if (isExternalFirebaseBlocked()) {
-    if (isPlaygamaPlatformActive()) {
-      sendPlaygamaMessage(eventName, params);
-    }
     return;
   }
   void getAnalyticsInstance().then((analytics) => {

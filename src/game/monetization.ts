@@ -2,18 +2,10 @@
  * Unity Ads adapter layer & Android WebView native bridge.
  *
  * IMPORTANT: In a normal web browser, native Unity Ads SDK ads cannot render.
- * - Inside an Android wrapper exposing `window.AndroidAdBridgeNative`, this module calls
- *   the real native Unity Ads 4.22.0 SDK (Banner / Interstitial / Rewarded).
- * - On Playgama hosts, it routes directly through Playgama Bridge v2.5.4 (never preview modal).
- * - In a normal standalone web browser, it cleanly flags `isBrowserStub: true` and uses the
- *   in-app RewardedAdModal countdown preview so unlock flows can be tested honestly.
- *
- * Store Policy Rules enforced here:
- * - Never overlap active aiming/shooting controls or power-ups with ads; native banners
- *   render in a dedicated bottom strip strictly below the WebView power-ups dock.
- * - Rewarded ads are strictly opt-in (user-initiated) to unlock power-ups or +5 extra moves.
- * - Rewards are ONLY granted after full ad completion (`completed: true`).
- * - Includes an anti-spam cooldown & single-flight guard against double rewards.
+ * - Inside the Android wrapper, prefers origin- & main-frame-scoped `window.GublooAdBridge`
+ *   (WebViewCompat.addWebMessageListener), with fallback to `AndroidAdBridgeNative` / `AndroidAdBridge`.
+ * - On Playgama hosts, routes directly through Playgama Bridge v2.5.4 (never preview modal).
+ * - In a normal standalone web browser, flags `isBrowserStub: true` and uses RewardedAdModal.
  */
 
 import { PowerUpType } from './types';
@@ -52,22 +44,19 @@ export interface NativeAndroidJavascriptBridge {
   setBannerVisible?: (placementId: string, visible: boolean) => void;
 }
 
+export interface NativeWebMessageBridge {
+  postMessage: (message: string) => void;
+}
+
 declare global {
   interface Window {
+    GublooAdBridge?: NativeWebMessageBridge;
     AndroidAdBridge?: NativeAndroidAdBridge;
     AndroidAdBridgeNative?: NativeAndroidJavascriptBridge;
     __gublooOnRewardedResult?: (requestId: string, earnedReward: boolean) => void;
   }
 }
 
-/**
- * Unity Ads Game ID and Network Placement IDs.
- * Reads optional overrides from VITE_UNITY_ADS_* env vars at build time and defaults
- * to the configured production Unity Ads identifiers for Gubloo Bubble Rescue.
- *
- * SECURITY: Never place server-side reporting credentials (such as Stats API Key)
- * in client code or bundles.
- */
 const readEnv = (key: string, fallback: string): string => {
   const val = (typeof import.meta !== 'undefined' && import.meta.env?.[key]) as string | undefined;
   return val && val.trim().length > 0 ? val.trim() : fallback;
@@ -77,6 +66,7 @@ const DEFAULT_UNITY_ADS_GAME_ID = '800573544';
 const DEFAULT_UNITY_ADS_BANNER_PLACEMENT_ID = 'BP_Banner_Android';
 const DEFAULT_UNITY_ADS_INTERSTITIAL_PLACEMENT_ID = 'BP_Interstitial_Android';
 const DEFAULT_UNITY_ADS_REWARDED_PLACEMENT_ID = 'BP_Rewarded_Android';
+const NATIVE_REWARDED_TIMEOUT_MS = 65_000;
 
 export const UNITY_ADS_CONFIG = Object.freeze({
   gameId: readEnv('VITE_UNITY_ADS_GAME_ID', DEFAULT_UNITY_ADS_GAME_ID),
@@ -116,10 +106,37 @@ function ensureNativeRewardedCallbackReceiver(): void {
   };
 }
 
+function formatRewardedMessage(
+  earnedReward: boolean,
+  placement: RewardedPlacement,
+  powerUpType?: PowerUpType
+): string {
+  if (!earnedReward) return 'Ad closed early — reward not granted.';
+  if (placement === 'extra_moves' || !powerUpType) {
+    return 'Rewarded ad completed! +5 Moves granted.';
+  }
+  return placement === 'refill_powerup'
+    ? 'Rewarded ad completed! Power-up refilled (+1 charge).'
+    : 'Rewarded ad completed! Power-up unlocked.';
+}
+
+function postNativeWebMessage(payload: Record<string, string | boolean>): boolean {
+  if (typeof window === 'undefined' || typeof window.GublooAdBridge?.postMessage !== 'function') {
+    return false;
+  }
+  try {
+    window.GublooAdBridge.postMessage(JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const monetizationService = Object.freeze({
   isNativeAndroidBridge(): boolean {
     if (typeof window === 'undefined') return false;
     return (
+      typeof window.GublooAdBridge?.postMessage === 'function' ||
       typeof window.AndroidAdBridge?.showRewardedAd === 'function' ||
       typeof window.AndroidAdBridgeNative?.showRewardedAd === 'function'
     );
@@ -133,7 +150,11 @@ export const monetizationService = Object.freeze({
 
   init(): void {
     // Native Android wrapper initializes UnityAds.initialize(...) before loading WebView.
-    // Playgama Bridge initializes in src/main.tsx before the app mounts.
+    // Playgama Bridge initializes in src/main.tsx on web/Playgama hosts.
+  },
+
+  setPrivacyConsent(granted: boolean): void {
+    postNativeWebMessage({ action: 'setPrivacyConsent', granted: Boolean(granted) });
   },
 
   shouldShowInterstitial(levelsClearedSinceLast: number, adsRemoved: boolean): boolean {
@@ -153,6 +174,9 @@ export const monetizationService = Object.freeze({
     const allow = visible && !adsRemoved;
     if (this.isNativeAndroidBridge()) {
       if (!UNITY_ADS_CONFIG.bannerPlacementId) return;
+      if (postNativeWebMessage({ action: 'setBannerVisible', visible: allow })) {
+        return;
+      }
       if (typeof window.AndroidAdBridgeNative?.setBannerVisible === 'function') {
         window.AndroidAdBridgeNative.setBannerVisible(UNITY_ADS_CONFIG.bannerPlacementId, allow);
         return;
@@ -165,10 +189,6 @@ export const monetizationService = Object.freeze({
     }
   },
 
-  /**
-   * Interstitial hook called ONLY between gameplay sessions (never during active play).
-   * On active Playgama platforms, Bridge enforces its own interval per SDK guidelines.
-   */
   async showInterstitialIfAllowed(
     levelsClearedSinceLast: number,
     adsRemoved: boolean,
@@ -227,16 +247,27 @@ export const monetizationService = Object.freeze({
           message: 'Interstitial placement ID not configured.',
         };
       }
-      if (typeof window.AndroidAdBridgeNative?.showInterstitialAd === 'function') {
-        window.AndroidAdBridgeNative.showInterstitialAd(UNITY_ADS_CONFIG.interstitialPlacementId);
-      } else {
-        window.AndroidAdBridge?.showInterstitialAd?.(UNITY_ADS_CONFIG.interstitialPlacementId);
+      if (!postNativeWebMessage({ action: 'showInterstitialAd', placement })) {
+        try {
+          if (typeof window.AndroidAdBridgeNative?.showInterstitialAd === 'function') {
+            window.AndroidAdBridgeNative.showInterstitialAd(UNITY_ADS_CONFIG.interstitialPlacementId);
+          } else {
+            window.AndroidAdBridge?.showInterstitialAd?.(UNITY_ADS_CONFIG.interstitialPlacementId);
+          }
+        } catch {
+          return {
+            completed: false,
+            isBrowserStub: false,
+            placement: 'interstitial',
+            message: 'Native interstitial unavailable.',
+          };
+        }
       }
       return {
         completed: true,
         isBrowserStub: false,
         placement: 'interstitial',
-        message: 'Interstitial shown via native Unity Ads bridge.',
+        message: 'Interstitial requested via native Unity Ads bridge.',
       };
     }
     return {
@@ -247,11 +278,6 @@ export const monetizationService = Object.freeze({
     };
   },
 
-  /**
-   * Invoke the native Android Unity Ads RewardedAd SDK or Playgama Bridge rewarded ad if active.
-   * Returns `null` when running in a standard standalone browser so the UI displays the
-   * interactive RewardedAdModal countdown preview instead.
-   */
   tryRewardedAd(
     placement: RewardedPlacement,
     powerUpType?: PowerUpType
@@ -277,11 +303,7 @@ export const monetizationService = Object.freeze({
           completed: res.completed,
           isBrowserStub: false,
           placement,
-          message: res.completed
-            ? powerUpType
-              ? 'Rewarded ad completed! Power-up unlocked.'
-              : 'Rewarded ad completed! +5 Moves granted.'
-            : 'Ad closed early — reward not granted.',
+          message: formatRewardedMessage(res.completed, placement, powerUpType),
         };
       });
     }
@@ -298,11 +320,6 @@ export const monetizationService = Object.freeze({
     return null;
   },
 
-  /**
-   * Invoke the native Android Unity Ads RewardedAd SDK if present.
-   * Returns `null` when running in a standard browser so the UI displays the
-   * interactive RewardedAdModal countdown preview instead.
-   */
   tryNativeRewardedAd(
     placement: RewardedPlacement,
     powerUpType?: PowerUpType
@@ -322,34 +339,62 @@ export const monetizationService = Object.freeze({
         completed: earnedReward,
         isBrowserStub: false,
         placement,
-        message: earnedReward
-          ? powerUpType
-            ? 'Rewarded ad completed! Power-up unlocked.'
-            : 'Rewarded ad completed! +5 Moves granted.'
-          : 'Ad closed early — reward not granted.',
+        message: formatRewardedMessage(earnedReward, placement, powerUpType),
       };
     };
 
-    if (typeof window.AndroidAdBridgeNative?.showRewardedAd === 'function') {
+    if (
+      typeof window.GublooAdBridge?.postMessage === 'function' ||
+      typeof window.AndroidAdBridgeNative?.showRewardedAd === 'function'
+    ) {
       ensureNativeRewardedCallbackReceiver();
       const requestId = `rew_${++rewardedRequestSeq}_${Date.now()}`;
       return new Promise((resolve) => {
-        pendingRewardedCallbacks.set(requestId, (earnedReward) => {
+        let settled = false;
+        let timerId: ReturnType<typeof setTimeout> | null = null;
+        const finish = (earnedReward: boolean) => {
+          if (settled) return;
+          settled = true;
+          if (timerId !== null) {
+            clearTimeout(timerId);
+            timerId = null;
+          }
+          pendingRewardedCallbacks.delete(requestId);
           resolve(formatResult(earnedReward));
-        });
+        };
+
+        pendingRewardedCallbacks.set(requestId, finish);
+        timerId = setTimeout(() => finish(false), NATIVE_REWARDED_TIMEOUT_MS);
+
+        if (postNativeWebMessage({ action: 'showRewardedAd', requestId, placement })) {
+          return;
+        }
         try {
           window.AndroidAdBridgeNative!.showRewardedAd(requestId, placementId, placement);
         } catch {
-          pendingRewardedCallbacks.delete(requestId);
-          resolve(formatResult(false));
+          finish(false);
         }
       });
     }
 
     return new Promise((resolve) => {
-      window.AndroidAdBridge!.showRewardedAd(placementId, placement, (earnedReward) => {
-        resolve(formatResult(earnedReward));
-      });
+      let settled = false;
+      let timerId: ReturnType<typeof setTimeout> | null = null;
+      const finish = (earnedReward: boolean) => {
+        if (settled) return;
+        settled = true;
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+        resolve(formatResult(Boolean(earnedReward)));
+      };
+      timerId = setTimeout(() => finish(false), NATIVE_REWARDED_TIMEOUT_MS);
+      try {
+        window.AndroidAdBridge!.showRewardedAd(placementId, placement, finish);
+      } catch {
+        finish(false);
+      }
     });
   },
 });

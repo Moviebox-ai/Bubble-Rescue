@@ -3,6 +3,7 @@ import { CheckCircle2, Film, Lock, ShieldCheck, X } from 'lucide-react';
 import { POWER_UPS } from '../game/constants';
 import { UNITY_ADS_CONFIG, RewardedPlacement } from '../game/monetization';
 import { PowerUpType } from '../game/types';
+import { useDialogFocus } from './GameHudOverlays';
 import { PowerUpIcon } from './PowerUpIcons';
 
 interface RewardedAdModalProps {
@@ -20,11 +21,13 @@ export function RewardedAdModal({
   onComplete,
   onCancel,
 }: RewardedAdModalProps) {
-  const [remaining, setRemaining] = useState(durationSec);
+  const safeDuration = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 5;
+  const [remaining, setRemaining] = useState(safeDuration);
   const completed = remaining <= 0;
+  const panelRef = useDialogFocus();
 
   useEffect(() => {
-    setRemaining(durationSec);
+    setRemaining(safeDuration);
     const timer = window.setInterval(() => {
       setRemaining((prev) => {
         if (prev <= 1) {
@@ -35,10 +38,24 @@ export function RewardedAdModal({
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [durationSec, placement, powerUpType]);
+  }, [safeDuration, placement, powerUpType]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      if (completed) {
+        onComplete();
+      } else {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [completed, onCancel, onComplete]);
 
   const powerUpDef = powerUpType ? POWER_UPS.find((p) => p.id === powerUpType) : null;
-  const progressPct = Math.min(100, Math.round(((durationSec - remaining) / durationSec) * 100));
+  const progressPct = Math.min(100, Math.round(((safeDuration - remaining) / safeDuration) * 100));
 
   const title =
     placement === 'extra_moves'
@@ -65,7 +82,11 @@ export function RewardedAdModal({
       aria-modal="true"
       aria-labelledby="rewarded-ad-title"
     >
-      <div className="w-full max-w-sm rounded-3xl overflow-hidden bg-slate-900 border-2 border-amber-300/80 shadow-2xl text-white animate-pop-in">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-sm rounded-3xl overflow-hidden bg-slate-900 border-2 border-amber-300/80 shadow-2xl text-white animate-pop-in focus:outline-none"
+      >
         {/* Top Unity Ads Header */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-slate-950/90 border-b border-slate-700/80">
           <div className="flex items-center gap-2 min-w-0">

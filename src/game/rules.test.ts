@@ -1384,3 +1384,105 @@ test('Playgama host environment helper detects Playgama domains and non-mock pla
   assert.equal(isPlaygamaHostEnvironment('', 'moviebox-ai.github.io'), false);
   assert.equal(isPlaygamaHostEnvironment('', 'notplaygama.ai'), false);
 });
+
+test('sanitizeSaveData resets stale dailyMission progress and defaults personalizedAdsConsent to false', () => {
+  const stale = sanitizeSaveData(
+    {
+      dailyMission: {
+        dateKey: '2026-12-30',
+        targetRescues: 5,
+        progressRescues: 4,
+        rewardCoins: 75,
+        claimed: true,
+      },
+      settings: {
+        soundEnabled: true,
+        musicEnabled: false,
+        colorblindSymbols: true,
+      },
+    },
+    '2026-12-31'
+  );
+  assert.equal(stale.dailyMission.dateKey, '2026-12-31');
+  assert.equal(stale.dailyMission.progressRescues, 0);
+  assert.equal(stale.dailyMission.claimed, false);
+  assert.equal(stale.settings.personalizedAdsConsent, false);
+
+  const optedIn = sanitizeSaveData(
+    {
+      settings: { personalizedAdsConsent: true },
+    },
+    '2026-12-31'
+  );
+  assert.equal(optedIn.settings.personalizedAdsConsent, true);
+});
+
+test('GublooAdBridge WebMessageListener handles banner, privacy consent, and rewarded calls', async () => {
+  const prevWindow = (globalThis as unknown as { window?: unknown }).window;
+  const messages: string[] = [];
+  try {
+    const winObj: Record<string, unknown> = {
+      location: { search: '', hostname: 'appassets.androidplatform.net' },
+      GublooAdBridge: {
+        postMessage(raw: string) {
+          messages.push(raw);
+          const parsed = JSON.parse(raw) as { action?: string; requestId?: string };
+          if (parsed.action === 'showRewardedAd' && parsed.requestId) {
+            const cb = winObj.__gublooOnRewardedResult as ((requestId: string, ok: boolean) => void) | undefined;
+            cb?.(parsed.requestId, true);
+          }
+        },
+      },
+    };
+    (globalThis as unknown as { window: unknown }).window = winObj;
+
+    assert.equal(monetizationService.isNativeAndroidBridge(), true);
+    monetizationService.setPrivacyConsent(true);
+    monetizationService.setBannerVisible(true, false);
+    const rewarded = await monetizationService.tryRewardedAd('unlock_powerup', 'rainbow');
+    assert.equal(rewarded?.completed, true);
+    assert.ok(messages.some((m) => m.includes('"action":"setPrivacyConsent"') && m.includes('"granted":true')));
+    assert.ok(messages.some((m) => m.includes('"action":"setBannerVisible"') && m.includes('"visible":true')));
+    assert.ok(messages.some((m) => m.includes('"action":"showRewardedAd"')));
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as unknown as { window?: unknown }).window;
+    } else {
+      (globalThis as unknown as { window: unknown }).window = prevWindow;
+    }
+  }
+});
+
+test('deflect_dome deflects downward away from boss and continuous fields preserve projectile speed', () => {
+  const domeRes = evaluateBossDefense({
+    profile: getBossDefenseProfile('bubble_king'),
+    phase: 1,
+    bossX: 244,
+    bossY: 220,
+    boardLeft: 20,
+    boardRight: 468,
+    bossHitRadius: 68,
+    projectile: { x: 260, y: 310, vx: 60, vy: -760, color: 'blue' },
+    weakColor: 'red',
+    cooldownRemaining: 0,
+  });
+  assert.equal(domeRes.outcome, 'deflected');
+  assert.ok((domeRes.newVy ?? -1) > 0, 'deflect_dome must send shot downward away from boss');
+
+  const speed = Math.hypot(80, -760);
+  const magRes = evaluateBossDefense({
+    profile: getBossDefenseProfile('voltix'),
+    phase: 1,
+    bossX: 244,
+    bossY: 220,
+    boardLeft: 20,
+    boardRight: 468,
+    bossHitRadius: 68,
+    projectile: { x: 264, y: 360, vx: 80, vy: -760, color: 'blue' },
+    weakColor: 'red',
+    cooldownRemaining: 0,
+  });
+  assert.equal(magRes.outcome, 'deflected');
+  const deflectedSpeed = Math.hypot(magRes.newVx ?? 0, magRes.newVy ?? 0);
+  assert.ok(Math.abs(deflectedSpeed - speed * 0.98) < 2, `Expected normalized speed ~${speed * 0.98}, got ${deflectedSpeed}`);
+});

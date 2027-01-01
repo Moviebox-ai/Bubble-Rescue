@@ -22,7 +22,8 @@ async function bootstrap(): Promise<void> {
 
   const isNativeAndroid =
     typeof window !== 'undefined' &&
-    typeof window.AndroidAdBridgeNative?.showRewardedAd === 'function';
+    (typeof window.GublooAdBridge?.postMessage === 'function' ||
+      typeof window.AndroidAdBridgeNative?.showRewardedAd === 'function');
 
   if (!isNativeAndroid) {
     await initPlaygamaBridge();
