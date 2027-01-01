@@ -72,7 +72,7 @@ export function createDefaultSave(todayKey: string = getTodayKey()): SaveData {
       extra_moves: 1,
       aim_booster: 2,
     },
-    unlockedPowerUps: ['rainbow', 'bomb', 'aim_booster'],
+    unlockedPowerUps: [],
     powerUpsUsed: 0,
     bestCombo: 0,
     unlockedSkins: ['classic'],
@@ -515,11 +515,12 @@ export function recordLevelDefeat(data: SaveData): SaveData {
 export function getWinStreakBonus(streak: number): {
   bonusMoves: number;
   starterSpecial: SpecialBubbleType | null;
+  bonusCoinsPct: number;
 } {
-  if (streak >= 5) return { bonusMoves: 4, starterSpecial: 'rainbow' };
-  if (streak >= 3) return { bonusMoves: 3, starterSpecial: 'bomb' };
-  if (streak >= 2) return { bonusMoves: 2, starterSpecial: null };
-  return { bonusMoves: 0, starterSpecial: null };
+  if (streak >= 5) return { bonusMoves: 0, starterSpecial: null, bonusCoinsPct: 50 };
+  if (streak >= 3) return { bonusMoves: 0, starterSpecial: null, bonusCoinsPct: 25 };
+  if (streak >= 2) return { bonusMoves: 0, starterSpecial: null, bonusCoinsPct: 15 };
+  return { bonusMoves: 0, starterSpecial: null, bonusCoinsPct: 0 };
 }
 
 export function adjustPowerUpStock(data: SaveData, type: PowerUpType, delta: number, coinCost = 0): SaveData {

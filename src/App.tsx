@@ -428,7 +428,15 @@ export default function App() {
       onHudUpdate: (snap) => setHud(snap),
       onVictory: (result) => {
         const prevUnlocked = new Set(saveRef.current.unlockedAnimals);
-        const next = recordLevelVictory(saveRef.current, result);
+        const streakBonus = getWinStreakBonus(saveRef.current.winStreak ?? 0);
+        const adjustedResult =
+          streakBonus.bonusCoinsPct > 0
+            ? {
+                ...result,
+                rewardCoins: Math.round(result.rewardCoins * (1 + streakBonus.bonusCoinsPct / 100)),
+              }
+            : result;
+        const next = recordLevelVictory(saveRef.current, adjustedResult);
         const unlockedNow = next.unlockedAnimals.filter((id) => !prevUnlocked.has(id));
         commitSave(next);
         setNewlyUnlockedAnimals(unlockedNow);
@@ -886,7 +894,35 @@ export default function App() {
           dailyClaimable={dailyClaimable}
           reserveBottomBannerSpace={reserveBottomBannerSpace}
           onPlay={() => startLevel(save.highestUnlockedLevel)}
-          onPlayBossRush={(bossLevel) => startLevel(bossLevel)}
+          onPlayBossRush={(bossLevel, requiresAd) => {
+            if (!requiresAd) {
+              startLevel(bossLevel);
+              return;
+            }
+            if (monetizationService.isRewardedAdUnavailableOnHost()) {
+              showToast(`Reach Level ${bossLevel} to unlock this boss!`);
+              return;
+            }
+            if (!monetizationService.canShowRewardedNow()) {
+              showToast(t.waitBeforeAd);
+              return;
+            }
+            const adPromise = monetizationService.tryRewardedAd('unlock_powerup');
+            if (!adPromise) {
+              showToast(`Reach Level ${bossLevel} (or watch an ad in Playgama/Android) to fight this boss!`);
+              return;
+            }
+            setIsWatchingAd(true);
+            void adPromise
+              .then((res) => {
+                if (res.completed) {
+                  startLevel(bossLevel);
+                } else {
+                  showToast(res.message);
+                }
+              })
+              .finally(() => setIsWatchingAd(false));
+          }}
           onOpenWorlds={() => {
             audioRef.current?.playClick();
             setScreen('worlds');

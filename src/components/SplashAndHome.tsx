@@ -129,7 +129,7 @@ interface HomeScreenProps {
   dailyClaimable: boolean;
   reserveBottomBannerSpace?: boolean;
   onPlay: () => void;
-  onPlayBossRush?: (bossLevel: number) => void;
+  onPlayBossRush?: (bossLevel: number, requiresAd?: boolean) => void;
   onOpenWorlds: () => void;
   onOpenCollection: () => void;
   onOpenRewards: () => void;
@@ -410,38 +410,46 @@ export function HomeScreen({
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2.5 p-3 overflow-y-auto">
-              {featuredBosses.map((boss) => (
-                <button
-                  key={boss.id}
-                  type="button"
-                  onClick={() => {
-                    setBossPickerOpen(false);
-                    onPlayBossRush(boss.level);
-                  }}
-                  className="flex flex-col items-center gap-1 p-2.5 rounded-2xl border transition hover:scale-[1.03] active:scale-95 text-center"
-                  style={{
-                    background: 'rgba(255,255,255,0.08)',
-                    borderColor: `${boss.accentHex}99`,
-                  }}
-                >
-                  <div
-                    className="w-12 h-12 rounded-full overflow-hidden border-2 bg-black/30 shadow-md"
-                    style={{ borderColor: boss.accentHex }}
+              {featuredBosses.map((boss) => {
+                const locked = boss.level > 10 && save.highestUnlockedLevel < boss.level;
+                return (
+                  <button
+                    key={boss.id}
+                    type="button"
+                    onClick={() => {
+                      setBossPickerOpen(false);
+                      onPlayBossRush(boss.level, locked);
+                    }}
+                    className="relative flex flex-col items-center gap-1 p-2.5 rounded-2xl border transition hover:scale-[1.03] active:scale-95 text-center"
+                    style={{
+                      background: locked ? 'rgba(15, 23, 42, 0.55)' : 'rgba(255,255,255,0.08)',
+                      borderColor: `${boss.accentHex}99`,
+                    }}
                   >
-                    <img
-                      src={boss.characterImageUrl}
-                      alt={boss.name}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="font-display font-bold text-xs text-white leading-tight">
-                    {boss.icon} {boss.name}
-                  </div>
-                  <div className="text-[10px] font-bold text-amber-200/90 leading-tight">
-                    LVL {boss.level} · {boss.defenseName ?? 'Shield Boss'}
-                  </div>
-                </button>
-              ))}
+                    {locked && (
+                      <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-rose-500 border border-white text-[9px] font-extrabold text-white shadow">
+                        AD
+                      </span>
+                    )}
+                    <div
+                      className="w-12 h-12 rounded-full overflow-hidden border-2 bg-black/30 shadow-md"
+                      style={{ borderColor: boss.accentHex }}
+                    >
+                      <img
+                        src={boss.characterImageUrl}
+                        alt={boss.name}
+                        className={`w-full h-full object-cover ${locked ? 'brightness-90' : ''}`}
+                      />
+                    </div>
+                    <div className="font-display font-bold text-xs text-white leading-tight">
+                      {boss.icon} {boss.name}
+                    </div>
+                    <div className="text-[10px] font-bold text-amber-200/90 leading-tight">
+                      {locked ? `LVL ${boss.level} · Watch Ad` : `LVL ${boss.level} · ${boss.defenseName ?? 'Shield Boss'}`}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

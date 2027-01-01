@@ -196,13 +196,13 @@ function parseHandcraftedRows(
   const boss = getBossConfig(levelNumber);
   // Make early handcrafted levels noticeably harder with tighter move budgets and added frost bubbles from Level 6+
   const tightenedMoves = Math.max(
-    18,
-    boss ? Math.max(20, moves - 2) : moves - (levelNumber >= 12 ? 5 : levelNumber >= 6 ? 4 : 3)
+    15,
+    boss ? Math.max(20, moves - 2) : moves - (levelNumber >= 12 ? 6 : levelNumber >= 6 ? 5 : 5)
   );
-  if (levelNumber >= 6) {
+  if (levelNumber >= 4) {
     bubbles.forEach((b, idx) => {
       if (b.row >= 1 && !b.animal && !b.frost) {
-        const stride = levelNumber >= 14 ? 5 : 7;
+        const stride = levelNumber >= 14 ? 5 : levelNumber >= 6 ? 7 : 9;
         if ((idx + levelNumber) % stride === 0) b.frost = true;
       }
     });

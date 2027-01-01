@@ -622,7 +622,7 @@ export class CanvasRenderer {
       ctx.shadowColor = 'rgba(0,0,0,0.85)';
       ctx.shadowBlur = 3;
       ctx.fillText(
-        feverReady ? `FREE ${state.feverSpecialReady!.toUpperCase()}!` : `FEVER ${Math.round(feverPct * 100)}%`,
+        feverReady ? 'FEVER 2×!' : `FEVER ${Math.round(feverPct * 100)}%`,
         LAUNCHER_X,
         by + barH * 0.5 + 0.5
       );

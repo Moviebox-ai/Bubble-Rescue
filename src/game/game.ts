@@ -169,6 +169,7 @@ export class GameController {
   private combo = 0;
   private maxCombo = 0;
   private feverCharge = 0;
+  private feverBoostTimer = 0;
   private feverTriggerCount = 0;
   private shotsFired = 0;
   private winStreak = 0;
@@ -366,6 +367,7 @@ export class GameController {
     this.combo = 0;
     this.maxCombo = 0;
     this.feverCharge = 0;
+    this.feverBoostTimer = 0;
     this.feverTriggerCount = 0;
     this.shotsFired = 0;
     this.levelElapsed = 0;
@@ -679,7 +681,7 @@ export class GameController {
           : 0,
       bossPortraitFilter: this.level.boss?.portraitFilter ?? null,
       feverCharge: this.feverCharge,
-      feverSpecialReady: this.activeSpecialIsFree ? this.activeSpecial : null,
+      feverSpecialReady: this.feverBoostTimer > 0 ? 'bomb' : null,
       winStreak: this.winStreak,
       shotsFired: this.shotsFired,
     };
@@ -691,29 +693,21 @@ export class GameController {
       this.feverCharge = Math.max(0, this.feverCharge + amount);
       return;
     }
+    if (this.feverBoostTimer > 0) {
+      this.score += 120;
+      return;
+    }
     this.feverCharge += amount;
     if (this.feverCharge >= 100) {
       this.feverCharge = 0;
-      const rotation: SpecialBubbleType[] = ['bomb', 'rainbow', 'fire'];
-      const freeSpecial = rotation[this.feverTriggerCount % rotation.length];
+      this.feverBoostTimer = 6;
       this.feverTriggerCount++;
+      this.score += 300;
       this.audio.playFeverReady();
-      this.trauma = Math.min(1, this.trauma + 0.34);
+      this.trauma = Math.min(1, this.trauma + 0.3);
       this.spawnShockwave(LAUNCHER_X, LAUNCHER_Y, 96, '#FFE066');
       this.spawnParticles(LAUNCHER_X, LAUNCHER_Y, '#FFE066', 18, 220, 'star');
-      const label =
-        freeSpecial === 'bomb'
-          ? 'FEVER! FREE BOMB!'
-          : freeSpecial === 'rainbow'
-          ? 'FEVER! FREE RAINBOW!'
-          : 'FEVER! FREE FIRE!';
-      if (!this.activeSpecial) {
-        this.activeSpecial = freeSpecial;
-        this.activeSpecialIsFree = true;
-      } else {
-        this.powerUpInventory[freeSpecial] = (this.powerUpInventory[freeSpecial] ?? 0) + 1;
-      }
-      this.spawnPopup(label, LAUNCHER_X, LAUNCHER_Y - 72, '#FFE066', 1.2);
+      this.spawnPopup('FEVER! 2× SCORE!', LAUNCHER_X, LAUNCHER_Y - 72, '#FFE066', 1.2);
     }
   }
 
@@ -721,7 +715,7 @@ export class GameController {
     if (
       this.phase !== 'playing' ||
       this.level.boss ||
-      this.level.levelNumber > 2 ||
+      this.level.levelNumber > 1 ||
       this.shotsFired > 0 ||
       this.isPointerAiming ||
       this.projectile ||
@@ -984,6 +978,9 @@ export class GameController {
     if (this.phase === 'paused') return;
     if (this.phase === 'playing') {
       this.levelElapsed += dt;
+      if (this.feverBoostTimer > 0) {
+        this.feverBoostTimer = Math.max(0, this.feverBoostTimer - dt);
+      }
     }
 
     // Keyboard fine aiming
@@ -2719,7 +2716,7 @@ export class GameController {
         shakeY,
         dangerActive: (!this.level.boss && hasBubbleCrossedDangerLine(this.grid)) || this.movesLeft <= 3,
         feverCharge: this.feverCharge,
-        feverSpecialReady: this.activeSpecialIsFree ? this.activeSpecial : null,
+        feverSpecialReady: this.feverBoostTimer > 0 ? 'bomb' : null,
         hintTarget: this.computeFirstShotHint(),
         levelElapsed: this.levelElapsed,
         blastFlash: this.bossBlastFlash,

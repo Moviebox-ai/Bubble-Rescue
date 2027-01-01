@@ -453,7 +453,7 @@ test('all 1000 level configs are valid, balanced, and contain reachable rescue t
   assert.equal(levels.filter((l) => l.isHandcrafted).length, 20);
 
   for (const lvl of levels) {
-    assert.ok(lvl.moves >= 18, `Level ${lvl.levelNumber} moves too low: ${lvl.moves}`);
+    assert.ok(lvl.moves >= 15, `Level ${lvl.levelNumber} moves too low: ${lvl.moves}`);
     assert.ok(lvl.rescueTarget >= 2, `Level ${lvl.levelNumber} needs rescue targets`);
     assert.ok(lvl.colors.length >= 3, `Level ${lvl.levelNumber} needs at least 3 colors`);
     const actualAnimals = lvl.bubbles.filter((b) => b.animal).length;
@@ -620,13 +620,11 @@ test('12 cute animals unlock progressively as player levels up', () => {
   assert.ok(save.unlockedAnimals.includes('unicorn'));
 });
 
-test('starter power-ups are unlocked to reduce early friction while premium power-ups obey ad policy rules', () => {
+test('all power-ups start locked until unlocked via rewarded ad and obey ad policy rules', () => {
   const fresh = createDefaultSave('2026-12-25');
-  assert.deepEqual(fresh.unlockedPowerUps, ['rainbow', 'bomb', 'aim_booster']);
-  assert.equal(fresh.unlockedPowerUps.includes('lightning'), false);
-  assert.equal(fresh.unlockedPowerUps.includes('fire'), false);
+  assert.deepEqual(fresh.unlockedPowerUps, []);
 
-  // Victory does not bypass the rewarded-ad lock on locked power-ups, and increments winStreak
+  // Victory does not bypass rewarded-ad locks, and increments winStreak
   const afterWin = recordLevelVictory(fresh, {
     levelNumber: 1,
     score: 2000,
@@ -635,26 +633,25 @@ test('starter power-ups are unlocked to reduce early friction while premium powe
     rescuedAnimals: ['panda'],
     maxCombo: 2,
   });
-  assert.deepEqual(afterWin.unlockedPowerUps, ['rainbow', 'bomb', 'aim_booster']);
+  assert.deepEqual(afterWin.unlockedPowerUps, []);
   assert.equal(afterWin.winStreak, 1);
 
-  // Watching rewarded ad unlocks a locked power-up and ensures at least 1 usable charge
+  // Watching rewarded ad unlocks the power-up and ensures at least 1 usable charge
   const unlocked = unlockPowerUpWithRewardedAd(afterWin, 'lightning', 1);
   assert.ok(unlocked.unlockedPowerUps.includes('lightning'));
   assert.ok(unlocked.powerUps.lightning >= 1);
 
   // Refilling an already-unlocked power-up adds +1 charge without duplicating unlock ID
-  const refilled = unlockPowerUpWithRewardedAd(unlocked, 'bomb', 1);
-  assert.equal(refilled.unlockedPowerUps.filter((id) => id === 'bomb').length, 1);
-  assert.equal(refilled.powerUps.bomb, unlocked.powerUps.bomb + 1);
+  const refilled = unlockPowerUpWithRewardedAd(unlocked, 'lightning', 1);
+  assert.equal(refilled.unlockedPowerUps.filter((id) => id === 'lightning').length, 1);
+  assert.equal(refilled.powerUps.lightning, unlocked.powerUps.lightning + 1);
 
-  // Interstitial policy checks (including Levels 1-2 grace period)
-  assert.equal(monetizationService.shouldShowInterstitial(3, true), false);
-  assert.equal(monetizationService.shouldShowInterstitial(2, false), false);
-  assert.equal(monetizationService.shouldShowInterstitial(3, false, 1), false);
-  assert.equal(monetizationService.shouldShowInterstitial(3, false, 2), false);
-  assert.equal(monetizationService.shouldShowInterstitial(3, false, 3), true);
-  assert.equal(monetizationService.shouldShowInterstitial(3, false), true);
+  // Interstitial policy checks (every 2 levels, Level 1 grace only)
+  assert.equal(monetizationService.shouldShowInterstitial(2, true), false);
+  assert.equal(monetizationService.shouldShowInterstitial(1, false), false);
+  assert.equal(monetizationService.shouldShowInterstitial(2, false, 1), false);
+  assert.equal(monetizationService.shouldShowInterstitial(2, false, 2), true);
+  assert.equal(monetizationService.shouldShowInterstitial(2, false), true);
   monetizationService.markRewardedCompleted(10000);
   assert.equal(monetizationService.canShowRewardedNow(10500), false);
   assert.equal(monetizationService.canShowRewardedNow(12000), true);

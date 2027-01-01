@@ -87,7 +87,7 @@ export const UNITY_ADS_CONFIG = Object.freeze({
     DEFAULT_UNITY_ADS_REWARDED_PLACEMENT_ID
   ),
   rewardedPreviewDurationSec: 5,
-  interstitialFrequencyLevels: 3,
+  interstitialFrequencyLevels: 2,
   rewardedCooldownMs: 1200,
 } as const);
 
@@ -163,7 +163,7 @@ export const monetizationService = Object.freeze({
     currentLevelNumber?: number
   ): boolean {
     if (adsRemoved) return false;
-    if (currentLevelNumber !== undefined && currentLevelNumber <= 2) return false;
+    if (currentLevelNumber !== undefined && currentLevelNumber <= 1) return false;
     return levelsClearedSinceLast >= UNITY_ADS_CONFIG.interstitialFrequencyLevels;
   },
 
@@ -209,7 +209,7 @@ export const monetizationService = Object.freeze({
       };
     }
 
-    if (currentLevelNumber !== undefined && currentLevelNumber <= 2) {
+    if (currentLevelNumber !== undefined && currentLevelNumber <= 1) {
       return {
         completed: false,
         isBrowserStub: !this.isNativeAndroidBridge(),
