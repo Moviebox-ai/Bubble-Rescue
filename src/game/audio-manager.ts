@@ -367,6 +367,16 @@ export class AudioManager {
     });
   }
 
+  public playAvalanche(count = 4): void {
+    if (!this.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const steps = Math.min(6, Math.max(3, count));
+    const scale = [587.33, 659.25, 783.99, 880, 1046.5, 1318.51];
+    for (let i = 0; i < steps; i++) {
+      this.playTone(scale[i], 'sine', 0.14, 0.08, now + i * 0.038, scale[i] * 1.08);
+    }
+  }
+
   public playGuardBreak(): void {
     if (!this.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;

@@ -58,7 +58,9 @@ export function RewardedAdModal({
   const progressPct = Math.min(100, Math.round(((safeDuration - remaining) / safeDuration) * 100));
 
   const title =
-    placement === 'extra_moves'
+    placement === 'double_coins'
+      ? 'Watch Ad to Double Your Coins'
+      : placement === 'extra_moves'
       ? 'Watch Ad for +5 Extra Moves'
       : placement === 'unlock_powerup' && powerUpDef
       ? `Unlock ${powerUpDef.name} Power-Up`
@@ -67,7 +69,9 @@ export function RewardedAdModal({
       : 'Rewarded Video';
 
   const rewardLabel =
-    placement === 'extra_moves'
+    placement === 'double_coins'
+      ? '2× Bonus Coins'
+      : placement === 'extra_moves'
       ? '+5 Extra Moves'
       : powerUpDef
       ? placement === 'unlock_powerup'

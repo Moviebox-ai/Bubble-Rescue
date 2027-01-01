@@ -59,6 +59,13 @@ export interface Translations {
   globalTab: string;
   localTab: string;
   noGlobalScores: string;
+  shareScore: string;
+  challengeFriends: string;
+  inviteFriends: string;
+  newBest: string;
+  doubleCoinsAd: (bonus: number) => string;
+  doubleCoinsClaimed: string;
+  shareCopied: string;
 }
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
@@ -123,6 +130,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     globalTab: 'Global',
     localTab: 'Local',
     noGlobalScores: 'Global leaderboard is available when playing on Playgama.',
+    shareScore: 'Share',
+    challengeFriends: 'Challenge Friends',
+    inviteFriends: 'Invite Friends',
+    newBest: 'NEW BEST!',
+    doubleCoinsAd: (bonus) => `2× Coins (+${bonus}) · Watch Ad`,
+    doubleCoinsClaimed: '2× Bonus Claimed!',
+    shareCopied: 'Challenge link copied! Share it with friends.',
   },
   hi: {
     playLevel: (level) => `लेवल ${level} खेलें`,
@@ -184,6 +198,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     globalTab: 'ग्लोबल',
     localTab: 'लोकल',
     noGlobalScores: 'ग्लोबल लीडरबोर्ड Playgama पर खेलने पर उपलब्ध होता है।',
+    shareScore: 'शेयर',
+    challengeFriends: 'दोस्तों को चैलेंज करें',
+    inviteFriends: 'दोस्तों को बुलाएं',
+    newBest: 'नया रिकॉर्ड!',
+    doubleCoinsAd: (bonus) => `2× कॉइन्स (+${bonus}) · विज्ञापन देखें`,
+    doubleCoinsClaimed: '2× बोनस मिल गया!',
+    shareCopied: 'चैलेंज लिंक कॉपी हो गया! दोस्तों के साथ शेयर करें।',
   },
 };
 

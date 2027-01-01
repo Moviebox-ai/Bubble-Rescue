@@ -176,6 +176,8 @@ export class GameController {
   private activeSpecialIsFree = false;
   private levelElapsed = 0;
   private extraMovesAdUsed = false;
+  private doubleCoinsAdUsed = false;
+  private isNewBest = false;
   private starsEarned = 0;
   private rewardCoinsEarned = 0;
   private bossHealth = 0;
@@ -372,6 +374,8 @@ export class GameController {
     this.shotsFired = 0;
     this.levelElapsed = 0;
     this.extraMovesAdUsed = false;
+    this.doubleCoinsAdUsed = false;
+    this.isNewBest = false;
     this.starsEarned = 0;
     this.rewardCoinsEarned = 0;
     this.bossHealth = this.level.boss?.health ?? 0;
@@ -684,7 +688,15 @@ export class GameController {
       feverSpecialReady: this.feverBoostTimer > 0 ? 'bomb' : null,
       winStreak: this.winStreak,
       shotsFired: this.shotsFired,
+      isNewBest: this.isNewBest,
+      doubleCoinsAdUsed: this.doubleCoinsAdUsed,
     };
+  }
+
+  public markDoubleCoinsClaimed(): void {
+    this.doubleCoinsAdUsed = true;
+    this.audio.playReward();
+    this.emitHud();
   }
 
   private addFeverCharge(amount: number): void {
@@ -1548,51 +1560,83 @@ export class GameController {
       }
     }
 
+    if (floating.length >= 3) {
+      const avalancheBonus = floating.length * 65 * (this.feverBoostTimer > 0 ? 2 : 1);
+      this.score += avalancheBonus;
+      this.audio.playAvalanche(floating.length);
+      this.trauma = Math.min(1, this.trauma + 0.24);
+      this.bossBlastFlash = Math.max(this.bossBlastFlash, 0.24);
+      this.bossBlastColor = '#FFE066';
+      this.spawnShockwave(snapPos.x, snapPos.y, 128, '#FFE066');
+      this.spawnPopup(
+        `AVALANCHE! ×${floating.length} +${avalancheBonus}`,
+        LAUNCHER_X,
+        Math.max(175, snapPos.y + 18),
+        '#7CF7FF',
+        1.26
+      );
+    }
+
     if (didClear) {
-      const gained = calculateShotScore(
+      const feverActive = this.feverBoostTimer > 0;
+      const baseGained = calculateShotScore(
         poppedCells.length,
         floating.length,
         rescueEvents.length,
         this.combo
       );
+      const gained = feverActive ? baseGained * 2 : baseGained;
       this.score += gained;
       const comboPraise =
-        this.combo >= 5
-          ? 'FANTASTIC!'
+        this.combo >= 6
+          ? 'LEGENDARY!'
+          : this.combo === 5
+          ? 'GODLIKE!'
           : this.combo === 4
-          ? 'BRILLIANT!'
+          ? 'UNSTOPPABLE!'
           : this.combo === 3
           ? 'AMAZING!'
           : this.combo === 2
           ? 'SWEET!'
           : '';
-      const comboText = this.combo >= 2 ? ` ${this.combo}x` : '';
+      const comboText = this.combo >= 2 ? ` ${this.combo}×` : '';
+      const feverTag = feverActive ? ' (2×)' : '';
       if (this.combo >= 2) {
         const comboIntensity = Math.min(this.combo, 6);
         this.spawnShockwave(
           snapPos.x,
           snapPos.y,
-          76 + comboIntensity * 12,
+          76 + comboIntensity * 14,
           this.combo >= 5 ? '#FF8BE8' : '#FFE66D'
         );
         this.spawnParticles(
           snapPos.x,
           snapPos.y,
           this.combo >= 5 ? '#FFB3F1' : '#FFF1A6',
-          5 + comboIntensity * 2,
-          150 + comboIntensity * 14,
+          6 + comboIntensity * 2,
+          160 + comboIntensity * 16,
           'spark'
         );
+        if (this.combo >= 4) {
+          this.bossBlastFlash = Math.max(this.bossBlastFlash, 0.22);
+          this.bossBlastColor = this.combo >= 5 ? '#FF70D8' : '#FFE066';
+        }
       }
       this.spawnPopup(
-        `+${gained}${comboText}`,
+        `+${gained}${comboText}${feverTag}`,
         snapPos.x,
         snapPos.y,
-        this.combo >= 2 ? '#FFE66D' : '#FFFFFF',
-        this.combo >= 2 ? 1.2 : 0.98
+        feverActive ? '#FEF08A' : this.combo >= 2 ? '#FFE66D' : '#FFFFFF',
+        this.combo >= 2 || feverActive ? 1.24 : 0.98
       );
       if (comboPraise) {
-        this.spawnPopup(comboPraise, LAUNCHER_X, Math.max(140, snapPos.y - 38), '#FFF5B2', 1.32);
+        this.spawnPopup(
+          comboPraise,
+          LAUNCHER_X,
+          Math.max(140, snapPos.y - 38),
+          this.combo >= 5 ? '#FF9CF0' : '#FFF5B2',
+          this.combo >= 5 ? 1.44 : 1.32
+        );
       }
     }
 
@@ -2069,7 +2113,9 @@ export class GameController {
     this.combo++;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.addFeverCharge(32);
-    this.score += popped.length * 140 + chipDamage * 180;
+    const bossHitScore =
+      (popped.length * 140 + chipDamage * 180) * (this.feverBoostTimer > 0 ? 2 : 1);
+    this.score += bossHitScore;
 
     this.audio.playPop(Math.max(2, this.combo));
     if (special === 'bomb' || special === 'fire' || profile.mechanic === 'volatile_core') {
@@ -2298,6 +2344,7 @@ export class GameController {
       }
       this.starsEarned = calculateStars(this.score, this.level.starThresholds);
       this.rewardCoinsEarned = this.level.rewardCoins + (this.starsEarned - 1) * 5;
+      this.isNewBest = this.bestScore > 0 ? Math.round(this.score) > Math.round(this.bestScore) : true;
       this.pendingOutcome = 'victory';
       // Give the full boss blast + sparkling bubble spray fountain time to play before Victory modal
       this.pendingOutcomeTimer = this.level.boss ? 2.08 : 0.72;

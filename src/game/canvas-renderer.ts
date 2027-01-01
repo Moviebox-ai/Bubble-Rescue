@@ -696,6 +696,23 @@ export class CanvasRenderer {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, viewWidth, viewHeight);
       ctx.restore();
+    } else if (state.feverSpecialReady && state.canShoot) {
+      // Golden pulsing arcade Fever 2× aura around screen edges!
+      const pulse = 0.1 + (0.5 + 0.5 * Math.sin(state.time * 8.5)) * 0.12;
+      ctx.save();
+      const grad = ctx.createRadialGradient(
+        viewWidth / 2,
+        viewHeight / 2,
+        Math.min(viewWidth, viewHeight) * 0.32,
+        viewWidth / 2,
+        viewHeight / 2,
+        Math.max(viewWidth, viewHeight) * 0.74
+      );
+      grad.addColorStop(0, 'rgba(254, 240, 138, 0)');
+      grad.addColorStop(1, `rgba(250, 204, 21, ${pulse})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+      ctx.restore();
     }
 
     return { scale, offsetX, offsetY };

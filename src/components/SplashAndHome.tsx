@@ -5,6 +5,7 @@ import {
   Music,
   Play,
   Settings,
+  Share2,
   Swords,
   Volume2,
   VolumeX,
@@ -134,6 +135,7 @@ interface HomeScreenProps {
   onOpenCollection: () => void;
   onOpenRewards: () => void;
   onOpenSettings: () => void;
+  onShare?: () => void;
   onToggleSound: () => void;
   onToggleMusic: () => void;
 }
@@ -150,6 +152,7 @@ export function HomeScreen({
   onOpenCollection,
   onOpenRewards,
   onOpenSettings,
+  onShare,
   onToggleSound,
   onToggleMusic,
 }: HomeScreenProps) {
@@ -244,6 +247,17 @@ export function HomeScreen({
           >
             <Music className="w-5 h-5" />
           </button>
+          {onShare && (
+            <button
+              type="button"
+              data-testid="home-share-btn"
+              onClick={onShare}
+              aria-label={t.inviteFriends}
+              className="btn-toy btn-primary-sky w-10 h-10 sm:w-11 sm:h-11 rounded-xl p-0"
+            >
+              <Share2 className="w-5 h-5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenSettings}

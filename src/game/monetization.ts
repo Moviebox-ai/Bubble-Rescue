@@ -19,7 +19,11 @@ import {
   showPlaygamaRewarded,
 } from '../platform/playgama-service';
 
-export type RewardedPlacement = 'unlock_powerup' | 'refill_powerup' | 'extra_moves';
+export type RewardedPlacement =
+  | 'unlock_powerup'
+  | 'refill_powerup'
+  | 'extra_moves'
+  | 'double_coins';
 
 export interface AdCallbackResult {
   completed: boolean;
@@ -112,6 +116,9 @@ function formatRewardedMessage(
   powerUpType?: PowerUpType
 ): string {
   if (!earnedReward) return 'Ad closed early — reward not granted.';
+  if (placement === 'double_coins') {
+    return 'Rewarded ad completed! Coins doubled!';
+  }
   if (placement === 'extra_moves' || !powerUpType) {
     return 'Rewarded ad completed! +5 Moves granted.';
   }

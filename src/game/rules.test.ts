@@ -13,7 +13,7 @@ import {
   resolveAppLanguage,
 } from '../i18n/translations';
 import { AudioManager, shouldPlayBackgroundMusic } from './audio-manager';
-import { hydrateSaveFromStorage } from './save-manager';
+import { addBonusCoins, getWinStreakBonus, hydrateSaveFromStorage } from './save-manager';
 import {
   applyClearToCells,
   calculateShotScore,
@@ -1488,4 +1488,21 @@ test('deflect_dome deflects downward away from boss and continuous fields preser
   assert.equal(magRes.outcome, 'deflected');
   const deflectedSpeed = Math.hypot(magRes.newVx ?? 0, magRes.newVy ?? 0);
   assert.ok(Math.abs(deflectedSpeed - speed * 0.98) < 2, `Expected normalized speed ~${speed * 0.98}, got ${deflectedSpeed}`);
+});
+
+test('addBonusCoins safely clamps amounts and getWinStreakBonus grants coins only without free power-ups', () => {
+  const base = createDefaultSave('2027-01-01');
+  const doubled = addBonusCoins(base, 120);
+  assert.equal(doubled.coins, base.coins + 120);
+  assert.equal(addBonusCoins(base, -50).coins, base.coins);
+  assert.equal(addBonusCoins(base, 999_999).coins, base.coins + 10_000);
+
+  for (const streak of [0, 1, 2, 3, 5, 10]) {
+    const bonus = getWinStreakBonus(streak);
+    assert.equal(bonus.bonusMoves, 0, `Streak ${streak} must not grant free moves`);
+    assert.equal(bonus.starterSpecial, null, `Streak ${streak} must not grant free specials`);
+  }
+  assert.equal(getWinStreakBonus(2).bonusCoinsPct, 15);
+  assert.equal(getWinStreakBonus(3).bonusCoinsPct, 25);
+  assert.equal(getWinStreakBonus(5).bonusCoinsPct, 50);
 });

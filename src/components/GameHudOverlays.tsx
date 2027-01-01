@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 import {
   Coins,
+  Crown,
   Home,
   Music,
   Pause,
   Play,
   RefreshCw,
   Repeat,
+  Share2,
   Star,
   Volume2,
   VolumeX,
@@ -693,10 +695,29 @@ export function PauseModal({
   );
 }
 
+const VICTORY_CONFETTI = [
+  { left: '8%', color: '#FACC15', delay: '0s' },
+  { left: '16%', color: '#F43F5E', delay: '0.12s' },
+  { left: '25%', color: '#38BDF8', delay: '0.06s' },
+  { left: '34%', color: '#4ADE80', delay: '0.2s' },
+  { left: '44%', color: '#C084FC', delay: '0.04s' },
+  { left: '54%', color: '#FB923C', delay: '0.16s' },
+  { left: '63%', color: '#FACC15', delay: '0.1s' },
+  { left: '72%', color: '#F472B6', delay: '0.22s' },
+  { left: '82%', color: '#38BDF8', delay: '0.08s' },
+  { left: '91%', color: '#4ADE80', delay: '0.14s' },
+  { left: '20%', color: '#FDE047', delay: '0.28s' },
+  { left: '77%', color: '#FB7185', delay: '0.3s' },
+];
+
 interface VictoryModalProps {
   hud: HudSnapshot;
   newlyUnlockedAnimals?: AnimalId[];
   t: Translations;
+  rewardedAdsAvailable?: boolean;
+  isWatchingAd?: boolean;
+  onDoubleCoinsAd?: () => void;
+  onShareScore?: () => void;
   onNextLevel: () => void;
   onReplay: () => void;
   onOpenWorlds: () => void;
@@ -706,6 +727,10 @@ export function VictoryModal({
   hud,
   newlyUnlockedAnimals = [],
   t,
+  rewardedAdsAvailable = true,
+  isWatchingAd = false,
+  onDoubleCoinsAd,
+  onShareScore,
   onNextLevel,
   onReplay,
   onOpenWorlds,
@@ -717,18 +742,45 @@ export function VictoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/52"
+      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/52 overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby="victory-title"
     >
-      <div ref={dialogPanelRef} tabIndex={-1} className="game-panel w-full max-w-sm p-6 text-center animate-pop-in space-y-4">
-        <h2 id="victory-title" className="font-display text-3xl font-bold text-emerald-700">
-          {hud.bossMaxHealth > 0 ? t.bossDefeated : t.victory}
-        </h2>
+      <div
+        ref={dialogPanelRef}
+        tabIndex={-1}
+        className="relative overflow-hidden game-panel w-full max-w-sm p-5 sm:p-6 text-center animate-pop-in space-y-3.5"
+      >
+        {/* Lightweight CSS Confetti Burst */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-2 overflow-visible" aria-hidden="true">
+          {VICTORY_CONFETTI.map((c, idx) => (
+            <span
+              key={idx}
+              className="absolute top-0 w-2.5 h-2.5 rounded-sm animate-confetti-fall"
+              style={{
+                left: c.left,
+                backgroundColor: c.color,
+                animationDelay: c.delay,
+              }}
+            />
+          ))}
+        </div>
 
-        {/* 3-star rating with warm rotating golden sunburst halo */}
-        <div className="relative flex items-center justify-center gap-2 py-2" aria-label={`${hud.starsEarned} of 3 stars`}>
+        <div className="relative z-10 space-y-1">
+          {hud.isNewBest && (
+            <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 border border-amber-600/30 text-[10px] font-extrabold uppercase tracking-wider text-amber-950 shadow-sm">
+              <Crown className="w-3 h-3 fill-amber-700 text-amber-800" />
+              {t.newBest}
+            </div>
+          )}
+          <h2 id="victory-title" className="font-display text-3xl font-bold text-emerald-700">
+            {hud.bossMaxHealth > 0 ? t.bossDefeated : t.victory}
+          </h2>
+        </div>
+
+        {/* 3-star rating with staggered pop-in and warm rotating golden sunburst halo */}
+        <div className="relative z-10 flex items-center justify-center gap-2 py-1.5" aria-label={`${hud.starsEarned} of 3 stars`}>
           <div
             className="absolute w-36 h-36 rounded-full opacity-35 pointer-events-none animate-sunburst-spin"
             aria-hidden="true"
@@ -742,11 +794,12 @@ export function VictoryModal({
           {[1, 2, 3].map((s) => (
             <Star
               key={s}
+              style={{ animationDelay: `${(s - 1) * 140}ms` }}
               className={`relative z-10 w-12 h-12 transition-transform ${
                 s === 2 ? '-mt-3 w-14 h-14' : ''
               } ${
                 s <= hud.starsEarned
-                  ? 'text-amber-500 fill-amber-400 drop-shadow-md scale-105'
+                  ? 'text-amber-500 fill-amber-400 drop-shadow-md animate-star-pop'
                   : 'text-amber-900/20 fill-amber-900/10'
               }`}
             />
@@ -755,14 +808,14 @@ export function VictoryModal({
 
         {/* Happy rescued animals celebration */}
         {uniqueRescued.length > 0 && (
-          <div className="flex items-center justify-center gap-2 py-1" aria-label="Rescued friends">
+          <div className="relative z-10 flex items-center justify-center gap-2 py-0.5" aria-label="Rescued friends">
             {uniqueRescued.map((a, idx) => (
               <div
                 key={a}
-                className="w-12 h-12 rounded-full bg-amber-50 border-2 border-amber-300 flex items-center justify-center animate-animal-bounce"
+                className="w-11 h-11 rounded-full bg-amber-50 border-2 border-amber-300 flex items-center justify-center animate-animal-bounce"
                 style={{ animationDelay: `${idx * 0.14}s` }}
               >
-                <AnimalSvg animal={a} className="w-10 h-10" happy />
+                <AnimalSvg animal={a} className="w-9 h-9" happy />
               </div>
             ))}
           </div>
@@ -771,22 +824,22 @@ export function VictoryModal({
         {/* New cute animal unlocked on level-up celebration */}
         {newlyUnlockedAnimals.length > 0 && (
           <div
-            className="rounded-2xl bg-amber-50 border-2 border-amber-400 px-3 py-2.5 flex items-center justify-center gap-3 shadow-sm"
+            className="relative z-10 rounded-2xl bg-amber-50 border-2 border-amber-400 px-3 py-2 flex items-center justify-center gap-3 shadow-sm"
             aria-label="New friend unlocked"
           >
             <div className="flex -space-x-2">
               {newlyUnlockedAnimals.slice(0, 3).map((id) => (
                 <div
                   key={id}
-                  className="w-11 h-11 rounded-full bg-white border-2 border-amber-400 flex items-center justify-center animate-animal-bounce"
+                  className="w-10 h-10 rounded-full bg-white border-2 border-amber-400 flex items-center justify-center animate-animal-bounce"
                 >
-                  <AnimalSvg animal={id} className="w-9 h-9" happy />
+                  <AnimalSvg animal={id} className="w-8 h-8" happy />
                 </div>
               ))}
             </div>
             <div className="text-left">
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">
-                New Friend Unlocked!
+                {t.newFriendUnlocked}
               </div>
               <div className="font-display text-sm font-bold text-amber-950">
                 {newlyUnlockedAnimals
@@ -798,7 +851,7 @@ export function VictoryModal({
         )}
 
         {/* Score & Rewards summary */}
-        <div className="grid grid-cols-3 gap-2 text-center bg-white/80 rounded-2xl p-3 border border-amber-200">
+        <div className="relative z-10 grid grid-cols-3 gap-2 text-center bg-white/80 rounded-2xl p-2.5 border border-amber-200">
           <div>
             <div className="text-[10px] font-extrabold uppercase text-amber-900/60">Score</div>
             <div className="font-display text-lg font-bold text-amber-950 tabular-nums">
@@ -814,18 +867,36 @@ export function VictoryModal({
           <div>
             <div className="text-[10px] font-extrabold uppercase text-amber-900/60">Reward</div>
             <div className="font-display text-lg font-bold text-amber-600 tabular-nums flex items-center justify-center gap-0.5">
-              <Coins className="w-4 h-4" />+{hud.rewardCoinsEarned}
+              <Coins className="w-4 h-4" />+{hud.doubleCoinsAdUsed ? hud.rewardCoinsEarned * 2 : hud.rewardCoinsEarned}
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col gap-2.5">
+        <div className="relative z-10 flex flex-col gap-2">
+          {/* High-converting ethical Rewarded Ad: 2× Coins */}
+          {onDoubleCoinsAd && rewardedAdsAvailable && !hud.doubleCoinsAdUsed && hud.rewardCoinsEarned > 0 && (
+            <button
+              type="button"
+              disabled={isWatchingAd}
+              onClick={onDoubleCoinsAd}
+              className="btn-toy btn-primary-gold w-full py-2.5 text-sm sm:text-base"
+            >
+              <Video className="w-4 h-4" />
+              {isWatchingAd ? t.grantingMoves : t.doubleCoinsAd(hud.rewardCoinsEarned)}
+            </button>
+          )}
+          {hud.doubleCoinsAdUsed && (
+            <div className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl py-1">
+              ✓ {t.doubleCoinsClaimed}
+            </div>
+          )}
+
           {hasNext ? (
             <button
               type="button"
               data-start="true"
               onClick={onNextLevel}
-              className="btn-toy btn-primary-green w-full py-3.5 text-lg"
+              className="btn-toy btn-primary-green w-full py-3 text-lg"
             >
               {t.nextLevel} {hud.levelNumber + 1}
               <ArrowRight className="w-5 h-5" />
@@ -834,24 +905,40 @@ export function VictoryModal({
             <button
               type="button"
               onClick={onOpenWorlds}
-              className="btn-toy btn-primary-green w-full py-3.5 text-lg"
+              className="btn-toy btn-primary-green w-full py-3 text-lg"
             >
               {t.backToWorlds}
             </button>
           )}
-          <div className="grid grid-cols-2 gap-2">
+
+          <div className={`grid gap-2 ${onShareScore ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <button
               type="button"
               onClick={onReplay}
-              className="btn-toy btn-cream py-2.5 text-sm"
+              className="btn-toy btn-cream py-2 text-xs sm:text-sm whitespace-nowrap"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-3.5 h-3.5" />
               {t.replay}
             </button>
+            {onShareScore && (
+              <button
+                type="button"
+                data-testid="victory-share-btn"
+                onClick={onShareScore}
+                className="btn-toy py-2 text-xs sm:text-sm text-white whitespace-nowrap border-2 border-fuchsia-200/80"
+                style={{
+                  background: 'linear-gradient(180deg, #a855f7 0%, #db2777 100%)',
+                  boxShadow: '0 3px 0 #701a75',
+                }}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                {t.shareScore}
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenWorlds}
-              className="btn-toy btn-primary-sky py-2.5 text-sm"
+              className="btn-toy btn-primary-sky py-2 text-xs sm:text-sm whitespace-nowrap"
             >
               {t.worldMap}
             </button>

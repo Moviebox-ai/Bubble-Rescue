@@ -329,4 +329,6 @@ export interface HudSnapshot {
   feverSpecialReady?: SpecialBubbleType | null;
   winStreak?: number;
   shotsFired?: number;
+  isNewBest?: boolean;
+  doubleCoinsAdUsed?: boolean;
 }

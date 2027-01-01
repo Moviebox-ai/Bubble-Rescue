@@ -563,3 +563,14 @@ export function unlockPowerUpWithRewardedAd(
   persistSave(updated);
   return updated;
 }
+
+export function addBonusCoins(data: SaveData, amount: number): SaveData {
+  const safeAmount = Math.max(0, Math.min(10_000, Math.floor(amount)));
+  if (safeAmount <= 0) return data;
+  const updated: SaveData = {
+    ...data,
+    coins: Math.min(1_000_000_000, data.coins + safeAmount),
+  };
+  persistSave(updated);
+  return updated;
+}

@@ -26,6 +26,8 @@ import {
   reportPlaygamaLoadingProgress,
   sendPlaygamaGameReady,
   sendPlaygamaMessage,
+  sharePlaygamaScore,
+  invitePlaygamaFriends,
   submitPlaygamaScore,
   subscribePlaygamaPlatformEvents,
 } from './platform/playgama-service';
@@ -35,6 +37,7 @@ import {
   TRANSLATIONS,
 } from './i18n/translations';
 import {
+  addBonusCoins,
   adjustPowerUpStock,
   canClaimDailyLogin,
   claimAchievement,
@@ -385,7 +388,14 @@ export default function App() {
         try {
           const res = await adPromise;
           if (res.completed) {
-            if (placement === 'extra_moves') {
+            if (placement === 'double_coins') {
+              const snap = controllerRef.current?.getHudSnapshot();
+              if (snap && !snap.doubleCoinsAdUsed && snap.rewardCoinsEarned > 0) {
+                const updated = addBonusCoins(saveRef.current, snap.rewardCoinsEarned);
+                commitSave(updated);
+                controllerRef.current?.markDoubleCoinsClaimed();
+              }
+            } else if (placement === 'extra_moves') {
               controllerRef.current?.grantExtraMovesFromReward(5);
             } else if (powerUpType) {
               const updated = unlockPowerUpWithRewardedAd(saveRef.current, powerUpType, 1);
@@ -662,6 +672,17 @@ export default function App() {
     setPendingAd(null);
     setIsWatchingAd(false);
 
+    if (placement === 'double_coins') {
+      const snap = controllerRef.current?.getHudSnapshot();
+      if (snap && !snap.doubleCoinsAdUsed && snap.rewardCoinsEarned > 0) {
+        const updated = addBonusCoins(saveRef.current, snap.rewardCoinsEarned);
+        commitSave(updated);
+        controllerRef.current?.markDoubleCoinsClaimed();
+        showToast(`Rewarded ad complete! +${snap.rewardCoinsEarned} bonus coins added!`);
+      }
+      return;
+    }
+
     if (placement === 'extra_moves') {
       controllerRef.current?.grantExtraMovesFromReward(5);
       showToast('Rewarded ad complete! +5 Extra Moves added.');
@@ -704,6 +725,35 @@ export default function App() {
   const handleWatchAdExtraMoves = useCallback(() => {
     void requestRewardedAd('extra_moves');
   }, [requestRewardedAd]);
+
+  const handleDoubleCoinsAd = useCallback(() => {
+    void requestRewardedAd('double_coins');
+  }, [requestRewardedAd]);
+
+  const handleShareScore = useCallback(async () => {
+    const snap = controllerRef.current?.getHudSnapshot();
+    const isBoss = Boolean(snap && snap.bossMaxHealth > 0);
+    const msg = snap
+      ? isBoss
+        ? `I crushed ${snap.bossName ?? 'a Boss'} on Level ${snap.levelNumber} with ${snap.score} pts in Gubloo Bubble Rescue! Can you beat me?`
+        : `I cleared Level ${snap.levelNumber} (${snap.starsEarned}★) with ${snap.score} pts in Gubloo Bubble Rescue! Beat my score!`
+      : `My high score is ${saveRef.current.highScore} in Gubloo Bubble Rescue! Can you beat me?`;
+    const result = await sharePlaygamaScore(msg);
+    if (result === 'copied') {
+      showToast(TRANSLATIONS[resolveAppLanguage(saveRef.current.settings.language)].shareCopied);
+    }
+  }, [showToast]);
+
+  const handleInviteFriends = useCallback(async () => {
+    const msg =
+      saveRef.current.highScore > 0
+        ? `Come beat my ${saveRef.current.highScore} high score in Gubloo Bubble Rescue! 1000 levels + 10 Epic Bosses!`
+        : 'Play Gubloo Bubble Rescue — pop bubbles, rescue cute animals & defeat 10 Epic Bosses!';
+    const result = await invitePlaygamaFriends(msg);
+    if (result === 'copied') {
+      showToast(TRANSLATIONS[resolveAppLanguage(saveRef.current.settings.language)].shareCopied);
+    }
+  }, [showToast]);
 
   const handleToggleSound = useCallback(() => {
     const prev = saveRef.current;
@@ -939,6 +989,7 @@ export default function App() {
             audioRef.current?.playClick();
             setSettingsOpen(true);
           }}
+          onShare={() => void handleInviteFriends()}
           onToggleSound={handleToggleSound}
           onToggleMusic={handleToggleMusic}
         />
@@ -1029,6 +1080,10 @@ export default function App() {
               hud={hud}
               newlyUnlockedAnimals={newlyUnlockedAnimals}
               t={t}
+              rewardedAdsAvailable={rewardedAdsAvailable}
+              isWatchingAd={isWatchingAd}
+              onDoubleCoinsAd={handleDoubleCoinsAd}
+              onShareScore={() => void handleShareScore()}
               onNextLevel={handleNextLevel}
               onReplay={handleRestartLevel}
               onOpenWorlds={() => void handleExitToMenu('worlds')}

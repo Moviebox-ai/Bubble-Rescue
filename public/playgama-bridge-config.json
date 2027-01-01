@@ -16,7 +16,8 @@
       "placements": [
         { "id": "unlock_powerup" },
         { "id": "refill_powerup" },
-        { "id": "extra_moves" }
+        { "id": "extra_moves" },
+        { "id": "double_coins" }
       ]
     },
     "banner": {

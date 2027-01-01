@@ -501,4 +501,62 @@ export async function fetchPlaygamaLeaderboardEntries(
   }
 }
 
+export const PLAYGAMA_PUBLIC_GAME_URL = 'https://playgama.ai/play/th3c67ad2or3b4';
+
+export async function sharePlaygamaScore(
+  text: string
+): Promise<'playgama' | 'native' | 'copied' | 'failed'> {
+  if (isPlaygamaPlatformActive()) {
+    try {
+      if (bridge.social?.isShareSupported) {
+        await bridge.social.share({ text });
+        return 'playgama';
+      }
+    } catch {
+      // Fall through to Web Share / clipboard fallback
+    }
+  }
+
+  const sharePayload = `${text}\n${PLAYGAMA_PUBLIC_GAME_URL}`;
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({
+        title: 'Gubloo Bubble Rescue',
+        text,
+        url: PLAYGAMA_PUBLIC_GAME_URL,
+      });
+      return 'native';
+    } catch {
+      // User dismissed or share unavailable; fall through
+    }
+  }
+
+  if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(sharePayload);
+      return 'copied';
+    } catch {
+      // Clipboard blocked
+    }
+  }
+
+  return 'failed';
+}
+
+export async function invitePlaygamaFriends(
+  text: string
+): Promise<'playgama' | 'native' | 'copied' | 'failed'> {
+  if (isPlaygamaPlatformActive()) {
+    try {
+      if (bridge.social?.isInviteFriendsSupported) {
+        await bridge.social.inviteFriends({ text });
+        return 'playgama';
+      }
+    } catch {
+      // Fall through to generic share
+    }
+  }
+  return sharePlaygamaScore(text);
+}
+
 export { PLATFORM_MESSAGE };
