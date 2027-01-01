@@ -20,14 +20,20 @@ import './index.css';
 async function bootstrap(): Promise<void> {
   if (!enforceAllowedHost()) return;
 
-  await initPlaygamaBridge();
-  reportPlaygamaLoadingProgress(25);
+  const isNativeAndroid =
+    typeof window !== 'undefined' &&
+    typeof window.AndroidAdBridgeNative?.showRewardedAd === 'function';
 
-  if (isPlaygamaPlatformActive()) {
-    const saved = await loadPlaygamaStorage(STORAGE_KEY);
-    hydrateSaveFromStorage(saved);
+  if (!isNativeAndroid) {
+    await initPlaygamaBridge();
+    reportPlaygamaLoadingProgress(25);
+
+    if (isPlaygamaPlatformActive()) {
+      const saved = await loadPlaygamaStorage(STORAGE_KEY);
+      hydrateSaveFromStorage(saved);
+    }
+    reportPlaygamaLoadingProgress(70);
   }
-  reportPlaygamaLoadingProgress(70);
 
   const [{default: App}] = await Promise.all([
     import('./App.tsx'),
