@@ -710,7 +710,7 @@ function generateProceduralLevel(levelNumber: number): LevelConfig {
     Math.min(28, 22 + Math.floor(rescueTarget * 0.9) - Math.floor(tier * 0.5) - (localIdx > 12 ? 2 : 0))
   );
   const moves = boss
-    ? Math.max(normalMoves, Math.ceil(boss.health * 0.62) + 8)
+    ? Math.max(normalMoves, Math.ceil(boss.health * 0.56) + 7)
     : normalMoves;
 
   const baseScore = Math.max(1400, bubbles.length * 52 + rescueTarget * 340);

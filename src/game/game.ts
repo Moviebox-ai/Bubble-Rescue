@@ -370,7 +370,7 @@ export class GameController {
     this.bossDefenseMaxCooldown = this.bossDefenseProfile
       ? getBossDefenseCooldown(this.bossDefenseProfile, 1)
       : 4.5;
-    this.bossDefenseCooldown = this.level.boss ? 0.8 : 0;
+    this.bossDefenseCooldown = this.level.boss ? 0.4 : 0;
     this.bossDefenseVfx = [];
     this.bossDefenseEvaluatedShot = null;
     this.bossVoidPhaseOffset = 0;
@@ -942,17 +942,17 @@ export class GameController {
             : snap.healthStage === 'aggressive'
             ? 1.06
             : 1.0) * tierBoost;
-        const swayAmp = Math.min(54, (phase === 3 ? 42 : phase === 2 ? 26 : 14) + Math.floor((this.level.levelNumber - 1) / 200) * 3);
-        const swaySpeed = (0.85 + phase * 0.28) * stageBoost;
+        const swayAmp = Math.min(64, (phase === 3 ? 52 : phase === 2 ? 34 : 20) + Math.floor((this.level.levelNumber - 1) / 200) * 3);
+        const swaySpeed = (1.02 + phase * 0.34) * stageBoost;
         const patrolX = BOSS_ARENA_X + Math.sin(this.elapsed * swaySpeed) * swayAmp;
-        this.bossY = BOSS_ARENA_Y + Math.sin(this.elapsed * 2.1 * stageBoost) * 10;
+        this.bossY = BOSS_ARENA_Y + Math.sin(this.elapsed * 2.35 * stageBoost) * 11;
         this.bossDodgeCooldown = Math.max(0, this.bossDodgeCooldown - dt);
         this.bossDodgeHold = Math.max(0, this.bossDodgeHold - dt);
         const shot = this.projectile;
         // React once per incoming shot, with a cooldown and a bounded sidestep.
         // Only predict shots already approaching the boss; do not teleport.
         if (shot && shot !== this.bossDodgeShot && shot.vy < -1 &&
-            shot.y > this.bossY && shot.y - this.bossY < 245 &&
+            shot.y > this.bossY && shot.y - this.bossY < 260 &&
             this.bossDodgeCooldown === 0 && this.bossIntroTimer <= 0) {
           const timeToBoss = (shot.y - this.bossY) / -shot.vy;
           const predictedX = shot.x + shot.vx * timeToBoss;
@@ -960,11 +960,11 @@ export class GameController {
               Math.abs(predictedX - this.bossX) < BOSS_HIT_RADIUS + shot.radius) {
             const direction = predictedX >= this.bossX ? -1 : 1;
             this.bossDodgeShot = shot;
-            this.bossDodgeTarget = direction * (phase === 3 ? 66 : phase === 2 ? 52 : 40);
-            this.bossDodgeHold = 0.28;
+            this.bossDodgeTarget = direction * (phase === 3 ? 78 : phase === 2 ? 62 : 48);
+            this.bossDodgeHold = 0.32;
             this.bossDodgeCooldown = Math.max(
-              0.7,
-              (phase === 3 ? 1.05 : phase === 2 ? 1.38 : 1.75) / tierBoost
+              0.52,
+              (phase === 3 ? 0.85 : phase === 2 ? 1.15 : 1.48) / tierBoost
             );
             this.bossGuardPulse = Math.max(this.bossGuardPulse, 0.85);
             this.spawnParticles(this.bossX - direction * 34, this.bossY + 18, this.level.boss.accentHex, 7, 150, 'spark');

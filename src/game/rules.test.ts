@@ -943,10 +943,10 @@ test('every boss receives a unique protective shield formation and mechanic', ()
   assert.equal(formations.size, 10);
   assert.equal(mechanics.size, 10);
 
-  // Gravok uses chunky 3-HP monolith plates
+  // Gravok uses chunky 4-HP monolith plates
   const gravokShield = buildBossShieldBubbles(80, ['red', 'blue', 'yellow', 'green']);
-  assert.equal(gravokShield.length, 4);
-  assert.ok(gravokShield.every((b) => b.maxHp === 3 && b.hp === 3 && b.radius >= 26));
+  assert.equal(gravokShield.length, 5);
+  assert.ok(gravokShield.every((b) => b.maxHp === 4 && b.hp === 4 && b.radius >= 26));
 
   // Emberjaw front arc shields the bottom directly in front of the boss
   const emberProfile = getBossShieldProfile(20);

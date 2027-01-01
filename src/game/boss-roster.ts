@@ -311,19 +311,19 @@ export function getBossRosterEntryByLevel(levelNumber: number): BossRosterEntry 
   const tier = Math.floor(bossIndex / BOSS_ROSTER_100.length); // 0..9
   const base = BOSS_ROSTER_100[slot];
 
-  // Keep Tier 1 (levels 10–100) exact names & identities while raising difficulty slightly.
+  // Keep Tier 1 (levels 10–100) exact names & identities while making every boss noticeably stronger.
   if (tier === 0) {
     return {
       ...base,
       healthConfig: {
         ...base.healthConfig,
-        baseHealth: base.healthConfig.baseHealth + 2,
+        baseHealth: base.healthConfig.baseHealth + 6 + slot,
       },
     };
   }
 
-  // Smoothly escalating HP across levels 110–1000: 33 (L110) -> 77 (L990) -> 87 (Grand Finale L1000)
-  const scaledHealth = 32 + Math.ceil((bossIndex - 9) * 0.5) + (levelNumber === TOTAL_LEVELS ? 10 : 0);
+  // Strongly escalating HP across levels 110–1000: 48 (L110) -> 118 (L990) -> 140 (Grand Finale L1000)
+  const scaledHealth = 48 + Math.ceil((bossIndex - 10) * 0.78) + (levelNumber === TOTAL_LEVELS ? 22 : 0);
   const attackEveryShots = levelNumber === TOTAL_LEVELS ? 1 : 2;
   const ext = EXTENDED_BOSS_BY_LEVEL.get(levelNumber);
 
