@@ -295,14 +295,36 @@ export class CanvasRenderer {
         drawBossAbilityTelegraph(ctx, state.bossAbilityTelegraph);
       }
       if (!state.boss.defeated && state.bossDefenseReady) {
-        const readyPulse = 0.24 + (0.5 + 0.5 * Math.sin(state.time * 4.4)) * 0.2;
+        const readyPulse = 0.34 + (0.5 + 0.5 * Math.sin(state.time * 4.4)) * 0.24;
+        const arcR = state.boss.hitRadius + 16;
         ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         ctx.strokeStyle = state.boss.accentHex;
-        ctx.globalAlpha = readyPulse;
-        ctx.lineWidth = 2.6;
+        ctx.globalAlpha = readyPulse * 0.55;
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(state.boss.x, state.boss.y + 10, state.boss.hitRadius + 16, Math.PI * 0.22, Math.PI * 0.78);
+        ctx.arc(state.boss.x, state.boss.y + 10, arcR, Math.PI * 0.2, Math.PI * 0.8);
         ctx.stroke();
+
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.globalAlpha = readyPulse;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(state.boss.x, state.boss.y + 10, arcR, Math.PI * 0.24, Math.PI * 0.76);
+        ctx.stroke();
+
+        // Twin gliding energy nodes signaling the shield is armed
+        const span = 0.5 + 0.42 * Math.sin(state.time * 2.2);
+        for (const tNode of [0.5 - span * 0.28, 0.5 + span * 0.28]) {
+          const ang = Math.PI * (0.2 + 0.6 * tNode);
+          const nx = state.boss.x + Math.cos(ang) * arcR;
+          const ny = state.boss.y + 10 + Math.sin(ang) * arcR;
+          ctx.fillStyle = '#FEF08A';
+          ctx.beginPath();
+          ctx.arc(nx, ny, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
       this.drawBoss(ctx, state.boss, state.time);
@@ -903,18 +925,12 @@ export class CanvasRenderer {
       ctx.restore();
     }
 
-    // Glowing elemental energy fracture veins across the boss at angry/critical HP or defeat
+    // Silhouette-hugging elemental surge arcs at angry/critical HP (preserves crisp 3D chest artwork)
     if (snap.healthStage === 'angry' || snap.healthStage === 'critical' || snap.state === 'DEATH') {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const pulse = 0.5 + 0.5 * Math.sin(snap.idleTime * (snap.healthStage === 'critical' ? 14 : 6));
-      ctx.globalAlpha =
-        snap.state === 'DEATH'
-          ? 0.92
-          : snap.healthStage === 'critical'
-          ? 0.54 + pulse * 0.36
-          : 0.28 + pulse * 0.22;
-      ctx.strokeStyle =
+      const arcColor =
         snap.state === 'DEATH'
           ? '#FFF59D'
           : personality === 'cryonix' || personality === 'colossus'
@@ -930,18 +946,40 @@ export class CanvasRenderer {
           : personality === 'emberjaw' || personality === 'pyrocore'
           ? '#FB923C'
           : '#FF6B85';
-      ctx.lineWidth = snap.state === 'DEATH' ? 3.8 : 2.5;
+      ctx.strokeStyle = arcColor;
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-26, -12);
-      ctx.lineTo(-9, 4);
-      ctx.lineTo(-19, 24);
-      ctx.moveTo(24, -18);
-      ctx.lineTo(11, 6);
-      ctx.lineTo(29, 26);
-      ctx.moveTo(-9, 4);
-      ctx.lineTo(11, 6);
-      ctx.stroke();
+
+      if (snap.state === 'DEATH') {
+        ctx.globalAlpha = 0.94;
+        ctx.lineWidth = 4;
+        const rays = 8;
+        const baseR = drawSize * 0.1;
+        const tipR = drawSize * (0.44 + (snap.deathProgress ?? 0) * 0.18);
+        for (let i = 0; i < rays; i++) {
+          const a = (i / rays) * Math.PI * 2 + snap.idleTime * 0.4;
+          const mid = (baseR + tipR) * 0.52;
+          const bend = (i % 2 === 0 ? 1 : -1) * 10;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * baseR, Math.sin(a) * baseR);
+          ctx.quadraticCurveTo(
+            Math.cos(a) * mid - Math.sin(a) * bend,
+            Math.sin(a) * mid + Math.cos(a) * bend,
+            Math.cos(a) * tipR,
+            Math.sin(a) * tipR
+          );
+          ctx.stroke();
+        }
+      } else {
+        const edgeR = drawSize * 0.34;
+        ctx.globalAlpha = snap.healthStage === 'critical' ? 0.58 + pulse * 0.32 : 0.3 + pulse * 0.22;
+        ctx.lineWidth = snap.healthStage === 'critical' ? 3 : 2;
+        for (const side of [-1, 1]) {
+          const startA = side > 0 ? -0.55 + pulse * 0.18 : Math.PI - 0.55 + pulse * 0.18;
+          ctx.beginPath();
+          ctx.arc(0, -drawSize * 0.04, edgeR, startA, startA + 1.05);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
   }
@@ -1063,36 +1101,56 @@ export class CanvasRenderer {
     ctx.save();
     ctx.translate(centerX, centerY);
 
-    // Subtle floor arena magic rune ring & height-reactive shadow grounding the giant boss inside the board
+    // Grounded elliptical arcane arena floor pedestal & height-reactive shadow anchoring the giant boss
     if (!boss.defeated) {
       const shadowScale = 1 - Math.max(-10, Math.min(10, floatY)) * 0.012;
-      const shadowRx = (boss.hitRadius + 24) * shadowScale;
-      const shadowRy = 24 * shadowScale;
-      const shadow = ctx.createRadialGradient(
-        0,
-        boss.hitRadius + 24 - floatY * 0.45,
-        14,
-        0,
-        boss.hitRadius + 24 - floatY * 0.45,
-        shadowRx + 8
-      );
-      shadow.addColorStop(0, `rgba(12, 6, 26, ${0.58 * shadowScale})`);
+      const floorY = boss.hitRadius + 24 - floatY * 0.45;
+      const shadowRx = (boss.hitRadius + 28) * shadowScale;
+      const shadowRy = 26 * shadowScale;
+      const shadow = ctx.createRadialGradient(0, floorY, 12, 0, floorY, shadowRx + 14);
+      shadow.addColorStop(0, `rgba(8, 4, 22, ${0.68 * shadowScale})`);
+      shadow.addColorStop(0.65, `rgba(12, 6, 30, ${0.28 * shadowScale})`);
       shadow.addColorStop(1, 'rgba(12, 6, 26, 0)');
       ctx.fillStyle = shadow;
       ctx.beginPath();
-      ctx.ellipse(0, boss.hitRadius + 24 - floatY * 0.45, shadowRx, shadowRy, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, floorY, shadowRx + 10, shadowRy + 4, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rotating arcane arena ring highlighting the boss hitbox & current weak-spot color
+      // Perspective arcane floor pedestal with luminous counter-rotating rune rings
       ctx.save();
-      ctx.rotate(time * (0.55 + charge * 0.85));
-      ctx.strokeStyle =
-        healthStage === 'critical' ? '#FF6B85CC' : `${weakPalette.light}88`;
-      ctx.lineWidth = healthStage === 'critical' ? 4.2 : 3.5;
-      ctx.setLineDash([16, 12]);
+      ctx.translate(0, floorY);
+      ctx.scale(1, 0.34);
+      ctx.globalCompositeOperation = 'lighter';
+
+      ctx.strokeStyle = healthStage === 'critical' ? '#FF4D6D' : boss.accentHex;
+      ctx.globalAlpha = 0.38 + charge * 0.24;
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(0, 0, boss.hitRadius + 14, 0, Math.PI * 2);
+      ctx.arc(0, 0, shadowRx * 0.94, 0, Math.PI * 2);
       ctx.stroke();
+
+      ctx.save();
+      ctx.rotate(time * (0.65 + charge * 0.9));
+      ctx.strokeStyle = healthStage === 'critical' ? '#FF8FA3' : weakPalette.light;
+      ctx.globalAlpha = 0.68;
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([18, 14]);
+      ctx.beginPath();
+      ctx.arc(0, 0, shadowRx * 0.8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(-time * (0.45 + charge * 0.55));
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 22]);
+      ctx.beginPath();
+      ctx.arc(0, 0, shadowRx * 0.62, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
       ctx.restore();
     }
 
@@ -1191,7 +1249,7 @@ export class CanvasRenderer {
     const drawWeakOrbitOrbs = (frontPass: boolean) => {
       if (boss.defeated) return;
       const orbitCount = 3;
-      const orbitRx = boss.hitRadius + 28;
+      const orbitRx = boss.hitRadius + 30;
       const orbitRy = 42;
       const orbitSpeed = 1.4 + charge * 0.85;
       for (let i = 0; i < orbitCount; i++) {
@@ -1203,10 +1261,28 @@ export class CanvasRenderer {
         const bx = Math.cos(ang) * orbitRx;
         const by = depthSin * orbitRy + 18;
         const br = (12.5 + Math.sin(time * 5 + i) * 1.4) * depthScale;
+
+        // Luminous fading comet trail behind each weak-color orb
         ctx.save();
-        ctx.globalAlpha = isFront ? 1 : 0.74;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        for (let seg = 1; seg <= 3; seg++) {
+          const prevA = ang - seg * 0.16;
+          const nextA = ang - (seg - 1) * 0.16;
+          ctx.strokeStyle = weakPalette.light;
+          ctx.globalAlpha = (isFront ? 0.34 : 0.18) * (1 - seg * 0.25);
+          ctx.lineWidth = Math.max(1.5, br * (0.56 - seg * 0.14));
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(prevA) * orbitRx, Math.sin(prevA) * orbitRy + 18);
+          ctx.lineTo(Math.cos(nextA) * orbitRx, Math.sin(nextA) * orbitRy + 18);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = isFront ? 1 : 0.76;
         ctx.shadowColor = weakPalette.main;
-        ctx.shadowBlur = isFront ? 12 : 5;
+        ctx.shadowBlur = isFront ? 14 : 6;
         const orbGrad = ctx.createRadialGradient(bx - br * 0.36, by - br * 0.36, 1.5, bx, by, br);
         orbGrad.addColorStop(0, '#FFFFFF');
         orbGrad.addColorStop(0.32, weakPalette.light);
@@ -1219,10 +1295,27 @@ export class CanvasRenderer {
         ctx.arc(bx, by, br, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
         ctx.beginPath();
         ctx.ellipse(bx - br * 0.32, by - br * 0.38, br * 0.28, br * 0.14, -0.5, 0, Math.PI * 2);
         ctx.fill();
+
+        // Pulsing cross-star glint on foreground orbs signaling 2x weak color
+        if (isFront) {
+          const gs = 4.2 + Math.sin(time * 7 + i * 2) * 1.4;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.moveTo(bx, by - gs);
+          ctx.lineTo(bx + gs * 0.28, by - gs * 0.28);
+          ctx.lineTo(bx + gs, by);
+          ctx.lineTo(bx + gs * 0.28, by + gs * 0.28);
+          ctx.lineTo(bx, by + gs);
+          ctx.lineTo(bx - gs * 0.28, by + gs * 0.28);
+          ctx.lineTo(bx - gs, by);
+          ctx.lineTo(bx - gs * 0.28, by - gs * 0.28);
+          ctx.closePath();
+          ctx.fill();
+        }
         ctx.restore();
       }
     };
@@ -1776,88 +1869,181 @@ export class CanvasRenderer {
     ctx.save();
     const r = hitRadius + 18;
     if (ornament === 'halo') {
-      // Rotating radiant sunburst crown halo
-      ctx.rotate(time * 0.42);
-      ctx.strokeStyle = '#FEF08A';
-      ctx.lineWidth = 3;
-      ctx.globalAlpha = 0.72;
+      // Luminous layered sunburst halo with soft additive bloom & diamond points
+      ctx.save();
+      ctx.translate(0, -14);
+      ctx.rotate(time * 0.36);
+      ctx.globalCompositeOperation = 'lighter';
+
+      const hg = ctx.createRadialGradient(0, 0, r * 0.82, 0, 0, r + 24);
+      hg.addColorStop(0, 'rgba(254, 240, 138, 0)');
+      hg.addColorStop(0.55, 'rgba(254, 240, 138, 0.36)');
+      hg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = hg;
       ctx.beginPath();
-      ctx.arc(0, -18, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, r + 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 2.6;
+      ctx.globalAlpha = 0.82;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.stroke();
+
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.2;
+      ctx.globalAlpha = 0.52;
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 6, 0, Math.PI * 2);
+      ctx.stroke();
+
       for (let i = 0; i < 12; i++) {
         const a = (i * Math.PI * 2) / 12;
+        const len = i % 2 === 0 ? 18 : 10;
+        const w = i % 2 === 0 ? 4.2 : 2.6;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.fillStyle = i % 2 === 0 ? '#FEF9C3' : '#FDE047';
+        ctx.globalAlpha = i % 2 === 0 ? 0.88 : 0.62;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * (r + 2), -18 + Math.sin(a) * (r + 2));
-        ctx.lineTo(Math.cos(a) * (r + (i % 2 === 0 ? 16 : 9)), -18 + Math.sin(a) * (r + (i % 2 === 0 ? 16 : 9)));
-        ctx.stroke();
+        ctx.moveTo(r + 1, -w * 0.5);
+        ctx.lineTo(r + len, 0);
+        ctx.lineTo(r + 1, w * 0.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       }
+      ctx.restore();
     } else if (ornament === 'horns') {
-      // Swept elemental demon/dragon silhouette horns behind shoulders
-      ctx.fillStyle = accentHex;
-      ctx.strokeStyle = '#FEF08A';
-      ctx.lineWidth = 2.4;
-      ctx.globalAlpha = 0.85;
+      // Shaded sculpted elemental demon/dragon silhouette horns with golden inner rim
       for (const side of [-1, 1]) {
+        const sway = Math.sin(time * 2.5 + side) * 4;
+        const grad = ctx.createLinearGradient(side * 44, -56, side * 114, -128);
+        grad.addColorStop(0, '#1E1B4B');
+        grad.addColorStop(0.55, accentHex);
+        grad.addColorStop(1, '#FEF08A');
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = 'rgba(255, 250, 220, 0.88)';
+        ctx.lineWidth = 2.2;
+        ctx.globalAlpha = 0.92;
         ctx.beginPath();
-        ctx.moveTo(side * 44, -64);
-        ctx.quadraticCurveTo(side * 96, -86, side * 110, -124 + Math.sin(time * 2.5 + side) * 4);
-        ctx.quadraticCurveTo(side * 78, -104, side * 62, -52);
+        ctx.moveTo(side * 44, -62);
+        ctx.quadraticCurveTo(side * 96, -86, side * 112, -126 + sway);
+        ctx.quadraticCurveTo(side * 76, -104, side * 62, -52);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+
+        // Crisp glowing ridge line
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = '#FEF9C3';
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(side * 56, -60);
+        ctx.quadraticCurveTo(side * 86, -86, side * 106, -118 + sway);
+        ctx.stroke();
+        ctx.restore();
       }
     } else if (ornament === 'eclipse') {
-      // Dark-cored solar eclipse ring pulsing slowly behind the boss
+      // Dark-cored solar eclipse ring with radiant corona flares
       const pulse = 1 + Math.sin(time * 2.8) * 0.04;
+      ctx.translate(0, -10);
       ctx.scale(pulse, pulse);
-      const eg = ctx.createRadialGradient(0, -10, r * 0.65, 0, -10, r + 26);
-      eg.addColorStop(0, 'rgba(12, 6, 26, 0.72)');
-      eg.addColorStop(0.68, accentHex);
+      const eg = ctx.createRadialGradient(0, 0, r * 0.6, 0, 0, r + 32);
+      eg.addColorStop(0, 'rgba(8, 4, 20, 0.78)');
+      eg.addColorStop(0.6, accentHex);
+      eg.addColorStop(0.76, 'rgba(255, 244, 214, 0.65)');
       eg.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = eg;
       ctx.beginPath();
-      ctx.arc(0, -10, r + 26, 0, Math.PI * 2);
+      ctx.arc(0, 0, r + 32, 0, Math.PI * 2);
       ctx.fill();
-    } else if (ornament === 'crown') {
-      // Floating gilded imperial astral crown hovering above the boss head
-      const cy = -hitRadius - 24 + Math.sin(time * 3.2) * 4;
-      ctx.fillStyle = '#FACC15';
-      ctx.strokeStyle = '#FFFDF0';
-      ctx.lineWidth = 2;
-      ctx.globalAlpha = 0.92;
+      ctx.save();
+      ctx.rotate(time * 0.28);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = '#FEF08A';
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(-36, cy + 16);
-      ctx.lineTo(-42, cy - 8);
-      ctx.lineTo(-18, cy + 4);
-      ctx.lineTo(0, cy - 18);
-      ctx.lineTo(18, cy + 4);
-      ctx.lineTo(42, cy - 8);
-      ctx.lineTo(36, cy + 16);
+      ctx.arc(0, 0, r + 6, 0, Math.PI * 0.75);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 6, Math.PI, Math.PI * 1.75);
+      ctx.stroke();
+      ctx.restore();
+    } else if (ornament === 'crown') {
+      // Floating gilded imperial astral crown with metallic sheen & glowing central gem
+      const cy = -hitRadius - 24 + Math.sin(time * 3.0) * 4;
+      const cg = ctx.createLinearGradient(0, cy - 22, 0, cy + 16);
+      cg.addColorStop(0, '#FEF9C3');
+      cg.addColorStop(0.45, '#FACC15');
+      cg.addColorStop(1, '#B45309');
+      ctx.save();
+      ctx.shadowColor = '#FACC15';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = cg;
+      ctx.strokeStyle = '#FFFDF0';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-34, cy + 15);
+      ctx.lineTo(-40, cy - 7);
+      ctx.lineTo(-17, cy + 4);
+      ctx.lineTo(0, cy - 19);
+      ctx.lineTo(17, cy + 4);
+      ctx.lineTo(40, cy - 7);
+      ctx.lineTo(34, cy + 15);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+
+      // Glowing centerpiece gem
+      const gem = ctx.createRadialGradient(-1, cy + 4, 0.5, 0, cy + 5, 6);
+      gem.addColorStop(0, '#FFFFFF');
+      gem.addColorStop(0.45, accentHex);
+      gem.addColorStop(1, '#312E81');
+      ctx.fillStyle = gem;
+      ctx.beginPath();
+      ctx.arc(0, cy + 5, 5.2, 0, Math.PI * 2);
+      ctx.fill();
     } else if (ornament === 'spires') {
-      // Floating vertical crystal/monolith spires framing both sides
-      ctx.fillStyle = accentHex;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.8;
-      ctx.globalAlpha = 0.78;
+      // Faceted crystalline floating spires framing both shoulders with inner specular plane
       for (const side of [-1, 1]) {
         for (let k = 0; k < 2; k++) {
-          const sx = side * (hitRadius + 6 + k * 18);
-          const sy = -44 + k * 24 + Math.sin(time * 3 + k + side) * 6;
+          const sx = side * (hitRadius + 8 + k * 19);
+          const sy = -42 + k * 24 + Math.sin(time * 2.8 + k + side) * 6;
+          const sg = ctx.createLinearGradient(sx - 9, sy - 22, sx + 9, sy + 18);
+          sg.addColorStop(0, '#FFFFFF');
+          sg.addColorStop(0.45, accentHex);
+          sg.addColorStop(1, '#1E1B4B');
+          ctx.fillStyle = sg;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+          ctx.lineWidth = 1.6;
+          ctx.globalAlpha = 0.88;
           ctx.beginPath();
           ctx.moveTo(sx, sy - 22);
-          ctx.lineTo(sx + 8, sy);
+          ctx.lineTo(sx + 8.5, sy);
           ctx.lineTo(sx, sy + 18);
-          ctx.lineTo(sx - 8, sy);
+          ctx.lineTo(sx - 8.5, sy);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
+
+          // Bright facet split highlight
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - 22);
+          ctx.lineTo(sx, sy + 18);
+          ctx.lineTo(sx - 8.5, sy);
+          ctx.closePath();
+          ctx.fill();
         }
       }
     } else if (ornament === 'petals') {
-      // Orbiting blossom petal ring drifting around the boss
+      // Luminous gradient blossom petal ring drifting around the boss
       for (let i = 0; i < 8; i++) {
         const a = time * 0.55 + (i * Math.PI * 2) / 8;
         const px = Math.cos(a) * (r + 12);
@@ -1865,29 +2051,50 @@ export class CanvasRenderer {
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(a + Math.PI / 4);
-        ctx.fillStyle = i % 2 === 0 ? '#FBCFE8' : accentHex;
-        ctx.globalAlpha = 0.82;
+        const pg = ctx.createRadialGradient(-2, -1, 1, 0, 0, 11);
+        pg.addColorStop(0, '#FFFFFF');
+        pg.addColorStop(0.45, i % 2 === 0 ? '#FBCFE8' : accentHex);
+        pg.addColorStop(1, 'rgba(244, 114, 182, 0.2)');
+        ctx.fillStyle = pg;
+        ctx.globalAlpha = 0.88;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 10, 5.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 11, 5.8, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     } else if (ornament === 'prism') {
-      // Rotating octagonal prism mirror frame
-      ctx.rotate(-time * 0.35);
-      ctx.strokeStyle = '#E0F2FE';
-      ctx.lineWidth = 2.6;
-      ctx.globalAlpha = 0.76;
+      // Luminous counter-rotating octagonal prism mirror frame with corner gem nodes
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.rotate(-time * 0.32);
+      const pr = r + 10;
+      ctx.strokeStyle = accentHex;
+      ctx.lineWidth = 4.6;
+      ctx.globalAlpha = 0.42;
       ctx.beginPath();
       for (let k = 0; k < 8; k++) {
         const a = (k * Math.PI * 2) / 8;
-        const px = Math.cos(a) * (r + 10);
-        const py = Math.sin(a) * (r + 10);
+        const px = Math.cos(a) * pr;
+        const py = Math.sin(a) * pr;
         if (k === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
       ctx.closePath();
       ctx.stroke();
+
+      ctx.strokeStyle = '#E0F2FE';
+      ctx.lineWidth = 1.8;
+      ctx.globalAlpha = 0.86;
+      ctx.stroke();
+
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI * 2) / 8;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * pr, Math.sin(a) * pr, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
     ctx.restore();
   }

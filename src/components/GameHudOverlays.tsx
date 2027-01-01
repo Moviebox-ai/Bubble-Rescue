@@ -245,23 +245,37 @@ export function GameplayHud({
       {hud.bossName && hud.bossMaxHealth > 0 && (
         <div
           data-testid="boss-hp-bar"
-          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 w-[min(86vw,390px)] rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-2 border-2 shadow-lg transition-transform ${
-            hud.bossAbilityCharging ? 'border-rose-300 ring-2 ring-amber-300/80 scale-[1.02]' : 'border-amber-400'
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 w-[min(90vw,408px)] rounded-2xl px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center gap-2.5 border-2 shadow-2xl transition-all duration-200 ${
+            hud.bossAbilityCharging
+              ? 'border-rose-300 ring-2 ring-amber-300/90 scale-[1.025]'
+              : hud.bossPhase === 3
+              ? 'border-rose-400/90 ring-1 ring-rose-300/60'
+              : 'border-amber-300/90'
           }`}
           style={{
             top: 'calc(54px + max(0px, var(--native-safe-top, 0px) - 8px))',
             background:
               hud.bossBarBackground ??
-              'linear-gradient(180deg, rgba(61,27,118,0.95) 0%, rgba(33,15,69,0.95) 100%)',
+              'linear-gradient(180deg, rgba(46,20,92,0.96) 0%, rgba(20,10,48,0.96) 100%)',
+            boxShadow: `0 10px 26px rgba(10, 4, 28, 0.55), 0 0 18px ${
+              hud.bossPhase === 3 ? 'rgba(244, 63, 94, 0.42)' : `${hud.bossAccentHex ?? '#A855F7'}38`
+            }, inset 0 1px 0 rgba(255,255,255,0.22)`,
           }}
           role="status"
           aria-label={`${hud.bossName}: ${hud.bossHealth} of ${hud.bossMaxHealth} health remaining`}
         >
+          {/* Jewel-framed Boss Portrait Medallion */}
           <div
-            className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 overflow-hidden border border-amber-300/80 shadow-inner"
+            className="relative w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-2xl flex items-center justify-center shrink-0 overflow-hidden border-2"
             style={{
-              background: `radial-gradient(circle at 50% 35%, ${hud.bossAccentHex ?? '#A855F7'}66 0%, rgba(12, 8, 28, 0.92) 78%)`,
-              boxShadow: `0 0 12px ${hud.bossAccentHex ?? '#A855F7'}55, inset 0 1px 0 rgba(255,255,255,0.28)`,
+              borderColor:
+                hud.bossPhase === 3
+                  ? '#FB7185'
+                  : hud.bossAbilityCharging
+                  ? '#FDE047'
+                  : hud.bossAccentHex ?? '#FBBF24',
+              background: `radial-gradient(circle at 50% 30%, ${hud.bossAccentHex ?? '#A855F7'}88 0%, rgba(15, 8, 36, 0.96) 78%)`,
+              boxShadow: `0 0 14px ${hud.bossAccentHex ?? '#A855F7'}66, inset 0 1px 0 rgba(255,255,255,0.38)`,
             }}
           >
             <img
@@ -269,19 +283,38 @@ export function GameplayHud({
               alt={hud.bossName}
               referrerPolicy="no-referrer"
               style={{ filter: hud.bossPortraitFilter ?? undefined }}
-              className="w-full h-full object-contain scale-110 drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
+              className="w-full h-full object-contain scale-110 drop-shadow-[0_2px_5px_rgba(0,0,0,0.75)]"
             />
+            <span
+              className={`absolute bottom-0.5 right-0.5 px-1 py-px rounded text-[7px] font-black leading-none border border-white/50 shadow ${
+                hud.bossPhase === 3
+                  ? 'bg-rose-600 text-white animate-pulse'
+                  : hud.bossPhase === 2
+                  ? 'bg-amber-500 text-amber-950'
+                  : 'bg-indigo-950/90 text-amber-200'
+              }`}
+            >
+              P{hud.bossPhase}
+            </span>
           </div>
+
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-2 text-[10px] sm:text-xs font-display font-bold text-amber-50 leading-none mb-1">
-              <span className="truncate">{hud.bossIcon} {hud.bossName}</span>
-              <span data-testid="boss-hp-value" className="tabular-nums shrink-0 text-amber-300">
+            <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-display font-bold text-amber-50 leading-none mb-1.5">
+              <span className="truncate tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
+                {hud.bossIcon} {hud.bossName}
+              </span>
+              <span
+                data-testid="boss-hp-value"
+                className="tabular-nums shrink-0 text-[10px] sm:text-[11px] font-extrabold text-amber-200 bg-black/35 px-1.5 py-0.5 rounded-full border border-white/15"
+              >
                 {hud.bossHealth}/{hud.bossMaxHealth} HP
               </span>
             </div>
-            <div className="h-2.5 rounded-full bg-black/45 border border-white/25 overflow-hidden">
+
+            {/* Segmented HP Bar with Phase Threshold Ticks & Glossy Sheen */}
+            <div className="relative h-3 rounded-full bg-black/55 border border-white/30 overflow-hidden shadow-inner">
               <div
-                className="h-full rounded-full transition-[width] duration-300"
+                className="h-full rounded-full transition-[width] duration-300 relative overflow-hidden"
                 style={{
                   width: `${Math.max(0, Math.min(100, (hud.bossHealth / hud.bossMaxHealth) * 100))}%`,
                   background:
@@ -289,52 +322,74 @@ export function GameplayHud({
                       ? 'linear-gradient(90deg, #ff2e55 0%, #ff7a00 55%, #ffe66d 100%)'
                       : hud.bossBarGradient ??
                         'linear-gradient(90deg, #a855f7 0%, #ec4899 55%, #ffca1a 100%)',
+                  boxShadow: 'inset 0 -2px 3px rgba(0,0,0,0.28)',
                 }}
+              >
+                <div className="absolute inset-x-0 top-0 h-[45%] bg-white/30 rounded-t-full" />
+              </div>
+              {/* Phase 2 (70%) and Phase 3 (40%) threshold dividers */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 left-[40%] w-[1.5px] bg-black/55 border-r border-white/25"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 left-[70%] w-[1.5px] bg-black/55 border-r border-white/25"
               />
             </div>
-            <div className="flex items-center gap-1.5 text-[8px] sm:text-[9px] font-bold text-amber-100/90 mt-0.5 truncate">
-              <span>Phase {hud.bossPhase}</span>
-              <span>·</span>
-              {hud.bossWeakColor ? (
-                <span className="inline-flex items-center gap-1">
-                  <span>Weak orb</span>
-                  <span
-                    aria-hidden
-                    className="inline-block w-2.5 h-2.5 rounded-full border border-white/90 shadow-sm shrink-0"
-                    style={{
-                      background: `radial-gradient(circle at 32% 30%, ${BUBBLE_PALETTE[hud.bossWeakColor].light}, ${BUBBLE_PALETTE[hud.bossWeakColor].main} 65%, ${BUBBLE_PALETTE[hud.bossWeakColor].dark})`,
-                    }}
-                  />
-                  <span>= 2× DMG</span>
-                </span>
-              ) : (
-                <span>Hit boss to rescue!</span>
-              )}
-              <span>·</span>
-              <span>{hud.bossPhase === 3 ? 'Enraged' : `Roars: ${hud.bossAttacks}`}</span>
-            </div>
-            {hud.bossDefenseName && (
-              <div className="flex items-center gap-1.5 text-[8px] sm:text-[9px] font-bold text-cyan-100/90 mt-0.5">
-                <span className="truncate">
-                  {hud.bossDefenseReady ? '🛡' : '⏳'} {hud.bossDefenseName}
-                </span>
-                <span
-                  data-testid="boss-defense-status"
-                  className={`px-1 rounded text-[7.5px] sm:text-[8px] uppercase tracking-wider shrink-0 ${
-                    hud.bossDefenseReady
-                      ? 'bg-emerald-500/80 text-white'
-                      : 'bg-white/15 text-amber-200'
-                  }`}
-                >
-                  {hud.bossDefenseReady ? 'Ready' : 'Cooldown'}
-                </span>
+
+            {/* Clean Badge Row: Weak Orb 2x + Defense Status + Phase State */}
+            <div className="flex items-center justify-between gap-1.5 mt-1.5">
+              <div className="flex items-center gap-1 min-w-0">
+                {hud.bossWeakColor ? (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/40 border border-white/20 text-[8.5px] sm:text-[9.5px] font-extrabold text-amber-100 leading-none shrink-0">
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-2.5 h-2.5 rounded-full border border-white shadow-sm shrink-0"
+                      style={{
+                        background: `radial-gradient(circle at 32% 30%, ${BUBBLE_PALETTE[hud.bossWeakColor].light}, ${BUBBLE_PALETTE[hud.bossWeakColor].main} 65%, ${BUBBLE_PALETTE[hud.bossWeakColor].dark})`,
+                        boxShadow: `0 0 6px ${BUBBLE_PALETTE[hud.bossWeakColor].light}`,
+                      }}
+                    />
+                    <span>2× Weak</span>
+                  </span>
+                ) : (
+                  <span className="text-[8.5px] font-bold text-amber-100/85 truncate">
+                    Hit boss to rescue!
+                  </span>
+                )}
+
+                {hud.bossDefenseName && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-cyan-950/65 border border-cyan-300/30 text-[8px] sm:text-[9px] font-bold text-cyan-100 leading-none truncate">
+                    <span className="truncate">{hud.bossDefenseName}</span>
+                    <span
+                      data-testid="boss-defense-status"
+                      className={`px-1 py-px rounded text-[7px] uppercase tracking-wider shrink-0 font-black ${
+                        hud.bossDefenseReady
+                          ? 'bg-emerald-500/90 text-white'
+                          : 'bg-white/15 text-amber-200'
+                      }`}
+                    >
+                      {hud.bossDefenseReady ? 'Ready' : 'CD'}
+                    </span>
+                  </span>
+                )}
               </div>
-            )}
+
+              <span
+                className={`text-[8px] sm:text-[9px] font-extrabold uppercase tracking-wider shrink-0 leading-none ${
+                  hud.bossPhase === 3 ? 'text-rose-300 animate-pulse' : 'text-amber-200/85'
+                }`}
+              >
+                {hud.bossPhase === 3 ? 'Enraged' : `Roars ${hud.bossAttacks}`}
+              </span>
+            </div>
           </div>
+
           {hud.bossAbilityCharging && hud.bossAbilityTitle && (
             <div
               data-testid="boss-ability-charge"
-              className="absolute -bottom-3.5 left-3 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-display font-bold whitespace-nowrap shadow-md border border-white text-white animate-pulse-gentle"
+              className="absolute -bottom-3.5 left-3 px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-display font-bold whitespace-nowrap shadow-lg border border-white text-white animate-pulse-gentle"
               style={{
                 background: 'linear-gradient(90deg, #e11d48 0%, #f97316 100%)',
               }}
@@ -345,7 +400,7 @@ export function GameplayHud({
           {hud.combo >= 2 && (
             <div
               data-testid="hud-combo"
-              className="absolute -bottom-3.5 right-3 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-display font-bold whitespace-nowrap shadow-md border border-white text-amber-950 animate-pop-in"
+              className="absolute -bottom-3.5 right-3 px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-display font-bold whitespace-nowrap shadow-lg border border-white text-amber-950 animate-pop-in"
               style={{
                 background:
                   hud.combo >= 5
@@ -362,34 +417,66 @@ export function GameplayHud({
       {hud.bossIntroActive && hud.bossName && (
         <div
           data-testid="boss-cinematic-intro"
-          className="pointer-events-none fixed inset-x-0 top-[63%] -translate-y-1/2 z-30 flex justify-center px-4"
+          className="pointer-events-none fixed inset-x-0 top-[62%] -translate-y-1/2 z-30 flex justify-center px-4"
           role="status"
           aria-live="polite"
         >
           <div
-            className="w-full max-w-sm rounded-3xl px-5 py-3.5 text-center border-2 border-amber-300 shadow-2xl"
+            className="relative w-full max-w-sm rounded-3xl px-5 py-4 text-center border-2 shadow-2xl overflow-hidden animate-pop-in"
             style={{
+              borderColor: hud.bossAccentHex ?? '#FDE047',
               background:
                 hud.bossBarBackground ??
-                'linear-gradient(135deg, rgba(28,16,76,0.96) 0%, rgba(12,8,38,0.96) 100%)',
+                'linear-gradient(135deg, rgba(28,16,76,0.97) 0%, rgba(12,8,38,0.97) 100%)',
+              boxShadow: `0 18px 48px rgba(0,0,0,0.65), 0 0 32px ${hud.bossAccentHex ?? '#A855F7'}66`,
             }}
           >
-            <div className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.22em] text-cyan-300 mb-1">
-              Final Boss · {hud.bossZone ?? 'Levels 91–100'}
-            </div>
-            <div className="flex items-center justify-center gap-2 leading-tight">
-              <span className="text-2xl sm:text-3xl leading-none" aria-hidden="true">
-                {hud.bossIcon}
-              </span>
-              <span className="font-display text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-fuchsia-300 to-cyan-300">
-                {hud.bossName.toUpperCase()}
-              </span>
-            </div>
-            {hud.bossSpecialAttack && (
-              <div className="mt-1 text-xs sm:text-sm font-bold text-amber-100/90">
-                Special: {hud.bossSpecialAttack}
+            {/* Top accent crest line */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-8 top-0 h-1 rounded-b-full"
+              style={{
+                background: `linear-gradient(90deg, transparent, ${hud.bossAccentHex ?? '#FDE047'}, #FFFFFF, ${hud.bossAccentHex ?? '#FDE047'}, transparent)`,
+              }}
+            />
+            <div className="flex items-center justify-center gap-3">
+              <div
+                className="w-14 h-14 rounded-2xl border-2 border-amber-300/90 overflow-hidden shrink-0 shadow-lg"
+                style={{
+                  background: `radial-gradient(circle at 50% 35%, ${hud.bossAccentHex ?? '#A855F7'}88 0%, rgba(10,6,26,0.96) 80%)`,
+                }}
+              >
+                <img
+                  src={hud.bossPortraitUrl ?? spriteAssetUrl('bubble-king-hero.webp')}
+                  alt={hud.bossName}
+                  referrerPolicy="no-referrer"
+                  style={{ filter: hud.bossPortraitFilter ?? undefined }}
+                  className="w-full h-full object-contain scale-110"
+                />
               </div>
-            )}
+              <div className="text-left min-w-0">
+                <div className="text-[9.5px] sm:text-[10.5px] font-extrabold uppercase tracking-[0.22em] text-cyan-300 mb-0.5">
+                  Boss Encounter{hud.bossZone ? ` · ${hud.bossZone}` : ''}
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-bold leading-none text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-white to-cyan-200 truncate">
+                  {hud.bossName.toUpperCase()}
+                </div>
+                {(hud.bossSpecialAttack || hud.bossDefenseName) && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {hud.bossSpecialAttack && (
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-400/20 border border-amber-300/40 text-amber-100">
+                        ⚡ {hud.bossSpecialAttack}
+                      </span>
+                    )}
+                    {hud.bossDefenseName && (
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-cyan-400/20 border border-cyan-300/40 text-cyan-100">
+                        🛡 {hud.bossDefenseName}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

@@ -135,22 +135,31 @@ export function drawArticulatedBossLimbs(
   if (pass === 'back') {
     switch (personality) {
       case 'bubble_king': {
-        // Royal billowing purple-gold cape & fluttering collar frills
+        // Luminous royal-violet & gold energy mantle aura framing Bubble King's 3D red-gold cape
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         for (const side of [-1, 1]) {
-          const wave = Math.sin(time * 3.2 * speed + side * 0.9) * (10 + guard * 8);
-          ctx.save();
-          ctx.fillStyle = side === -1 ? 'rgba(126, 34, 206, 0.72)' : 'rgba(147, 51, 234, 0.72)';
-          ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';
-          ctx.lineWidth = 2.8;
+          const wave = Math.sin(time * 2.8 * speed + side * 0.9) * (9 + guard * 7);
+          const mantle = ctx.createRadialGradient(
+            side * r * 0.56,
+            r * 0.08,
+            6,
+            side * r * 0.62,
+            r * 0.14,
+            r * 0.68
+          );
+          mantle.addColorStop(0, 'rgba(250, 204, 21, 0.28)');
+          mantle.addColorStop(0.5, 'rgba(168, 85, 247, 0.22)');
+          mantle.addColorStop(1, 'rgba(126, 34, 206, 0)');
+          ctx.fillStyle = mantle;
           ctx.beginPath();
-          ctx.moveTo(side * r * 0.25, -r * 0.22);
-          ctx.quadraticCurveTo(side * (r * 0.98 + wave * 0.4), -r * 0.08, side * (r * 0.92 + wave), r * 0.56);
-          ctx.quadraticCurveTo(side * r * 0.55, r * 0.72 + Math.abs(wave) * 0.3, side * r * 0.14, r * 0.48);
+          ctx.moveTo(side * r * 0.22, -r * 0.28);
+          ctx.quadraticCurveTo(side * (r * 1.06 + wave * 0.4), -r * 0.06, side * (r * 0.98 + wave), r * 0.6);
+          ctx.quadraticCurveTo(side * r * 0.56, r * 0.78, side * r * 0.14, r * 0.5);
           ctx.closePath();
           ctx.fill();
-          ctx.stroke();
-          ctx.restore();
         }
+        ctx.restore();
         break;
       }
       case 'emberjaw':
@@ -403,234 +412,107 @@ export function drawArticulatedBossLimbs(
     return;
   }
 
-  // ===== FRONT ARTICULATED ARMS / CLAWS / FISTS / GAUNTLETS =====
-  // Every boss raises & pulls hands inward when threatened/guarding, winds up high while charging,
-  // punches down on attack, and flinches wide on hit!
+  // ===== FRONT ELEMENTAL ENERGY AURA GAUNTLETS & CHARGE RINGS =====
+  // Flank each boss's sculpted 3D hands with luminous elemental power cores & reactive rings
+  // so 100% of the high-detail 3D artwork stays crisp while still telegraphing guards, dodges & attacks!
   const chargeWindup = Math.max(0, Math.min(1, pose.chargeProgress ?? 0));
-  for (const side of [-1, 1]) {
-    const wave = Math.sin(time * 3.8 * speed + side * 1.15);
-    const baseShoulderX = side * r * 0.62;
-    const baseShoulderY = r * 0.06;
+  const powerColor =
+    personality === 'emberjaw'
+      ? '#FB923C'
+      : personality === 'pyrocore'
+      ? '#F87171'
+      : personality === 'voltix'
+      ? '#22D3EE'
+      : personality === 'glopzilla'
+      ? '#A3E635'
+      : personality === 'cryonix' || personality === 'colossus'
+      ? '#7DD3FC'
+      : personality === 'voidmancer'
+      ? '#E879F9'
+      : personality === 'tentaclaw' || personality === 'kraken'
+      ? '#38BDF8'
+      : personality === 'gravok'
+      ? '#FBBF24'
+      : personality === 'nebulord' || personality === 'sentinel'
+      ? '#F0ABFC'
+      : '#FDE047';
 
-    // Reactive target position for each hand/claw
+  for (const side of [-1, 1]) {
+    const wave = Math.sin(time * 3.6 * speed + side * 1.15);
+    const baseShoulderX = side * r * 0.72;
+    const baseShoulderY = r * 0.08;
+
     const handX =
       baseShoulderX +
-      side * (r * (0.28 + hitJolt * 0.32 - chargeWindup * 0.36) - guard * r * 0.48) +
-      pose.aimX * 14 +
-      wave * 6;
+      side * (r * (0.28 + hitJolt * 0.24 - chargeWindup * 0.28) - guard * r * 0.34) +
+      pose.aimX * 10 +
+      wave * 5;
     const handY =
       baseShoulderY +
-      r * (0.12 - guard * 0.18 - chargeWindup * 0.46 + atkPulse * 0.48 - hitJolt * 0.26) +
-      Math.cos(time * 3.4 * speed + side) * 9;
+      r * (0.14 - guard * 0.16 - chargeWindup * 0.36 + atkPulse * 0.38 - hitJolt * 0.18) +
+      Math.cos(time * 3.2 * speed + side) * 7;
 
-    const handRot =
-      side * (0.25 - guard * 0.72 - chargeWindup * 0.58 + atkPulse * 0.55 + hitJolt * 0.65) +
-      wave * 0.12;
+    const intensity = Math.min(1, 0.36 + guard * 0.42 + chargeWindup * 0.56 + atkPulse * 0.48 + specPulse * 0.35);
+    const orbR = (15 + guard * 5 + chargeWindup * 8 + atkPulse * 6 + specPulse * 4) * (1 + Math.sin(time * 6 + side) * 0.08);
 
     ctx.save();
-    // Draw connecting articulated arm/tendril segment only for connected bosses
-    if (personality === 'glopzilla') {
-      ctx.strokeStyle = '#65A30D';
-      ctx.lineWidth = 14;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(baseShoulderX * 0.78, baseShoulderY - 6);
-      ctx.quadraticCurveTo(
-        (baseShoulderX + handX) * 0.5 + side * 16,
-        (baseShoulderY + handY) * 0.5 + wave * 12,
-        handX,
-        handY
-      );
-      ctx.stroke();
-    } else if (personality === 'tentaclaw' || personality === 'kraken') {
-      ctx.strokeStyle = '#06B6D4';
-      ctx.lineWidth = 15;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(baseShoulderX * 0.74, baseShoulderY + 12);
-      ctx.quadraticCurveTo(
-        (baseShoulderX + handX) * 0.5 + side * 20,
-        (baseShoulderY + handY) * 0.5 + 16 + wave * 10,
-        handX,
-        handY
-      );
-      ctx.stroke();
-    }
-
     ctx.translate(handX, handY);
-    ctx.rotate(handRot);
-    const scaleBoost = 1 + guard * 0.12 + chargeWindup * 0.18 + atkPulse * 0.2;
-    ctx.scale(scaleBoost, scaleBoost);
-    // Grounded soft contact shadow separates floating 3D hands from the sculpted torso
-    ctx.shadowColor = chargeWindup > 0.15 ? `${accentHex}CC` : 'rgba(10, 6, 22, 0.52)';
-    ctx.shadowBlur = chargeWindup > 0.15 ? 18 : 12;
-    ctx.shadowOffsetY = chargeWindup > 0.15 ? 0 : 6;
+    ctx.globalCompositeOperation = 'lighter';
 
-    // Custom sculpted hand / weapon silhouette per boss
-    if (personality === 'bubble_king') {
-      // Glossy royal jelly bubble-gloved hand with gold cuff
-      ctx.fillStyle = '#FDE047';
-      ctx.beginPath();
-      ctx.roundRect(-12, -14, 24, 10, 5);
-      ctx.fill();
-      const hg = ctx.createRadialGradient(-5, 0, 2, 0, 4, 18);
-      hg.addColorStop(0, '#F5D0FE');
-      hg.addColorStop(0.55, '#A855F7');
-      hg.addColorStop(1, '#581C87');
-      ctx.fillStyle = hg;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 4, 16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
-      ctx.beginPath();
-      ctx.ellipse(-5, -2, 5, 3, -0.5, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (personality === 'emberjaw' || personality === 'pyrocore') {
-      // Heavy snapping molten magma claw / cannon-fist
-      const cg = ctx.createRadialGradient(-4, -4, 3, 0, 2, 22);
-      cg.addColorStop(0, '#FEF08A');
-      cg.addColorStop(0.45, personality === 'pyrocore' ? '#EF4444' : '#F97316');
-      cg.addColorStop(1, '#1C1917');
-      ctx.fillStyle = cg;
-      ctx.strokeStyle = '#FDE047';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 17, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Snapping pincer spikes
-      ctx.fillStyle = '#292524';
-      for (const s of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(s * 9, 8);
-        ctx.lineTo(s * 14, 24 - guard * 4);
-        ctx.lineTo(s * 2, 14);
-        ctx.closePath();
-        ctx.fill();
-      }
-    } else if (personality === 'voltix') {
-      // Hovering magnetic cyan servo-claw with crackling center core
-      ctx.fillStyle = '#0F172A';
-      ctx.strokeStyle = '#22D3EE';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(-14, -10);
-      ctx.lineTo(14, -10);
-      ctx.lineTo(18, 12);
-      ctx.lineTo(0, 20);
-      ctx.lineTo(-18, 12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = isHit ? '#FFFFFF' : '#67E8F9';
-      ctx.beginPath();
-      ctx.arc(0, 2, 7, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (personality === 'glopzilla') {
-      // Bouncy dripping toxic slime fist
-      const sg = ctx.createRadialGradient(-4, -4, 2, 0, 2, 19);
-      sg.addColorStop(0, '#ECFCCB');
-      sg.addColorStop(0.55, '#84CC16');
-      sg.addColorStop(1, '#365314');
-      ctx.fillStyle = sg;
-      ctx.strokeStyle = '#D9F99D';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(0, 0, 17, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else if (personality === 'cryonix' || personality === 'colossus') {
-      // Faceted hexagonal ice-crystal gauntlet
-      const ig = ctx.createLinearGradient(-16, -16, 16, 16);
-      ig.addColorStop(0, '#FFFFFF');
-      ig.addColorStop(0.5, '#7DD3FC');
-      ig.addColorStop(1, '#0369A1');
-      ctx.fillStyle = ig;
-      ctx.strokeStyle = '#FFFFFF';
+    // Soft elemental bloom behind the energy core
+    const bloom = ctx.createRadialGradient(0, 0, 1.5, 0, 0, orbR * 1.9);
+    bloom.addColorStop(0, `rgba(255, 255, 255, ${0.58 * intensity})`);
+    bloom.addColorStop(0.32, `${powerColor}${Math.round(intensity * 195).toString(16).padStart(2, '0')}`);
+    bloom.addColorStop(0.68, `${accentHex}${Math.round(intensity * 90).toString(16).padStart(2, '0')}`);
+    bloom.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = bloom;
+    ctx.beginPath();
+    ctx.arc(0, 0, orbR * 1.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tilted counter-rotating arcane/elemental energy ring
+    ctx.save();
+    ctx.rotate(time * (2.2 + charge * 1.4) * side);
+    ctx.strokeStyle = chargeWindup > 0.2 ? '#FEF08A' : powerColor;
+    ctx.globalAlpha = (0.42 + intensity * 0.48) * alpha;
+    ctx.lineWidth = 1.6 + chargeWindup * 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, orbR * 1.32, orbR * 0.46, 0.35 * side, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Orbiting spark mote riding the ring
+    const spAng = time * 4.8 * side + side * 1.1;
+    const sx = Math.cos(spAng) * orbR * 1.32;
+    const sy = Math.sin(spAng) * orbR * 0.46;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.2 + chargeWindup * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Crisp luminous core diamond/star
+    const coreS = 4.6 + intensity * 3.8;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.globalAlpha = (0.55 + intensity * 0.42) * alpha;
+    ctx.beginPath();
+    ctx.moveTo(0, -coreS);
+    ctx.lineTo(coreS * 0.42, -coreS * 0.42);
+    ctx.lineTo(coreS, 0);
+    ctx.lineTo(coreS * 0.42, coreS * 0.42);
+    ctx.lineTo(0, coreS);
+    ctx.lineTo(-coreS * 0.42, coreS * 0.42);
+    ctx.lineTo(-coreS, 0);
+    ctx.lineTo(-coreS * 0.42, -coreS * 0.42);
+    ctx.closePath();
+    ctx.fill();
+
+    // Expanding guard/attack shock ring when reacting to player shot
+    if (guard > 0.28 || atkPulse > 0.2 || chargeWindup > 0.25) {
+      ctx.strokeStyle = guard > atkPulse ? `${powerColor}` : '#FEF08A';
+      ctx.globalAlpha = Math.max(guard * 0.65, atkPulse * 0.8, chargeWindup * 0.72) * alpha;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      for (let k = 0; k < 6; k++) {
-        const a = (k * Math.PI * 2) / 6;
-        const px = Math.cos(a) * 19;
-        const py = Math.sin(a) * 19;
-        if (k === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else if (personality === 'voidmancer') {
-      // Levitating spectral hand clutching a glowing magenta void orb
-      const og = ctx.createRadialGradient(0, 0, 2, 0, 0, 19);
-      og.addColorStop(0, '#FFFFFF');
-      og.addColorStop(0.35, '#F0ABFC');
-      og.addColorStop(0.8, '#9333EA');
-      og.addColorStop(1, 'rgba(88,28,135,0)');
-      ctx.fillStyle = og;
-      ctx.beginPath();
-      ctx.arc(0, 0, 19 + guard * 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#E879F9';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 13, time * 5, time * 5 + Math.PI * 1.4);
-      ctx.stroke();
-    } else if (personality === 'tentaclaw' || personality === 'kraken') {
-      // Snapping aqua crab-like tentacle pincer
-      ctx.fillStyle = '#0E7490';
-      ctx.strokeStyle = '#A5F3FC';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#C084FC';
-      ctx.beginPath();
-      ctx.arc(-6, 4, 4, 0, Math.PI * 2);
-      ctx.arc(6, 4, 4, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (personality === 'gravok') {
-      // Massive heavy carved stone boulder fist with amber gravity core
-      ctx.fillStyle = '#57534E';
-      ctx.strokeStyle = '#F59E0B';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(-21, -18, 42, 36, 10);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = isHit ? '#FFFFFF' : '#FBBF24';
-      ctx.beginPath();
-      ctx.arc(0, 0, 7.5 + guard * 2, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Nebulord / Sentinel: prismatic star-gauntlet with orbiting mini-ring
-      const ng = ctx.createRadialGradient(-4, -4, 2, 0, 0, 18);
-      ng.addColorStop(0, '#FFFFFF');
-      ng.addColorStop(0.45, '#E879F9');
-      ng.addColorStop(1, '#312E81');
-      ctx.fillStyle = ng;
-      ctx.strokeStyle = '#7DD3FC';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = '#FDE047';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 22, 8, time * 3 * side, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    // Subtle defensive energy ripple across hands when bracing against an incoming shot!
-    if (guard > 0.28 || atkPulse > 0.2) {
-      ctx.strokeStyle = guard > atkPulse ? `${accentHex}DD` : '#FEF08AEE';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, 22 + guard * 7, 0, Math.PI * 2);
+      ctx.arc(0, 0, orbR * (1.28 + guard * 0.35 + atkPulse * 0.45), 0, Math.PI * 2);
       ctx.stroke();
     }
 
