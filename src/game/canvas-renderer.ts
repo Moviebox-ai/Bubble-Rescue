@@ -1472,15 +1472,39 @@ export class CanvasRenderer {
     const rx = profile?.ringRadiusX ?? BOSS_SHIELD_RING_RADIUS;
     const ry = profile?.ringRadiusY ?? BOSS_SHIELD_RING_RADIUS * 0.9;
 
+    const effectiveTrackColor = boss.accentHex || trackColor;
+
     // 1. Unique energy track & structural barrier behind each boss's protective bubbles
     ctx.save();
-    if (formation === 'front_arc') {
-      // Emberjaw: curved molten firewall gate directly beneath the boss
+    if (formation === 'orbit_ring') {
+      // Bubble King: solid royal gilded crown-band halo with diamond node studs
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.36)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.ellipse(boss.x, boss.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(boss.x, boss.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `${effectiveTrackColor}88`;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 14]);
+      ctx.lineDashOffset = -time * 16;
+      ctx.beginPath();
+      ctx.ellipse(boss.x, boss.y, rx + 7, ry + 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (formation === 'front_arc') {
+      // Emberjaw: curved molten firewall gate directly beneath the boss with flickering flame tongues
       const sway = profile ? Math.sin(shieldTime * profile.swaySpeed) * profile.swayAmp : 0;
       const startA = Math.PI / 2 - Math.PI * 0.38 + sway;
       const endA = Math.PI / 2 + Math.PI * 0.38 + sway;
-      ctx.strokeStyle = 'rgba(251, 146, 60, 0.45)';
-      ctx.lineWidth = 10;
+      ctx.strokeStyle = 'rgba(234, 88, 12, 0.52)';
+      ctx.lineWidth = 12;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.ellipse(boss.x, boss.y, rx, ry, 0, startA, endA);
@@ -1489,28 +1513,49 @@ export class CanvasRenderer {
       ctx.strokeStyle = '#FEF08A';
       ctx.lineWidth = 2.6;
       ctx.setLineDash([14, 10]);
-      ctx.lineDashOffset = -time * 42;
+      ctx.lineDashOffset = -time * 48;
       ctx.beginPath();
       ctx.ellipse(boss.x, boss.y, rx, ry, 0, startA, endA);
       ctx.stroke();
       ctx.setLineDash([]);
     } else if (formation === 'dual_rings' && profile) {
       // Voltix: twin counter-rotating magnetic dynamo tracks
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([10, 9]);
-      ctx.lineDashOffset = time * 26;
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.58)';
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([10, 8]);
+      ctx.lineDashOffset = time * 30;
       ctx.beginPath();
       ctx.ellipse(boss.x, boss.y, profile.ringRadiusX, profile.ringRadiusY, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
       ctx.lineWidth = 2.4;
-      ctx.lineDashOffset = -time * 38;
+      ctx.setLineDash([6, 10]);
+      ctx.lineDashOffset = -time * 44;
       ctx.beginPath();
       ctx.ellipse(boss.x, boss.y, profile.innerRadiusX, profile.innerRadiusY, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (formation === 'breathing_lobes') {
+      // Glopzilla: pulsing organic scalloped toxic-slime membrane ring
+      ctx.strokeStyle = 'rgba(132, 204, 22, 0.52)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      const segs = 72;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const wobble = Math.sin(a * 7 + time * 3.4) * 7;
+        const px = boss.x + Math.cos(a) * (rx + wobble);
+        const py = boss.y + Math.sin(a) * (ry + wobble * 0.85);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ECFCCB';
+      ctx.lineWidth = 2;
+      ctx.stroke();
     } else if (formation === 'hex_prism') {
       // Cryonix: crisp faceted hexagonal ice fortress wall connecting all 6 crystal vertices
       const sorted = this.shieldSortScratch;
@@ -1518,8 +1563,9 @@ export class CanvasRenderer {
       for (let i = 0; i < shieldBubbles.length; i++) sorted.push(shieldBubbles[i]);
       sorted.sort((a, b) => a.slot - b.slot);
       if (sorted.length >= 2) {
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
-        ctx.lineWidth = 6;
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.68)';
+        ctx.lineWidth = 7;
+        ctx.lineJoin = 'miter';
         ctx.beginPath();
         sorted.forEach((b, idx) => {
           const p = getBossShieldBubblePos(boss.x, boss.y, b, ringRotation, profile, shieldTime);
@@ -1529,14 +1575,58 @@ export class CanvasRenderer {
         ctx.closePath();
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.lineWidth = 2;
         ctx.stroke();
+      }
+    } else if (formation === 'phase_ring') {
+      // Voidmancer: double counter-rotating portal rune circles (no shared solid ring with Bubble King)
+      ctx.strokeStyle = 'rgba(217, 70, 239, 0.45)';
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([6, 14]);
+      ctx.lineDashOffset = -time * 38;
+      ctx.beginPath();
+      ctx.ellipse(boss.x, boss.y, rx + 4, ry + 3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(240, 171, 252, 0.62)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([14, 20]);
+      ctx.lineDashOffset = time * 26;
+      ctx.beginPath();
+      ctx.ellipse(boss.x, boss.y, rx - 4, ry - 3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (formation === 'heavy_plates') {
+      // Gravok: angular forged-stone & amber runic bastion track
+      const sorted = this.shieldSortScratch;
+      sorted.length = 0;
+      for (let i = 0; i < shieldBubbles.length; i++) sorted.push(shieldBubbles[i]);
+      sorted.sort((a, b) => a.slot - b.slot);
+      if (sorted.length >= 2) {
+        ctx.strokeStyle = 'rgba(87, 83, 78, 0.85)';
+        ctx.lineWidth = 10;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        sorted.forEach((b, idx) => {
+          const p = getBossShieldBubblePos(boss.x, boss.y, b, ringRotation, profile, shieldTime);
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([12, 8]);
+        ctx.lineDashOffset = -time * 22;
+        ctx.stroke();
+        ctx.setLineDash([]);
       }
     } else if (formation === 'figure_eight' && profile) {
       // Pyrocore: glowing crimson-gold infinity ribbon (∞) sweeping cleanly beneath the boss
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.42)';
-      ctx.lineWidth = 8;
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+      ctx.lineWidth = 9;
       ctx.beginPath();
       for (let i = 0; i <= 72; i++) {
         const t = (i / 72) * Math.PI * 2;
@@ -1548,7 +1638,7 @@ export class CanvasRenderer {
       ctx.stroke();
 
       ctx.strokeStyle = '#FCD34D';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.setLineDash([12, 10]);
       ctx.lineDashOffset = -time * 54;
       ctx.stroke();
@@ -1562,8 +1652,8 @@ export class CanvasRenderer {
         if (armBubbles.length === 0) continue;
         const baseX = boss.x + (arm === 0 ? -52 : 52);
         const baseY = boss.y + 18;
-        ctx.strokeStyle = arm === 0 ? 'rgba(6, 182, 212, 0.72)' : 'rgba(139, 92, 246, 0.72)';
-        ctx.lineWidth = 11;
+        ctx.strokeStyle = arm === 0 ? 'rgba(6, 182, 212, 0.78)' : 'rgba(139, 92, 246, 0.78)';
+        ctx.lineWidth = 12;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.beginPath();
@@ -1574,9 +1664,11 @@ export class CanvasRenderer {
         }
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.75)';
         ctx.lineWidth = 2.6;
+        ctx.setLineDash([4, 12]);
         ctx.stroke();
+        ctx.setLineDash([]);
       }
     } else if (formation === 'galactic_layers' && profile) {
       // Nebulord: rainbow outer halo + tilted golden Saturn ring + inner star ring
@@ -1586,23 +1678,23 @@ export class CanvasRenderer {
         boss.x + profile.ringRadiusX,
         boss.y
       );
-      prismGrad.addColorStop(0, 'rgba(99, 102, 241, 0.75)');
-      prismGrad.addColorStop(0.35, 'rgba(232, 121, 249, 0.78)');
-      prismGrad.addColorStop(0.7, 'rgba(56, 189, 248, 0.78)');
-      prismGrad.addColorStop(1, 'rgba(253, 224, 71, 0.78)');
+      prismGrad.addColorStop(0, 'rgba(99, 102, 241, 0.78)');
+      prismGrad.addColorStop(0.35, 'rgba(232, 121, 249, 0.82)');
+      prismGrad.addColorStop(0.7, 'rgba(56, 189, 248, 0.82)');
+      prismGrad.addColorStop(1, 'rgba(253, 224, 71, 0.82)');
       ctx.strokeStyle = prismGrad;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
       ctx.ellipse(boss.x, boss.y, profile.ringRadiusX, profile.ringRadiusY, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.52)';
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.56)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.ellipse(boss.x, boss.y, profile.ringRadiusX + 12, profile.ringRadiusY * 0.44, -0.28, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.6)';
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
       ctx.lineWidth = 2.2;
       ctx.setLineDash([8, 8]);
       ctx.lineDashOffset = time * 30;
@@ -1610,23 +1702,12 @@ export class CanvasRenderer {
       ctx.ellipse(boss.x, boss.y, profile.innerRadiusX, profile.innerRadiusY, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-    } else {
-      // Orbit ring (Bubble King), Breathing lobes (Glopzilla), Phase ring (Voidmancer), Heavy plates (Gravok)
-      ctx.strokeStyle = `${trackColor}77`;
-      ctx.lineWidth = formation === 'heavy_plates' ? 4.5 : formation === 'breathing_lobes' ? 5 : 3;
-      ctx.setLineDash(formation === 'heavy_plates' ? [20, 12] : [12, 10]);
-      ctx.lineDashOffset = -time * (formation === 'phase_ring' ? 32 : 18);
-      ctx.beginPath();
-      ctx.ellipse(boss.x, boss.y, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
     }
 
-    // 2. Connector effects between shield bubbles (slime webs, lightning chains, rune arcs)
+    // 2. Connector effects between shield bubbles (unique per boss!)
     if (formation === 'dual_rings' || formation === 'galactic_layers') {
-      // Connect paired inner/outer bubbles with lightning arcs or star beams
-      ctx.strokeStyle = formation === 'dual_rings' ? 'rgba(125, 211, 252, 0.78)' : 'rgba(253, 224, 71, 0.42)';
-      ctx.lineWidth = formation === 'dual_rings' ? 2.4 : 1.6;
+      ctx.strokeStyle = formation === 'dual_rings' ? 'rgba(125, 211, 252, 0.82)' : 'rgba(253, 224, 71, 0.48)';
+      ctx.lineWidth = formation === 'dual_rings' ? 2.6 : 1.8;
       for (const outer of shieldBubbles) {
         if (outer.ringLayer !== 'outer') continue;
         const inner = shieldBubbles.find((b) => b.ringLayer === 'inner' && b.groupIndex === outer.groupIndex);
@@ -1636,18 +1717,21 @@ export class CanvasRenderer {
         ctx.beginPath();
         ctx.moveTo(p1.x, p1.y);
         if (formation === 'dual_rings') {
-          const mx = (p1.x + p2.x) * 0.5 + Math.sin(time * 32 + outer.id) * 7;
-          const my = (p1.y + p2.y) * 0.5 + Math.cos(time * 28 + outer.id) * 7;
+          const mx = (p1.x + p2.x) * 0.5 + Math.sin(time * 32 + outer.id) * 8;
+          const my = (p1.y + p2.y) * 0.5 + Math.cos(time * 28 + outer.id) * 8;
           ctx.lineTo(mx, my);
         }
         ctx.lineTo(p2.x, p2.y);
         ctx.stroke();
       }
     } else if (formation === 'breathing_lobes') {
-      // Glopzilla: thick stretchy neon-green slime goo connecting neighbors
-      const sorted = [...shieldBubbles].sort((a, b) => a.slot - b.slot);
-      ctx.strokeStyle = 'rgba(163, 230, 53, 0.55)';
-      ctx.lineWidth = 7;
+      // Glopzilla: thick stretchy neon-green slime bridges curving between neighbors
+      const sorted = this.shieldSortScratch;
+      sorted.length = 0;
+      for (let i = 0; i < shieldBubbles.length; i++) sorted.push(shieldBubbles[i]);
+      sorted.sort((a, b) => a.slot - b.slot);
+      ctx.strokeStyle = 'rgba(163, 230, 53, 0.58)';
+      ctx.lineWidth = 6.5;
       ctx.lineCap = 'round';
       for (let i = 0; i < sorted.length; i++) {
         const a = sorted[i];
@@ -1655,39 +1739,45 @@ export class CanvasRenderer {
         const pa = getBossShieldBubblePos(boss.x, boss.y, a, ringRotation, profile, shieldTime);
         const pb = getBossShieldBubblePos(boss.x, boss.y, b, ringRotation, profile, shieldTime);
         if (Math.hypot(pb.x - pa.x, pb.y - pa.y) <= rx * 1.45) {
+          const mx = (pa.x + pb.x) * 0.5;
+          const my = (pa.y + pb.y) * 0.5 + Math.sin(time * 4 + i) * 6;
           ctx.beginPath();
           ctx.moveTo(pa.x, pa.y);
-          ctx.quadraticCurveTo(boss.x, boss.y, pb.x, pb.y);
+          ctx.quadraticCurveTo(mx, my, pb.x, pb.y);
           ctx.stroke();
         }
       }
-    } else if (formation === 'orbit_ring' || formation === 'phase_ring') {
-      const sorted = [...shieldBubbles].sort((a, b) => a.angle - b.angle);
-      ctx.strokeStyle = formation === 'phase_ring' ? 'rgba(232, 121, 249, 0.44)' : 'rgba(253, 224, 71, 0.44)';
-      ctx.lineWidth = 2.4;
+    } else if (formation === 'phase_ring') {
+      // Voidmancer: arcane glowing link only between currently SOLID phased-in bubbles
+      const sorted = this.shieldSortScratch;
+      sorted.length = 0;
+      for (let i = 0; i < shieldBubbles.length; i++) sorted.push(shieldBubbles[i]);
+      sorted.sort((a, b) => a.angle - b.angle);
+      ctx.strokeStyle = 'rgba(232, 121, 249, 0.55)';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 7]);
+      ctx.lineDashOffset = -time * 36;
       for (let i = 0; i < sorted.length; i++) {
         const a = sorted[i];
-        const b = sorted[(i + 1) % sorted.length];
+        const b = sorted[(i + 2) % sorted.length];
         if (
-          formation === 'phase_ring' &&
-          (isBossShieldBubblePhased(a, profile, shieldTime) ||
-            isBossShieldBubblePhased(b, profile, shieldTime))
+          isBossShieldBubblePhased(a, profile, shieldTime) ||
+          isBossShieldBubblePhased(b, profile, shieldTime)
         ) {
           continue;
         }
         const pa = getBossShieldBubblePos(boss.x, boss.y, a, ringRotation, profile, shieldTime);
         const pb = getBossShieldBubblePos(boss.x, boss.y, b, ringRotation, profile, shieldTime);
-        if (Math.hypot(pb.x - pa.x, pb.y - pa.y) <= rx * 1.28) {
-          ctx.beginPath();
-          ctx.moveTo(pa.x, pa.y);
-          ctx.lineTo(pb.x, pb.y);
-          ctx.stroke();
-        }
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
       }
+      ctx.setLineDash([]);
     }
     ctx.restore();
 
-    // 3. Render each protective bubble with formation-specific armor, phasing, wobble, & multi-stage cracks
+    // 3. Render each protective bubble with formation-specific armor shell, phasing, wobble, & themed HP pips
     for (const bubble of shieldBubbles) {
       const pos = getBossShieldBubblePos(boss.x, boss.y, bubble, ringRotation, profile, shieldTime);
       const phased = isBossShieldBubblePhased(bubble, profile, shieldTime);
@@ -1703,30 +1793,38 @@ export class CanvasRenderer {
         ctx.globalAlpha = 0.28;
       }
 
-      // Soft drop shadow so each shield bubble floats clearly in front of the boss
+      // Soft drop shadow so each shield bubble floats clearly outside the boss
       ctx.fillStyle = 'rgba(12, 10, 28, 0.34)';
       ctx.beginPath();
       ctx.arc(2, 5, r + 1, 0, Math.PI * 2);
       ctx.fill();
 
       // Formation-tinted protective aura halo
-      const shieldRim = ctx.createRadialGradient(0, 0, r * 0.68, 0, 0, r + 6);
+      const shieldRim = ctx.createRadialGradient(0, 0, r * 0.68, 0, 0, r + 7);
       shieldRim.addColorStop(0, 'rgba(255, 255, 255, 0)');
       shieldRim.addColorStop(
         0.72,
-        bubble.cracked ? 'rgba(255, 190, 120, 0.62)' : `${trackColor}99`
+        bubble.cracked ? 'rgba(255, 190, 120, 0.62)' : `${effectiveTrackColor}99`
       );
       shieldRim.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = shieldRim;
       ctx.beginPath();
-      ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
+      ctx.arc(0, 0, r + 7, 0, Math.PI * 2);
       ctx.fill();
 
-      // Gravok: chunky octagonal stone monolith backing behind each giant shield plate
+      // ---- UNIQUE BACK ARMOR SHELLS ----
       if (formation === 'heavy_plates') {
+        // Gravok: chunky carved octagonal stone monolith slab (fixes 4-HP slab color!)
         ctx.save();
-        ctx.fillStyle = bubble.hp === 3 ? '#57534E' : bubble.hp === 2 ? '#78716C' : '#92400E';
-        ctx.strokeStyle = '#F59E0B';
+        ctx.fillStyle =
+          bubble.hp >= 4
+            ? '#44403C'
+            : bubble.hp === 3
+            ? '#57534E'
+            : bubble.hp === 2
+            ? '#78716C'
+            : '#92400E';
+        ctx.strokeStyle = bubble.hp === 1 ? '#FEF08A' : '#F59E0B';
         ctx.lineWidth = 3;
         ctx.beginPath();
         for (let k = 0; k < 8; k++) {
@@ -1740,25 +1838,126 @@ export class CanvasRenderer {
         ctx.fill();
         ctx.stroke();
         ctx.restore();
+      } else if (formation === 'front_arc') {
+        // Emberjaw: flickering molten flame collar & upward licks
+        const f = Math.sin(time * 14 + bubble.id) * 2.5;
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.82)';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.68, -r * 0.35);
+        ctx.lineTo(-r * 0.38, -r - 7 - f);
+        ctx.lineTo(0, -r * 0.65);
+        ctx.lineTo(r * 0.38, -r - 8 + f);
+        ctx.lineTo(r * 0.68, -r * 0.35);
+        ctx.closePath();
+        ctx.fill();
+      } else if (formation === 'breathing_lobes') {
+        // Glopzilla: dripping slime droplet dangling underneath each bubble
+        const dripLen = 5 + Math.sin(time * 5 + bubble.id * 1.4) * 3;
+        ctx.fillStyle = '#84CC16';
+        ctx.beginPath();
+        ctx.moveTo(-5, r * 0.65);
+        ctx.quadraticCurveTo(0, r + dripLen + 6, 5, r * 0.65);
+        ctx.closePath();
+        ctx.fill();
+      } else if (formation === 'phase_ring') {
+        // Voidmancer: swirling magenta portal halo behind every bubble
+        ctx.save();
+        ctx.rotate(time * (phased ? 1.5 : 3.4) + bubble.id);
+        ctx.strokeStyle = phased ? 'rgba(245, 208, 254, 0.7)' : '#E879F9';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 5.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
       }
 
       // Reuse the game's high-gloss 3D bubble renderer at exact shield radius
       this.drawGlossyBubble(ctx, 0, 0, r, bubble.color, skin, showSymbols, time, undefined, bubble.cracked);
 
-      // Cryonix: faceted icy diamond rim overlay
-      if (formation === 'hex_prism') {
-        ctx.strokeStyle = bubble.cracked ? 'rgba(255, 244, 214, 0.92)' : 'rgba(224, 242, 254, 0.9)';
-        ctx.lineWidth = 2.4;
+      // ---- UNIQUE FRONT ARMOR OVERLAYS ----
+      if (formation === 'orbit_ring') {
+        // Bubble King: tiny gilded royal 3-point crown perched atop each shield bubble
+        const cy = -r - 1;
+        ctx.fillStyle = '#FACC15';
+        ctx.strokeStyle = '#713F12';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-7, cy + 2);
+        ctx.lineTo(-8, cy - 5);
+        ctx.lineTo(-3, cy - 1);
+        ctx.lineTo(0, cy - 7);
+        ctx.lineTo(3, cy - 1);
+        ctx.lineTo(8, cy - 5);
+        ctx.lineTo(7, cy + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (formation === 'hex_prism') {
+        // Cryonix: faceted icy snowflake crystal armor rim with 6 tiny spikes
+        ctx.strokeStyle = bubble.cracked ? 'rgba(255, 244, 214, 0.92)' : 'rgba(224, 242, 254, 0.95)';
+        ctx.lineWidth = 2.3;
         ctx.beginPath();
         for (let k = 0; k < 6; k++) {
           const a = (k * Math.PI * 2) / 6 + Math.PI / 6;
-          const vx = Math.cos(a) * (r + 3.5);
-          const vy = Math.sin(a) * (r + 3.5);
+          const vx = Math.cos(a) * (r + 3.2);
+          const vy = Math.sin(a) * (r + 3.2);
           if (k === 0) ctx.moveTo(vx, vy);
           else ctx.lineTo(vx, vy);
         }
         ctx.closePath();
         ctx.stroke();
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI * 2) / 6 + Math.PI / 6;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (r + 2.5), Math.sin(a) * (r + 2.5));
+          ctx.lineTo(Math.cos(a) * (r + 7.5), Math.sin(a) * (r + 7.5));
+          ctx.stroke();
+        }
+      } else if (formation === 'dual_rings') {
+        // Voltix: twin spinning electric coil brackets framing every bubble
+        ctx.save();
+        ctx.rotate(time * 3.2 + bubble.id);
+        ctx.strokeStyle = '#67E8F9';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 4.5, -0.55, 0.55);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 4.5, Math.PI - 0.55, Math.PI + 0.55);
+        ctx.stroke();
+        ctx.restore();
+      } else if (formation === 'spiral_arms') {
+        // Tentaclaw: subtle swirling aqua whirlpool arc wrapping each pearl shield bubble
+        ctx.save();
+        ctx.rotate(-time * 2.8 + bubble.id);
+        ctx.strokeStyle = 'rgba(165, 243, 252, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 4, 0, Math.PI * 1.15);
+        ctx.stroke();
+        ctx.restore();
+      } else if (formation === 'figure_eight') {
+        // Pyrocore: counter-spinning crimson-gold containment reticle
+        ctx.save();
+        ctx.rotate(time * 4.2 + bubble.id);
+        ctx.strokeStyle = '#FCD34D';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r + 5, r * 0.55, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (formation === 'galactic_layers') {
+        // Nebulord: tilted golden Saturn ring + mini star glint around every cosmic bubble
+        ctx.save();
+        ctx.rotate(-0.45 + Math.sin(time * 1.5 + bubble.id) * 0.15);
+        ctx.strokeStyle = '#FDE047';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r + 6.5, r * 0.36, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // Clear fracture lines when damaged/cracked (heavier cracks for 1-HP Gravok plates)
@@ -1788,7 +1987,7 @@ export class CanvasRenderer {
         ? 'rgba(245, 208, 254, 0.95)'
         : bubble.cracked
         ? 'rgba(255, 240, 180, 0.92)'
-        : `${trackColor}DD`;
+        : `${effectiveTrackColor}DD`;
       ctx.lineWidth = phased ? 2.2 : bubble.cracked ? 2.1 : 1.8;
       if (phased) ctx.setLineDash([5, 5]);
       ctx.beginPath();
@@ -1796,15 +1995,18 @@ export class CanvasRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Gravok: tiny amber HP pips below 3-HP monolith plates so durability is obvious
+      // Themed durability HP pips below every 3+ HP shield bubble
       if (bubble.maxHp >= 3 && !phased) {
-        const pipGap = 8;
+        const pipGap = 6.5;
         const startX = -((bubble.maxHp - 1) * pipGap) / 2;
         for (let h = 0; h < bubble.maxHp; h++) {
-          ctx.fillStyle = h < bubble.hp ? '#FBBF24' : 'rgba(15, 23, 42, 0.65)';
+          ctx.fillStyle = h < bubble.hp ? effectiveTrackColor : 'rgba(15, 23, 42, 0.7)';
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+          ctx.lineWidth = 0.8;
           ctx.beginPath();
-          ctx.arc(startX + h * pipGap, r - 3, 2.7, 0, Math.PI * 2);
+          ctx.arc(startX + h * pipGap, r - 2.5, 2.3, 0, Math.PI * 2);
           ctx.fill();
+          ctx.stroke();
         }
       }
 
