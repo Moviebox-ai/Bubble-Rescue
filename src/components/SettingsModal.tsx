@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink, Eye, Globe, Music, RotateCcw, Shield, Volume2, X } from 'lucide-react';
+import { ExternalLink, Eye, Globe, Music, RotateCcw, Volume2, X } from 'lucide-react';
 import { SaveData } from '../game/types';
 import { Translations } from '../i18n/translations';
 import { useDialogFocus } from './GameHudOverlays';
@@ -12,7 +12,6 @@ interface SettingsModalProps {
   onToggleSound: () => void;
   onToggleMusic: () => void;
   onToggleSymbols: () => void;
-  onTogglePersonalizedAds: () => void;
   onCycleLanguage: () => void;
   onResetProgress: () => void;
   onClose: () => void;
@@ -24,7 +23,6 @@ export function SettingsModal({
   onToggleSound,
   onToggleMusic,
   onToggleSymbols,
-  onTogglePersonalizedAds,
   onCycleLanguage,
   onResetProgress,
   onClose,
@@ -34,7 +32,6 @@ export function SettingsModal({
   const langPref = save.settings.language ?? 'auto';
   const langLabel =
     langPref === 'hi' ? t.languageHi : langPref === 'en' ? t.languageEn : t.languageAuto;
-  const personalizedAdsOn = Boolean(save.settings.personalizedAdsConsent);
 
   return (
     <div
@@ -122,23 +119,6 @@ export function SettingsModal({
               }`}
             >
               {save.settings.colorblindSymbols ? t.on : t.off}
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 py-1">
-            <div className="flex items-center gap-2.5 font-bold text-amber-950">
-              <Shield className="w-5 h-5 text-teal-700" />
-              {t.personalizedAds}
-            </div>
-            <button
-              type="button"
-              onClick={onTogglePersonalizedAds}
-              aria-pressed={personalizedAdsOn}
-              className={`btn-toy px-4 py-1.5 text-sm min-w-[78px] ${
-                personalizedAdsOn ? 'btn-primary-green' : 'btn-cream'
-              }`}
-            >
-              {personalizedAdsOn ? t.on : t.off}
             </button>
           </div>
 

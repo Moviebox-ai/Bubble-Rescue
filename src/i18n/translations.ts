@@ -15,7 +15,6 @@ export interface Translations {
   soundEffects: string;
   backgroundMusic: string;
   bubbleSymbols: string;
-  personalizedAds: string;
   privacyPolicy: string;
   on: string;
   off: string;
@@ -83,7 +82,6 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     soundEffects: 'Sound Effects',
     backgroundMusic: 'Background Music',
     bubbleSymbols: 'Bubble Symbols',
-    personalizedAds: 'Personalized Ads',
     privacyPolicy: 'Privacy Policy',
     on: 'On',
     off: 'Off',
@@ -152,7 +150,6 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     soundEffects: 'साउंड इफेक्ट्स',
     backgroundMusic: 'बैकग्राउंड म्यूज़िक',
     bubbleSymbols: 'बबल सिंबल',
-    personalizedAds: 'पर्सनलाइज़्ड विज्ञापन',
     privacyPolicy: 'प्राइवेसी पॉलिसी',
     on: 'चालू',
     off: 'बंद',

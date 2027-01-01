@@ -804,21 +804,6 @@ export default function App() {
     });
   }, [commitSave]);
 
-  const handleTogglePersonalizedAds = useCallback(() => {
-    const prev = saveRef.current;
-    const nextConsent = !prev.settings.personalizedAdsConsent;
-    const next: SaveData = {
-      ...prev,
-      settings: {
-        ...prev.settings,
-        personalizedAdsConsent: nextConsent,
-      },
-    };
-    commitSave(next);
-    monetizationService.setPrivacyConsent(nextConsent);
-    audioRef.current?.playClick();
-  }, [commitSave]);
-
   const handleBuyOrEquipSkin = useCallback(
     (skinId: BubbleSkinId) => {
       const def = BUBBLE_SKINS.find((s) => s.id === skinId);
@@ -1112,7 +1097,6 @@ export default function App() {
           onToggleSound={handleToggleSound}
           onToggleMusic={handleToggleMusic}
           onToggleSymbols={handleToggleSymbols}
-          onTogglePersonalizedAds={handleTogglePersonalizedAds}
           onCycleLanguage={handleCycleLanguage}
           onResetProgress={handleResetProgress}
           onClose={() => {
