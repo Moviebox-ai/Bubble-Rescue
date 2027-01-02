@@ -13,7 +13,13 @@ import {
   resolveAppLanguage,
 } from '../i18n/translations';
 import { AudioManager, shouldPlayBackgroundMusic } from './audio-manager';
-import { addBonusCoins, getWinStreakBonus, hydrateSaveFromStorage } from './save-manager';
+import {
+  addBonusCoins,
+  getWinStreakBonus,
+  hydrateSaveFromStorage,
+  markTutorialDone,
+  updateEndlessHighScore,
+} from './save-manager';
 import {
   applyClearToCells,
   calculateShotScore,
@@ -646,12 +652,18 @@ test('all power-ups start locked until unlocked via rewarded ad and obey ad poli
   assert.equal(refilled.unlockedPowerUps.filter((id) => id === 'lightning').length, 1);
   assert.equal(refilled.powerUps.lightning, unlocked.powerUps.lightning + 1);
 
-  // Interstitial policy checks (every 2 levels, Level 1 grace only)
-  assert.equal(monetizationService.shouldShowInterstitial(2, true), false);
-  assert.equal(monetizationService.shouldShowInterstitial(1, false), false);
-  assert.equal(monetizationService.shouldShowInterstitial(2, false, 1), false);
-  assert.equal(monetizationService.shouldShowInterstitial(2, false, 2), true);
-  assert.equal(monetizationService.shouldShowInterstitial(2, false), true);
+  // Interstitial policy checks: none in L1-2, none in first 2 min, >= 90s cooldown
+  const t0 = 1_000_000;
+  monetizationService.resetInterstitialTimers(t0);
+  assert.equal(monetizationService.shouldShowInterstitial(2, true, 5, t0 + 180_000), false);
+  assert.equal(monetizationService.shouldShowInterstitial(1, false, 5, t0 + 180_000), false);
+  assert.equal(monetizationService.shouldShowInterstitial(2, false, 1, t0 + 180_000), false);
+  assert.equal(monetizationService.shouldShowInterstitial(2, false, 2, t0 + 180_000), false);
+  assert.equal(monetizationService.shouldShowInterstitial(2, false, 3, t0 + 119_000), false);
+  assert.equal(monetizationService.shouldShowInterstitial(2, false, 3, t0 + 120_000), true);
+  monetizationService.markInterstitialShown(t0 + 120_000);
+  assert.equal(monetizationService.shouldShowInterstitial(2, false, 4, t0 + 120_000 + 89_000), false);
+  assert.equal(monetizationService.shouldShowInterstitial(2, false, 4, t0 + 120_000 + 90_000), true);
   monetizationService.markRewardedCompleted(10000);
   assert.equal(monetizationService.canShowRewardedNow(10500), false);
   assert.equal(monetizationService.canShowRewardedNow(12000), true);
@@ -1505,4 +1517,21 @@ test('addBonusCoins safely clamps amounts and getWinStreakBonus grants coins onl
   assert.equal(getWinStreakBonus(2).bonusCoinsPct, 15);
   assert.equal(getWinStreakBonus(3).bonusCoinsPct, 25);
   assert.equal(getWinStreakBonus(5).bonusCoinsPct, 50);
+});
+
+test('markTutorialDone and updateEndlessHighScore update save progress cleanly', () => {
+  const fresh = createDefaultSave('2027-01-02');
+  assert.equal(fresh.tutorialDone, false);
+  assert.equal(fresh.endlessHighScore, 0);
+
+  const afterTutorial = markTutorialDone(fresh);
+  assert.equal(afterTutorial.tutorialDone, true);
+  assert.equal(markTutorialDone(afterTutorial), afterTutorial);
+
+  const scored = updateEndlessHighScore(afterTutorial, 2450);
+  assert.equal(scored.endlessHighScore, 2450);
+  assert.ok(scored.highScore >= 2450);
+  // Lower score does not overwrite higher endless best
+  assert.equal(updateEndlessHighScore(scored, 1200).endlessHighScore, 2450);
+  assert.equal(updateEndlessHighScore(scored, -50).endlessHighScore, 2450);
 });

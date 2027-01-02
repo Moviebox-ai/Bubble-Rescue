@@ -83,6 +83,7 @@ interface GameplayHudProps {
   onToggleSound: () => void;
   onSwap: () => void;
   onUsePowerUp: (type: PowerUpType) => void;
+  onSkipTutorial?: () => void;
 }
 
 export function GameplayHud({
@@ -97,8 +98,9 @@ export function GameplayHud({
   onToggleSound,
   onSwap,
   onUsePowerUp,
+  onSkipTutorial,
 }: GameplayHudProps) {
-  const lowMoves = hud.movesLeft <= 5;
+  const lowMoves = !hud.endlessMode && hud.movesLeft <= 5;
   const visiblePowerUps = rewardedAdsAvailable
     ? POWER_UPS
     : POWER_UPS.filter((pu) => (hud.powerUpInventory[pu.id] ?? 0) > 0);
@@ -113,10 +115,10 @@ export function GameplayHud({
         <div className="pointer-events-auto game-hud-plate rounded-xl sm:rounded-2xl px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-3 shrink-0">
           <div>
             <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
-              {t.lvl}
+              {hud.endlessMode ? t.endlessMode : t.lvl}
             </div>
             <div className="font-display font-bold text-sm sm:text-xl text-amber-950 leading-tight tabular-nums">
-              {hud.levelNumber}
+              {hud.endlessMode ? '∞' : hud.levelNumber}
             </div>
           </div>
           <div className="w-px h-6 sm:h-7 bg-amber-900/15" aria-hidden="true" />
@@ -130,65 +132,80 @@ export function GameplayHud({
             >
               {hud.score}
             </div>
-            <div
-              className="flex items-center gap-0.5 sm:gap-1 mt-0.5 relative"
-              aria-hidden="true"
-            >
-              <div className="flex-1 h-1 sm:h-1.5 rounded-full bg-amber-950/15 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: `${Math.min(100, Math.round((hud.score / Math.max(1, hud.starThresholds[2])) * 100))}%`,
-                    background: 'linear-gradient(90deg, #f59e0b, #ffd43b)',
-                  }}
-                />
-              </div>
-              <div className="flex items-center gap-0.5">
-                {hud.starThresholds.map((thr, idx) => (
-                  <Star
-                    key={idx}
-                    className={`w-2 h-2 sm:w-2.5 sm:h-2.5 ${
-                      hud.score >= thr
-                        ? 'text-amber-500 fill-amber-400'
-                        : 'text-amber-900/25 fill-amber-900/10'
-                    }`}
+            {!hud.endlessMode && (
+              <div
+                className="flex items-center gap-0.5 sm:gap-1 mt-0.5 relative"
+                aria-hidden="true"
+              >
+                <div className="flex-1 h-1 sm:h-1.5 rounded-full bg-amber-950/15 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${Math.min(100, Math.round((hud.score / Math.max(1, hud.starThresholds[2])) * 100))}%`,
+                      background: 'linear-gradient(90deg, #f59e0b, #ffd43b)',
+                    }}
                   />
-                ))}
+                </div>
+                <div className="flex items-center gap-0.5">
+                  {hud.starThresholds.map((thr, idx) => (
+                    <Star
+                      key={idx}
+                      className={`w-2 h-2 sm:w-2.5 sm:h-2.5 ${
+                        hud.score >= thr
+                          ? 'text-amber-500 fill-amber-400'
+                          : 'text-amber-900/25 fill-amber-900/10'
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Center: Rescue Target + Remaining Moves (+ live Combo badge!) */}
+        {/* Center: Rescue Target + Remaining Moves (or Endless drop counter!) */}
         <div className="pointer-events-auto game-hud-plate rounded-xl sm:rounded-2xl px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-3 shrink-0 relative">
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            <AnimalSvg animal={hud.remainingAnimals[0] ?? 'panda'} className="w-5 h-5 sm:w-7 sm:h-7 shrink-0" happy />
-            <div>
-              <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
-                {t.save}
+          {hud.endlessMode ? (
+            <div className="text-center px-1">
+              <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-purple-700 leading-none">
+                {t.rescued} {hud.rescuedCount}
               </div>
-              <div
-                data-testid="hud-rescue"
-                className="font-display font-bold text-sm sm:text-xl text-emerald-700 leading-tight tabular-nums"
-              >
-                {hud.rescuedCount}/{hud.rescueTarget}
+              <div className="font-display font-bold text-xs sm:text-base text-amber-950 leading-tight tabular-nums">
+                {t.rowsDropIn(hud.rowsUntilDrop ?? 5)}
               </div>
             </div>
-          </div>
-          <div className="w-px h-6 sm:h-7 bg-amber-900/15" aria-hidden="true" />
-          <div>
-            <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
-              {t.moves}
-            </div>
-            <div
-              data-testid="hud-moves"
-              className={`font-display font-bold text-sm sm:text-xl leading-tight tabular-nums ${
-                lowMoves ? 'text-rose-600 animate-pulse-gentle' : 'text-amber-950'
-              }`}
-            >
-              {hud.movesLeft}
-            </div>
-          </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-1 sm:gap-1.5">
+                <AnimalSvg animal={hud.remainingAnimals[0] ?? 'panda'} className="w-5 h-5 sm:w-7 sm:h-7 shrink-0" happy />
+                <div>
+                  <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
+                    {t.save}
+                  </div>
+                  <div
+                    data-testid="hud-rescue"
+                    className="font-display font-bold text-sm sm:text-xl text-emerald-700 leading-tight tabular-nums"
+                  >
+                    {hud.rescuedCount}/{hud.rescueTarget}
+                  </div>
+                </div>
+              </div>
+              <div className="w-px h-6 sm:h-7 bg-amber-900/15" aria-hidden="true" />
+              <div>
+                <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-900/65 leading-none">
+                  {t.moves}
+                </div>
+                <div
+                  data-testid="hud-moves"
+                  className={`font-display font-bold text-sm sm:text-xl leading-tight tabular-nums ${
+                    lowMoves ? 'text-rose-600 animate-pulse-gentle' : 'text-amber-950'
+                  }`}
+                >
+                  {hud.movesLeft}
+                </div>
+              </div>
+            </>
+          )}
           {hud.combo >= 2 && !hud.bossName && (
             <div
               data-testid="hud-combo"
@@ -203,7 +220,36 @@ export function GameplayHud({
               🔥 {hud.combo}x Combo
             </div>
           )}
+          {hud.lastFiveWarning && hud.combo < 2 && !hud.bossName && !hud.endlessMode && (
+            <div
+              data-testid="hud-last-five"
+              className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-display font-bold whitespace-nowrap shadow-md border border-white bg-rose-600 text-white animate-pulse-gentle"
+            >
+              {t.lastFiveShots}
+            </div>
+          )}
         </div>
+
+        {/* Skippable first-shot tutorial pill on Level 1 */}
+        {hud.tutorialActive && (
+          <div
+            data-testid="tutorial-banner"
+            className="pointer-events-auto fixed left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-950/90 border-2 border-amber-300 shadow-xl text-amber-50 text-xs font-display font-bold whitespace-nowrap"
+            style={{ top: 'calc(64px + max(0px, var(--native-safe-top, 0px)))' }}
+          >
+            <span>{t.tutorialPrompt}</span>
+            {onSkipTutorial && (
+              <button
+                type="button"
+                data-testid="skip-tutorial-btn"
+                onClick={onSkipTutorial}
+                className="px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[10px] font-extrabold uppercase tracking-wide hover:bg-amber-300 active:scale-95"
+              >
+                {t.skipTutorial}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Right: Quick controls (always visible on 390px mobile!) */}
         <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -981,17 +1027,17 @@ export function GameOverModal({
     >
       <div ref={dialogPanelRef} tabIndex={-1} className="game-panel w-full max-w-sm p-6 text-center animate-pop-in space-y-4">
         <h2 id="gameover-title" className="font-display text-3xl font-bold text-rose-600">
-          {t.outOfMoves}
+          {hud.endlessMode ? t.gameOverTitle : t.outOfMoves}
         </h2>
         <p className="text-sm font-semibold text-amber-900/80">
-          {t.outOfMovesBody}
+          {hud.endlessMode ? `${t.endlessBest}: ${hud.bestScore}` : t.outOfMovesBody}
         </p>
 
         <div className="grid grid-cols-2 gap-2 text-center bg-white/80 rounded-2xl p-3 border border-amber-200">
           <div>
             <div className="text-[10px] font-extrabold uppercase text-amber-900/60">{t.rescued}</div>
             <div className="font-display text-xl font-bold text-emerald-700 tabular-nums">
-              {hud.rescuedCount}/{hud.rescueTarget}
+              {hud.endlessMode ? hud.rescuedCount : `${hud.rescuedCount}/${hud.rescueTarget}`}
             </div>
           </div>
           <div>
@@ -1003,12 +1049,12 @@ export function GameOverModal({
         </div>
 
         <div className="flex flex-col gap-2.5">
-          {(hud.winStreak ?? 0) >= 2 && !hud.extraMovesAdUsed && (
+          {!hud.endlessMode && (hud.winStreak ?? 0) >= 2 && !hud.extraMovesAdUsed && (
             <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 border border-yellow-200 text-white font-display font-bold text-xs shadow">
               🔥 {t.saveStreak(hud.winStreak ?? 0)}
             </div>
           )}
-          {!hud.extraMovesAdUsed && rewardedAdsAvailable && (
+          {!hud.endlessMode && !hud.extraMovesAdUsed && rewardedAdsAvailable && (
             <button
               type="button"
               disabled={isWatchingAd}
@@ -1037,11 +1083,11 @@ export function GameOverModal({
             onClick={onOpenWorlds}
             className="btn-toy btn-cream w-full py-2.5 text-sm"
           >
-            {t.worldMap}
+            {hud.endlessMode ? t.home : t.worldMap}
           </button>
         </div>
 
-        {!hud.extraMovesAdUsed && rewardedAdsAvailable && !isPlaygamaHost && (
+        {!hud.endlessMode && !hud.extraMovesAdUsed && rewardedAdsAvailable && !isPlaygamaHost && (
           <p className="text-[11px] text-amber-900/60">
             {t.adStubNote}
           </p>

@@ -11,6 +11,7 @@ import {
   VolumeX,
   X,
   Heart,
+  Infinity as InfinityIcon,
   Coins,
   Star,
 } from 'lucide-react';
@@ -131,6 +132,7 @@ interface HomeScreenProps {
   reserveBottomBannerSpace?: boolean;
   onPlay: () => void;
   onPlayBossRush?: (bossLevel: number, requiresAd?: boolean) => void;
+  onPlayEndless?: () => void;
   onOpenWorlds: () => void;
   onOpenCollection: () => void;
   onOpenRewards: () => void;
@@ -148,6 +150,7 @@ export function HomeScreen({
   reserveBottomBannerSpace = false,
   onPlay,
   onPlayBossRush,
+  onPlayEndless,
   onOpenWorlds,
   onOpenCollection,
   onOpenRewards,
@@ -343,20 +346,39 @@ export function HomeScreen({
             {t.playLevel(save.highestUnlockedLevel)}
           </button>
 
-          {onPlayBossRush && (
-            <button
-              type="button"
-              data-testid="boss-rush-btn"
-              onClick={() => setBossPickerOpen(true)}
-              className="btn-toy w-full py-2.5 px-5 rounded-xl text-sm sm:text-base font-display font-bold text-white whitespace-nowrap border-2 border-amber-200/80 shadow-lg"
-              style={{
-                background: 'linear-gradient(180deg, #9333ea 0%, #c026d3 55%, #db2777 100%)',
-                boxShadow: '0 4px 0 #581c87, 0 8px 18px rgba(88, 28, 135, 0.45)',
-              }}
-            >
-              <Swords className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
-              {t.bossRush} · 10 Bosses
-            </button>
+          {(onPlayBossRush || onPlayEndless) && (
+            <div className={`grid gap-2 w-full ${onPlayBossRush && onPlayEndless ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {onPlayBossRush && (
+                <button
+                  type="button"
+                  data-testid="boss-rush-btn"
+                  onClick={() => setBossPickerOpen(true)}
+                  className="btn-toy w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-display font-bold text-white whitespace-nowrap border-2 border-amber-200/80 shadow-lg"
+                  style={{
+                    background: 'linear-gradient(180deg, #9333ea 0%, #c026d3 55%, #db2777 100%)',
+                    boxShadow: '0 4px 0 #581c87, 0 8px 18px rgba(88, 28, 135, 0.45)',
+                  }}
+                >
+                  <Swords className="w-4 h-4" aria-hidden="true" />
+                  {t.bossRush}
+                </button>
+              )}
+              {onPlayEndless && (
+                <button
+                  type="button"
+                  data-testid="endless-mode-btn"
+                  onClick={onPlayEndless}
+                  className="btn-toy w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-display font-bold text-white whitespace-nowrap border-2 border-cyan-200/80 shadow-lg"
+                  style={{
+                    background: 'linear-gradient(180deg, #0284c7 0%, #0ea5e9 55%, #06b6d4 100%)',
+                    boxShadow: '0 4px 0 #075985, 0 8px 18px rgba(2, 132, 199, 0.4)',
+                  }}
+                >
+                  <InfinityIcon className="w-4 h-4" aria-hidden="true" />
+                  {t.endlessMode}
+                </button>
+              )}
+            </div>
           )}
 
           <div className="grid grid-cols-3 gap-2.5 w-full">

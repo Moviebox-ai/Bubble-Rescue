@@ -65,6 +65,13 @@ export interface Translations {
   doubleCoinsAd: (bonus: number) => string;
   doubleCoinsClaimed: string;
   shareCopied: string;
+  skipTutorial: string;
+  tutorialPrompt: string;
+  lastFiveShots: string;
+  endlessMode: string;
+  endlessBest: string;
+  gameOverTitle: string;
+  rowsDropIn: (shots: number) => string;
 }
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
@@ -135,6 +142,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     doubleCoinsAd: (bonus) => `2× Coins (+${bonus}) · Watch Ad`,
     doubleCoinsClaimed: '2× Bonus Claimed!',
     shareCopied: 'Challenge link copied! Share it with friends.',
+    skipTutorial: 'Skip',
+    tutorialPrompt: 'Drag to aim · Release to pop!',
+    lastFiveShots: 'Last 5 shots!',
+    endlessMode: 'Endless',
+    endlessBest: 'Endless Best',
+    gameOverTitle: 'Bubbles Reached the Line!',
+    rowsDropIn: (shots) => `Drop in ${shots}`,
   },
   hi: {
     playLevel: (level) => `लेवल ${level} खेलें`,
@@ -202,6 +216,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     doubleCoinsAd: (bonus) => `2× कॉइन्स (+${bonus}) · विज्ञापन देखें`,
     doubleCoinsClaimed: '2× बोनस मिल गया!',
     shareCopied: 'चैलेंज लिंक कॉपी हो गया! दोस्तों के साथ शेयर करें।',
+    skipTutorial: 'छोड़ें',
+    tutorialPrompt: 'खींचकर निशाना लगाएं · छोड़कर फोड़ें!',
+    lastFiveShots: 'आख़िरी 5 चालें!',
+    endlessMode: 'एंडलेस',
+    endlessBest: 'बेस्ट स्कोर',
+    gameOverTitle: 'बबल लाइन तक पहुँच गए!',
+    rowsDropIn: (shots) => `${shots} शॉट में नीचे`,
   },
 };
 

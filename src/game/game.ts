@@ -1,3 +1,4 @@
+import { prefersReducedMotion, triggerHaptic } from './feedback';
 import { AudioManager } from './audio-manager';
 import {
   applyClearToCells,
@@ -123,6 +124,8 @@ export interface GameControllerCallbacks {
   }) => void;
   onPowerUpConsumed: (type: PowerUpType) => void;
   onPowerUpLocked?: (type: PowerUpType) => void;
+  onFirstShot?: () => void;
+  onTutorialDone?: () => void;
 }
 
 export class GameController {
@@ -136,6 +139,7 @@ export class GameController {
   private lastTimestamp = 0;
   private elapsed = 0;
   private hitstopTimer = 0;
+  private slowMoTimer = 0;
   private trauma = 0;
   private launcherRecoil = 0;
   private swapAnim = 0;
@@ -151,6 +155,7 @@ export class GameController {
   private nextId = 1;
   private skin: BubbleSkinId = 'classic';
   private showSymbols = true;
+  private soundEnabled = true;
   private powerUpInventory: Record<PowerUpType, number> = {
     rainbow: 0,
     bomb: 0,
@@ -175,6 +180,11 @@ export class GameController {
   private winStreak = 0;
   private activeSpecialIsFree = false;
   private levelElapsed = 0;
+  private tutorialDone = false;
+  private firstShotReported = false;
+  private lastFiveAlerted = false;
+  private endlessMode = false;
+  private shotsUntilDrop = 5;
   private extraMovesAdUsed = false;
   private doubleCoinsAdUsed = false;
   private isNewBest = false;
@@ -301,9 +311,11 @@ export class GameController {
     powerUpInventory: Record<PowerUpType, number>;
     unlockedPowerUps: PowerUpType[];
     bestScore: number;
+    soundEnabled?: boolean;
   }): void {
     this.skin = params.skin;
     this.showSymbols = params.showSymbols;
+    if (params.soundEnabled !== undefined) this.soundEnabled = params.soundEnabled;
     this.powerUpInventory = { ...params.powerUpInventory };
     this.unlockedPowerUps = new Set(params.unlockedPowerUps);
     this.bestScore = params.bestScore;
@@ -321,11 +333,25 @@ export class GameController {
       winStreak?: number;
       bonusMoves?: number;
       starterSpecial?: SpecialBubbleType | null;
+      tutorialDone?: boolean;
+      soundEnabled?: boolean;
+      endlessMode?: boolean;
     }
   ): void {
-    this.level = createLevelAttempt(levelNumber);
-    this.renderer.preloadWorldBackground(getMapForLevel(levelNumber).backgroundUrl);
-    if (levelNumber < 1000) {
+    this.endlessMode = Boolean(options.endlessMode);
+    this.level = createLevelAttempt(this.endlessMode ? 1 : levelNumber);
+    if (this.endlessMode) {
+      this.level = {
+        ...this.level,
+        name: 'Endless Rescue',
+        moves: 999,
+        colors: ['red', 'blue', 'yellow', 'green', 'purple'],
+        rescueTarget: 999,
+        boss: undefined,
+      };
+    }
+    this.renderer.preloadWorldBackground(getMapForLevel(this.endlessMode ? 1 : levelNumber).backgroundUrl);
+    if (!this.endlessMode && levelNumber < 1000) {
       this.renderer.preloadWorldBackground(getMapForLevel(levelNumber + 1).backgroundUrl);
     }
     if (this.level.boss) {
@@ -335,7 +361,24 @@ export class GameController {
     this.grid.clear();
     this.nextId = 1;
     this.bossArenaAnimals = [];
-    if (this.level.boss) {
+    if (this.endlessMode) {
+      const palette: BubbleColor[] = ['red', 'blue', 'yellow', 'green', 'purple'];
+      for (let r = 0; r < 5; r++) {
+        const cols = r % 2 === 0 ? 10 : 9;
+        for (let c = 0; c < cols; c++) {
+          const color = palette[Math.floor(Math.random() * palette.length)];
+          const hasAnimal = r >= 1 && r <= 3 && c % 4 === (r % 2 === 0 ? 2 : 1);
+          this.grid.set(cellKey(r, c), {
+            id: this.nextId++,
+            row: r,
+            col: c,
+            color,
+            animal: hasAnimal ? (['panda', 'rabbit', 'kitten', 'fox'] as AnimalId[])[(r + c) % 4] : undefined,
+            wobble: 0,
+          });
+        }
+      }
+    } else if (this.level.boss) {
       // Pure Boss Arena: clear the bubble wall so the giant animated boss dominates the board.
       // Trapped baby friends sit inside the boss belly and burst free as the boss loses HP!
       for (const b of this.level.bubbles) {
@@ -357,13 +400,14 @@ export class GameController {
 
     this.skin = options.skin;
     this.showSymbols = options.showSymbols;
+    if (options.soundEnabled !== undefined) this.soundEnabled = options.soundEnabled;
     this.powerUpInventory = { ...options.powerUpInventory };
     this.unlockedPowerUps = new Set(options.unlockedPowerUps);
     this.bestScore = options.bestScore;
     this.score = 0;
     this.winStreak = options.winStreak ?? 0;
-    const bonusMoves = options.bonusMoves ?? 0;
-    this.movesLeft = this.level.moves + bonusMoves;
+    const bonusMoves = this.endlessMode ? 0 : options.bonusMoves ?? 0;
+    this.movesLeft = this.endlessMode ? 999 : this.level.moves + bonusMoves;
     this.rescuedCount = 0;
     this.rescuedThisLevel = [];
     this.combo = 0;
@@ -373,6 +417,10 @@ export class GameController {
     this.feverTriggerCount = 0;
     this.shotsFired = 0;
     this.levelElapsed = 0;
+    this.slowMoTimer = 0;
+    this.tutorialDone = this.endlessMode ? true : Boolean(options.tutorialDone);
+    this.lastFiveAlerted = false;
+    this.shotsUntilDrop = 5;
     this.extraMovesAdUsed = false;
     this.doubleCoinsAdUsed = false;
     this.isNewBest = false;
@@ -594,6 +642,14 @@ export class GameController {
     }
 
     this.shotsFired++;
+    if (!this.firstShotReported) {
+      this.firstShotReported = true;
+      this.callbacks.onFirstShot?.();
+    }
+    if (!this.tutorialDone && this.level.levelNumber === 1 && !this.endlessMode) {
+      this.tutorialDone = true;
+      this.callbacks.onTutorialDone?.();
+    }
 
     if (this.aimBoosterShots > 0) {
       this.aimBoosterShots--;
@@ -609,7 +665,9 @@ export class GameController {
       radius: BUBBLE_RADIUS,
       trail: [],
     };
-    this.movesLeft = Math.max(0, this.movesLeft - 1);
+    if (!this.endlessMode) {
+      this.movesLeft = Math.max(0, this.movesLeft - 1);
+    }
     this.launcherRecoil = 1;
     this.spawnParticles(
       LAUNCHER_X + Math.cos(this.aimAngle) * 28,
@@ -690,7 +748,23 @@ export class GameController {
       shotsFired: this.shotsFired,
       isNewBest: this.isNewBest,
       doubleCoinsAdUsed: this.doubleCoinsAdUsed,
+      tutorialActive:
+        !this.endlessMode &&
+        !this.tutorialDone &&
+        this.level.levelNumber === 1 &&
+        this.shotsFired === 0 &&
+        this.phase === 'playing',
+      lastFiveWarning: !this.endlessMode && this.movesLeft > 0 && this.movesLeft <= 5,
+      endlessMode: this.endlessMode,
+      rowsUntilDrop: this.shotsUntilDrop,
     };
+  }
+
+  public skipTutorial(): void {
+    if (this.tutorialDone) return;
+    this.tutorialDone = true;
+    this.callbacks.onTutorialDone?.();
+    this.emitHud();
   }
 
   public markDoubleCoinsClaimed(): void {
@@ -726,6 +800,8 @@ export class GameController {
   private computeFirstShotHint(): { x: number; y: number } | null {
     if (
       this.phase !== 'playing' ||
+      this.endlessMode ||
+      this.tutorialDone ||
       this.level.boss ||
       this.level.levelNumber > 1 ||
       this.shotsFired > 0 ||
@@ -980,7 +1056,15 @@ export class GameController {
   }
 
   private update(dt: number): void {
-    this.elapsed += dt;
+    let simDt = dt;
+    if (this.slowMoTimer > 0) {
+      this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+      if (!prefersReducedMotion()) {
+        simDt = dt * 0.42;
+      }
+    }
+    this.elapsed += simDt;
+    dt = simDt;
 
     // Smooth decay of juice timers even during hitstop
     this.trauma = Math.max(0, this.trauma - dt * 2.4);
@@ -1525,6 +1609,7 @@ export class GameController {
     const rescueEvents = collectRescueEvents(allCleared);
     if (rescueEvents.length > 0) {
       this.audio.playRescue();
+      triggerHaptic([16, 22, 24], this.soundEnabled);
       this.rescuedCount += rescueEvents.length;
       for (const ev of rescueEvents) {
         this.rescuedThisLevel.push(ev.animal);
@@ -1564,6 +1649,10 @@ export class GameController {
       const avalancheBonus = floating.length * 65 * (this.feverBoostTimer > 0 ? 2 : 1);
       this.score += avalancheBonus;
       this.audio.playAvalanche(floating.length);
+      triggerHaptic(floating.length >= 4 ? [24, 18, 36] : 18, this.soundEnabled);
+      if (floating.length >= 4) {
+        this.slowMoTimer = 0.55;
+      }
       this.trauma = Math.min(1, this.trauma + 0.24);
       this.bossBlastFlash = Math.max(this.bossBlastFlash, 0.24);
       this.bossBlastColor = '#FFE066';
@@ -1578,6 +1667,9 @@ export class GameController {
     }
 
     if (didClear) {
+      if (floating.length < 3 && rescueEvents.length === 0) {
+        triggerHaptic(12, this.soundEnabled);
+      }
       const feverActive = this.feverBoostTimer > 0;
       const baseGained = calculateShotScore(
         poppedCells.length,
@@ -2320,7 +2412,75 @@ export class GameController {
     this.advanceTurnAfterResolution(true);
   }
 
-  private advanceTurnAfterResolution(_didClear: boolean): void {
+  private shiftEndlessBoardDown(): void {
+    const nextGrid = new Map<string, BubbleCell>();
+    for (const cell of this.grid.values()) {
+      const nextRow = cell.row + 1;
+      const maxCols = nextRow % 2 === 0 ? 10 : 9;
+      let nextCol = Math.min(cell.col, maxCols - 1);
+      while (nextGrid.has(cellKey(nextRow, nextCol)) && nextCol > 0) {
+        nextCol--;
+      }
+      if (!nextGrid.has(cellKey(nextRow, nextCol))) {
+        nextGrid.set(cellKey(nextRow, nextCol), {
+          ...cell,
+          row: nextRow,
+          col: nextCol,
+          wobble: 0.65,
+        });
+      }
+    }
+    const palette: BubbleColor[] = ['red', 'blue', 'yellow', 'green', 'purple'];
+    const animals: AnimalId[] = ['panda', 'rabbit', 'kitten', 'fox', 'puppy', 'penguin'];
+    for (let c = 0; c < 10; c++) {
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      const hasAnimal = Math.random() < 0.14;
+      nextGrid.set(cellKey(0, c), {
+        id: this.nextId++,
+        row: 0,
+        col: c,
+        color,
+        animal: hasAnimal ? animals[Math.floor(Math.random() * animals.length)] : undefined,
+        wobble: 0.9,
+      });
+    }
+    this.grid = nextGrid;
+    this.spawnPopup('New Row!', LAUNCHER_X, BOARD_TOP + 54, '#FDE047', 1.15);
+    this.trauma = Math.min(1, this.trauma + 0.18);
+    triggerHaptic([16, 20, 16], this.soundEnabled);
+  }
+
+  private advanceTurnAfterResolution(didClear: boolean): void {
+    if (this.endlessMode) {
+      if (this.grid.size === 0) {
+        this.shiftEndlessBoardDown();
+        this.shiftEndlessBoardDown();
+      }
+      if (!didClear || this.shotsUntilDrop <= 1) {
+        this.shotsUntilDrop--;
+        if (this.shotsUntilDrop <= 0) {
+          this.shiftEndlessBoardDown();
+          const dropInterval = this.score >= 8000 ? 3 : this.score >= 3000 ? 4 : 5;
+          this.shotsUntilDrop = dropInterval;
+        }
+      } else {
+        this.shotsUntilDrop--;
+      }
+
+      if (hasBubbleCrossedDangerLine(this.grid)) {
+        this.pendingOutcome = 'gameover';
+        this.pendingOutcomeTimer = 0.45;
+        this.emitHud();
+        return;
+      }
+
+      const avail = getAvailableBoardColors(this.grid, this.level.colors);
+      this.currentColor = avail.includes(this.nextColor) ? this.nextColor : pickRandomColor(avail);
+      this.nextColor = pickRandomColor(avail);
+      this.emitHud();
+      return;
+    }
+
     const remaining = this.level.boss ? [] : getRemainingAnimals(this.grid);
     const outcome = evaluateBoardOutcome({
       remainingRescueCount: this.level.boss ? this.bossHealth : remaining.length,
@@ -2359,6 +2519,12 @@ export class GameController {
       return;
     }
 
+    if (this.movesLeft === 5 && !this.lastFiveAlerted) {
+      this.lastFiveAlerted = true;
+      this.spawnPopup('Last 5 shots!', LAUNCHER_X, LAUNCHER_Y - 90, '#FF6B81', 1.28);
+      triggerHaptic([20, 25, 20], this.soundEnabled);
+    }
+
     // Queue next playable colors from remaining board colors so shots are always useful
     const avail = getAvailableBoardColors(this.grid, this.level.colors);
     this.currentColor = avail.includes(this.nextColor) ? this.nextColor : pickRandomColor(avail);
@@ -2369,6 +2535,7 @@ export class GameController {
   private finalizeOutcome(outcome: 'victory' | 'gameover'): void {
     if (outcome === 'victory') {
       this.phase = 'victory';
+      triggerHaptic([25, 30, 35, 30, 50], this.soundEnabled);
       if (this.level.boss) {
         this.audio.playBossDefeated();
       } else {
@@ -2385,6 +2552,7 @@ export class GameController {
       });
     } else {
       this.phase = 'gameover';
+      triggerHaptic([45, 30, 60], this.soundEnabled);
       this.audio.playLose();
       this.syncBodyState();
       this.callbacks.onGameOver({
@@ -2405,7 +2573,8 @@ export class GameController {
     speed: number,
     shape: PooledParticle['shape']
   ): void {
-    for (let i = 0; i < count; i++) {
+    const effectiveCount = prefersReducedMotion() ? Math.max(1, Math.round(count * 0.25)) : count;
+    for (let i = 0; i < effectiveCount; i++) {
       const pt = this.particles[this.particleCursor];
       this.particleCursor = (this.particleCursor + 1) % PARTICLE_POOL_SIZE;
       const angle = Math.random() * Math.PI * 2;
@@ -2709,9 +2878,9 @@ export class GameController {
       snapPreview = null;
     }
 
-    const shakeMag = this.trauma * this.trauma * 9;
-    const shakeX = (Math.random() - 0.5) * 2 * shakeMag;
-    const shakeY = (Math.random() - 0.5) * 2 * shakeMag;
+    const shakeMag = prefersReducedMotion() ? 0 : this.trauma * this.trauma * 9;
+    const shakeX = shakeMag > 0 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
+    const shakeY = shakeMag > 0 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
 
     const bossChargeProgress =
       this.level.boss && this.bossHealth > 0 && this.pendingBossAttackDuration > 0 && this.pendingBossAttackTimer > 0

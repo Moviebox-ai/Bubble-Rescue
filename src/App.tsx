@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CollectionScreen } from './components/CollectionScreen';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GameOverModal,
   GameplayHud,
@@ -7,10 +6,19 @@ import {
   VictoryModal,
 } from './components/GameHudOverlays';
 import { RewardedAdModal } from './components/RewardedAdModal';
-import { RewardsScreen } from './components/RewardsScreen';
-import { SettingsModal } from './components/SettingsModal';
 import { HomeScreen, SplashScreen } from './components/SplashAndHome';
-import { WorldMapScreen } from './components/WorldMapScreen';
+const CollectionScreen = lazy(() =>
+  import('./components/CollectionScreen').then((m) => ({ default: m.CollectionScreen }))
+);
+const RewardsScreen = lazy(() =>
+  import('./components/RewardsScreen').then((m) => ({ default: m.RewardsScreen }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
+const WorldMapScreen = lazy(() =>
+  import('./components/WorldMapScreen').then((m) => ({ default: m.WorldMapScreen }))
+);
 import { AudioManager, shouldPlayBackgroundMusic } from './game/audio-manager';
 import { ANIMALS, BUBBLE_SKINS, POWER_UPS, TOTAL_LEVELS } from './game/constants';
 import { GameController } from './game/game';
@@ -47,11 +55,13 @@ import {
   getTotalStars,
   getWinStreakBonus,
   loadSave,
+  markTutorialDone,
   persistSave,
   recordLevelDefeat,
   recordLevelVictory,
   resetSave,
   unlockPowerUpWithRewardedAd,
+  updateEndlessHighScore,
 } from './game/save-manager';
 import {
   AnimalId,
@@ -132,6 +142,13 @@ export default function App() {
   );
   const activeLevelRef = useRef(activeLevel);
   activeLevelRef.current = activeLevel;
+  const [endlessMode, setEndlessMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('endless') === '1';
+  });
+  const endlessModeRef = useRef(endlessMode);
+  endlessModeRef.current = endlessMode;
+  const gameReadyLoggedRef = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isWatchingAd, setIsWatchingAd] = useState(false);
@@ -321,15 +338,30 @@ export default function App() {
 
   useEffect(() => {
     if (screen === 'splash' && splashProgress >= 100) {
-      setScreen('home');
+      const s = saveRef.current;
+      const isFreshPlayer =
+        !s.tutorialDone &&
+        s.highestUnlockedLevel === 1 &&
+        Object.keys(s.levelStars).length === 0;
+      if (isFreshPlayer) {
+        setEndlessMode(false);
+        setActiveLevel(1);
+        setScreen('playing');
+      } else {
+        setScreen('home');
+      }
     }
   }, [screen, splashProgress]);
 
-  // Send Playgama `game_ready` once the first playable/interactive frame is visible
+  // Send Playgama `game_ready` + analytics once the first playable/interactive frame is visible
   useEffect(() => {
     if (screen !== 'splash') {
       reportPlaygamaLoadingProgress(100);
       sendPlaygamaGameReady();
+      if (!gameReadyLoggedRef.current) {
+        gameReadyLoggedRef.current = true;
+        logAnalyticsEvent('game_ready');
+      }
     }
   }, [screen]);
 
@@ -385,8 +417,10 @@ export default function App() {
       const adPromise = monetizationService.tryRewardedAd(placement, powerUpType);
       if (adPromise) {
         setIsWatchingAd(true);
+        logAnalyticsEvent('ad_shown', { type: 'rewarded', placement });
         try {
           const res = await adPromise;
+          logAnalyticsEvent('ad_closed', { type: 'rewarded', placement, completed: res.completed });
           if (res.completed) {
             if (placement === 'double_coins') {
               const snap = controllerRef.current?.getHudSnapshot();
@@ -403,6 +437,7 @@ export default function App() {
               controllerRef.current?.syncExternalState({
                 skin: updated.equippedSkin,
                 showSymbols: updated.settings.colorblindSymbols,
+                soundEnabled: updated.settings.soundEnabled,
                 powerUpInventory: updated.powerUps,
                 unlockedPowerUps: updated.unlockedPowerUps,
                 bestScore: updated.levelBestScores[activeLevelRef.current] ?? 0,
@@ -421,6 +456,7 @@ export default function App() {
       }
 
       // Standard browser preview: open honest countdown RewardedAdModal
+      logAnalyticsEvent('ad_shown', { type: 'rewarded_preview', placement });
       setIsWatchingAd(true);
       setPendingAd({ placement, powerUpType, resumePlaying: shouldResume });
     },
@@ -436,6 +472,14 @@ export default function App() {
 
     const controller = new GameController(canvasRef.current, audioRef.current, {
       onHudUpdate: (snap) => setHud(snap),
+      onFirstShot: () => {
+        logAnalyticsEvent('first_shot', { level: activeLevelRef.current });
+      },
+      onTutorialDone: () => {
+        const next = markTutorialDone(saveRef.current);
+        if (next !== saveRef.current) commitSave(next);
+        logAnalyticsEvent('tutorial_done', { level: activeLevelRef.current });
+      },
       onVictory: (result) => {
         const prevUnlocked = new Set(saveRef.current.unlockedAnimals);
         const streakBonus = getWinStreakBonus(saveRef.current.winStreak ?? 0);
@@ -453,7 +497,7 @@ export default function App() {
         void submitPlaygamaScore(next.highScore);
         sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_COMPLETED, { level: result.levelNumber });
         sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STOPPED);
-        logAnalyticsEvent('level_complete', {
+        logAnalyticsEvent('level_win', {
           level: result.levelNumber,
           score: result.score,
           stars: result.stars,
@@ -466,10 +510,17 @@ export default function App() {
           showToast(`New friend unlocked: ${names}!`);
         }
       },
-      onGameOver: () => {
+      onGameOver: (res) => {
+        if (endlessModeRef.current) {
+          const next = updateEndlessHighScore(saveRef.current, res.score);
+          if (next !== saveRef.current) {
+            commitSave(next);
+            void submitPlaygamaScore(next.highScore);
+          }
+        }
         sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_FAILED, { level: activeLevel });
         sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STOPPED);
-        logAnalyticsEvent('level_fail', { level: activeLevel });
+        logAnalyticsEvent('level_fail', { level: activeLevel, endless: endlessModeRef.current });
       },
       onPowerUpConsumed: (type) => {
         const next = adjustPowerUpStock(saveRef.current, type, -1, 0);
@@ -484,18 +535,25 @@ export default function App() {
 
     const currentStreak = saveRef.current.winStreak ?? 0;
     const streakBonus = getWinStreakBonus(currentStreak);
-    controller.loadLevel(activeLevel, {
-      bestScore: saveRef.current.levelBestScores[activeLevel] ?? 0,
+    const isEndless = endlessModeRef.current;
+    controller.loadLevel(isEndless ? 1 : activeLevel, {
+      bestScore: isEndless
+        ? saveRef.current.endlessHighScore ?? 0
+        : saveRef.current.levelBestScores[activeLevel] ?? 0,
       skin: saveRef.current.equippedSkin,
       showSymbols: saveRef.current.settings.colorblindSymbols,
+      soundEnabled: saveRef.current.settings.soundEnabled,
       powerUpInventory: saveRef.current.powerUps,
       unlockedPowerUps: saveRef.current.unlockedPowerUps,
       winStreak: currentStreak,
       bonusMoves: streakBonus.bonusMoves,
       starterSpecial: streakBonus.starterSpecial,
+      tutorialDone: Boolean(saveRef.current.tutorialDone),
+      endlessMode: isEndless,
     });
     sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_STARTED, { level: activeLevel });
     sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STARTED);
+    logAnalyticsEvent('level_start', { level: isEndless ? 0 : activeLevel, endless: isEndless });
 
     if (saveRef.current.settings.musicEnabled) {
       audioRef.current.startMusic();
@@ -507,7 +565,7 @@ export default function App() {
       controller.dispose();
       controllerRef.current = null;
     };
-  }, [screen, activeLevel, commitSave, showToast]);
+  }, [screen, activeLevel, endlessMode, commitSave, showToast]);
 
   // Global keyboard shortcuts (Enter/Space on Home, Escape/P during play, M mute)
   useEffect(() => {
@@ -564,22 +622,46 @@ export default function App() {
     audioRef.current?.unlock();
     audioRef.current?.playClick();
     setNewlyUnlockedAnimals([]);
+    setEndlessMode(false);
     setActiveLevel(lvlNum);
     setScreen('playing');
-    logAnalyticsEvent('level_start', { level: lvlNum });
+  }, []);
+
+  const startEndless = useCallback(() => {
+    audioRef.current?.unlock();
+    audioRef.current?.playClick();
+    setNewlyUnlockedAnimals([]);
+    setEndlessMode(true);
+    setActiveLevel(1);
+    setScreen('playing');
   }, []);
 
   const runInterstitialIfAllowed = useCallback(
-    async (placement: 'level_completed' | 'level_failed' | 'return_to_menu') => {
+    async (placement: 'level_completed') => {
       if (interstitialInFlightRef.current) return;
       interstitialInFlightRef.current = true;
       try {
+        const willTry = monetizationService.shouldShowInterstitial(
+          saveRef.current.levelsClearedSinceInterstitial,
+          saveRef.current.monetization.adsRemoved,
+          activeLevelRef.current
+        );
+        if (willTry) {
+          logAnalyticsEvent('ad_shown', { type: 'interstitial', placement });
+        }
         const interstitial = await monetizationService.showInterstitialIfAllowed(
           saveRef.current.levelsClearedSinceInterstitial,
           saveRef.current.monetization.adsRemoved,
           placement,
           activeLevelRef.current
         );
+        if (willTry) {
+          logAnalyticsEvent('ad_closed', {
+            type: 'interstitial',
+            placement,
+            completed: interstitial.completed,
+          });
+        }
         if (interstitial.completed) {
           commitSave({ ...saveRef.current, levelsClearedSinceInterstitial: 0 });
         }
@@ -593,48 +675,60 @@ export default function App() {
   const handleRestartLevel = useCallback(() => {
     audioRef.current?.playClick();
     setNewlyUnlockedAnimals([]);
+    const isEndless = endlessModeRef.current;
     const currentStreak = saveRef.current.winStreak ?? 0;
     const streakBonus = getWinStreakBonus(currentStreak);
-    controllerRef.current?.loadLevel(activeLevel, {
-      bestScore: saveRef.current.levelBestScores[activeLevel] ?? 0,
+    controllerRef.current?.loadLevel(isEndless ? 1 : activeLevel, {
+      bestScore: isEndless
+        ? saveRef.current.endlessHighScore ?? 0
+        : saveRef.current.levelBestScores[activeLevel] ?? 0,
       skin: saveRef.current.equippedSkin,
       showSymbols: saveRef.current.settings.colorblindSymbols,
+      soundEnabled: saveRef.current.settings.soundEnabled,
       powerUpInventory: saveRef.current.powerUps,
       unlockedPowerUps: saveRef.current.unlockedPowerUps,
       winStreak: currentStreak,
       bonusMoves: streakBonus.bonusMoves,
       starterSpecial: streakBonus.starterSpecial,
+      tutorialDone: Boolean(saveRef.current.tutorialDone),
+      endlessMode: isEndless,
     });
     sendPlaygamaMessage(PLATFORM_MESSAGE.LEVEL_STARTED, { level: activeLevel });
     sendPlaygamaMessage(PLATFORM_MESSAGE.GAMEPLAY_STARTED);
+    logAnalyticsEvent('level_start', { level: isEndless ? 0 : activeLevel, endless: isEndless });
   }, [activeLevel]);
 
   const handleNextLevel = useCallback(async () => {
     audioRef.current?.playClick();
     await runInterstitialIfAllowed('level_completed');
+    setEndlessMode(false);
     const nextLvl = Math.min(TOTAL_LEVELS, activeLevelRef.current + 1);
     setActiveLevel(nextLvl);
   }, [runInterstitialIfAllowed]);
 
-  const handleRetryFromGameOver = useCallback(async () => {
+  const handleRetryFromGameOver = useCallback(() => {
     audioRef.current?.playClick();
-    const afterDefeat = recordLevelDefeat(saveRef.current);
-    if (afterDefeat !== saveRef.current) commitSave(afterDefeat);
-    await runInterstitialIfAllowed('level_failed');
+    if (!endlessModeRef.current) {
+      const afterDefeat = recordLevelDefeat(saveRef.current);
+      if (afterDefeat !== saveRef.current) commitSave(afterDefeat);
+    }
     handleRestartLevel();
-  }, [runInterstitialIfAllowed, handleRestartLevel, commitSave]);
+  }, [handleRestartLevel, commitSave]);
 
   const handleExitToMenu = useCallback(
-    async (dest: 'home' | 'worlds') => {
+    (dest: 'home' | 'worlds') => {
       audioRef.current?.playClick();
-      if (controllerRef.current?.getHudSnapshot().phase === 'gameover') {
+      if (
+        !endlessModeRef.current &&
+        controllerRef.current?.getHudSnapshot().phase === 'gameover'
+      ) {
         const afterDefeat = recordLevelDefeat(saveRef.current);
         if (afterDefeat !== saveRef.current) commitSave(afterDefeat);
       }
-      await runInterstitialIfAllowed('return_to_menu');
+      setEndlessMode(false);
       setScreen(dest);
     },
-    [runInterstitialIfAllowed, commitSave]
+    [commitSave]
   );
 
   const handleUsePowerUp = useCallback(
@@ -669,6 +763,7 @@ export default function App() {
     if (!pendingAd) return;
     monetizationService.markRewardedCompleted();
     const { placement, powerUpType, resumePlaying } = pendingAd;
+    logAnalyticsEvent('ad_closed', { type: 'rewarded_preview', placement, completed: true });
     setPendingAd(null);
     setIsWatchingAd(false);
 
@@ -696,6 +791,7 @@ export default function App() {
       controllerRef.current?.syncExternalState({
         skin: updated.equippedSkin,
         showSymbols: updated.settings.colorblindSymbols,
+        soundEnabled: updated.settings.soundEnabled,
         powerUpInventory: updated.powerUps,
         unlockedPowerUps: updated.unlockedPowerUps,
         bestScore: updated.levelBestScores[activeLevelRef.current] ?? 0,
@@ -714,6 +810,13 @@ export default function App() {
 
   const handleRewardedAdCancel = useCallback(() => {
     const resumePlaying = pendingAd?.resumePlaying;
+    if (pendingAd) {
+      logAnalyticsEvent('ad_closed', {
+        type: 'rewarded_preview',
+        placement: pendingAd.placement,
+        completed: false,
+      });
+    }
     setPendingAd(null);
     setIsWatchingAd(false);
     if (resumePlaying && controllerRef.current?.getHudSnapshot().phase === 'paused') {
@@ -763,6 +866,16 @@ export default function App() {
     };
     commitSave(next);
     audioRef.current?.setPreferences(next.settings.soundEnabled, next.settings.musicEnabled);
+    controllerRef.current?.syncExternalState({
+      skin: next.equippedSkin,
+      showSymbols: next.settings.colorblindSymbols,
+      soundEnabled: next.settings.soundEnabled,
+      powerUpInventory: next.powerUps,
+      unlockedPowerUps: next.unlockedPowerUps,
+      bestScore: endlessModeRef.current
+        ? next.endlessHighScore ?? 0
+        : next.levelBestScores[activeLevelRef.current] ?? 0,
+    });
     if (next.settings.soundEnabled) audioRef.current?.playClick();
   }, [commitSave]);
 
@@ -948,8 +1061,14 @@ export default function App() {
               return;
             }
             setIsWatchingAd(true);
+            logAnalyticsEvent('ad_shown', { type: 'rewarded', placement: 'boss_rush' });
             void adPromise
               .then((res) => {
+                logAnalyticsEvent('ad_closed', {
+                  type: 'rewarded',
+                  placement: 'boss_rush',
+                  completed: res.completed,
+                });
                 if (res.completed) {
                   startLevel(bossLevel);
                 } else {
@@ -958,6 +1077,7 @@ export default function App() {
               })
               .finally(() => setIsWatchingAd(false));
           }}
+          onPlayEndless={startEndless}
           onOpenWorlds={() => {
             audioRef.current?.playClick();
             setScreen('worlds');
@@ -981,39 +1101,45 @@ export default function App() {
       )}
 
       {screen === 'worlds' && (
-        <WorldMapScreen
-          save={save}
-          reserveBottomBannerSpace={reserveBottomBannerSpace}
-          onSelectLevel={startLevel}
-          onBack={() => {
-            audioRef.current?.playClick();
-            setScreen('home');
-          }}
-        />
+        <Suspense fallback={null}>
+          <WorldMapScreen
+            save={save}
+            reserveBottomBannerSpace={reserveBottomBannerSpace}
+            onSelectLevel={startLevel}
+            onBack={() => {
+              audioRef.current?.playClick();
+              setScreen('home');
+            }}
+          />
+        </Suspense>
       )}
 
       {screen === 'collection' && (
-        <CollectionScreen
-          save={save}
-          onBuyOrEquipSkin={handleBuyOrEquipSkin}
-          onBack={() => {
-            audioRef.current?.playClick();
-            setScreen('home');
-          }}
-        />
+        <Suspense fallback={null}>
+          <CollectionScreen
+            save={save}
+            onBuyOrEquipSkin={handleBuyOrEquipSkin}
+            onBack={() => {
+              audioRef.current?.playClick();
+              setScreen('home');
+            }}
+          />
+        </Suspense>
       )}
 
       {screen === 'rewards' && (
-        <RewardsScreen
-          save={save}
-          onClaimDailyLogin={handleClaimDailyLogin}
-          onClaimDailyMission={handleClaimDailyMission}
-          onClaimAchievement={handleClaimAchievement}
-          onBack={() => {
-            audioRef.current?.playClick();
-            setScreen('home');
-          }}
-        />
+        <Suspense fallback={null}>
+          <RewardsScreen
+            save={save}
+            onClaimDailyLogin={handleClaimDailyLogin}
+            onClaimDailyMission={handleClaimDailyMission}
+            onClaimAchievement={handleClaimAchievement}
+            onBack={() => {
+              audioRef.current?.playClick();
+              setScreen('home');
+            }}
+          />
+        </Suspense>
       )}
 
       {screen === 'playing' && (
@@ -1042,6 +1168,7 @@ export default function App() {
             onToggleSound={handleToggleSound}
             onSwap={() => controllerRef.current?.swapBubbles()}
             onUsePowerUp={handleUsePowerUp}
+            onSkipTutorial={() => controllerRef.current?.skipTutorial()}
           />
 
           {hud.phase === 'paused' && !pendingAd && (
@@ -1084,26 +1211,28 @@ export default function App() {
               isPlaygamaHost={isPlaygamaHost || monetizationService.isNativeAndroidBridge()}
               onWatchAdExtraMoves={handleWatchAdExtraMoves}
               onRetry={() => void handleRetryFromGameOver()}
-              onOpenWorlds={() => void handleExitToMenu('worlds')}
+              onOpenWorlds={() => void handleExitToMenu(hud.endlessMode ? 'home' : 'worlds')}
             />
           )}
         </div>
       )}
 
       {settingsOpen && (
-        <SettingsModal
-          save={save}
-          t={t}
-          onToggleSound={handleToggleSound}
-          onToggleMusic={handleToggleMusic}
-          onToggleSymbols={handleToggleSymbols}
-          onCycleLanguage={handleCycleLanguage}
-          onResetProgress={handleResetProgress}
-          onClose={() => {
-            audioRef.current?.playClick();
-            setSettingsOpen(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <SettingsModal
+            save={save}
+            t={t}
+            onToggleSound={handleToggleSound}
+            onToggleMusic={handleToggleMusic}
+            onToggleSymbols={handleToggleSymbols}
+            onCycleLanguage={handleCycleLanguage}
+            onResetProgress={handleResetProgress}
+            onClose={() => {
+              audioRef.current?.playClick();
+              setSettingsOpen(false);
+            }}
+          />
+        </Suspense>
       )}
 
       {pendingAd && (

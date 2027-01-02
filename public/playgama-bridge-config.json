@@ -2,7 +2,7 @@
   "disableLoadingLogo": true,
   "loadingScreenType": "none",
   "advertisement": {
-    "minimumDelayBetweenInterstitial": 60,
+    "minimumDelayBetweenInterstitial": 90,
     "interstitial": {
       "placements": [
         { "id": "level_completed" },

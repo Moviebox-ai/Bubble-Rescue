@@ -101,6 +101,8 @@ export function createDefaultSave(todayKey: string = getTodayKey()): SaveData {
     },
     levelsClearedSinceInterstitial: 0,
     winStreak: 0,
+    tutorialDone: false,
+    endlessHighScore: 0,
   };
 }
 
@@ -251,6 +253,8 @@ export function sanitizeSaveData(input: unknown, todayKey: string = getTodayKey(
     },
     levelsClearedSinceInterstitial: boundedInt(input.levelsClearedSinceInterstitial, 0, 0, 1_000_000),
     winStreak: boundedInt(input.winStreak, 0, 0, 999),
+    tutorialDone: typeof input.tutorialDone === 'boolean' ? input.tutorialDone : false,
+    endlessHighScore: boundedInt(input.endlessHighScore, 0, 0, 1_000_000_000),
   };
 }
 
@@ -570,6 +574,28 @@ export function addBonusCoins(data: SaveData, amount: number): SaveData {
   const updated: SaveData = {
     ...data,
     coins: Math.min(1_000_000_000, data.coins + safeAmount),
+  };
+  persistSave(updated);
+  return updated;
+}
+
+export function markTutorialDone(data: SaveData): SaveData {
+  if (data.tutorialDone) return data;
+  const updated: SaveData = {
+    ...data,
+    tutorialDone: true,
+  };
+  persistSave(updated);
+  return updated;
+}
+
+export function updateEndlessHighScore(data: SaveData, score: number): SaveData {
+  const safeScore = Math.max(0, Math.min(1_000_000_000, Math.floor(score)));
+  if (safeScore <= (data.endlessHighScore ?? 0)) return data;
+  const updated: SaveData = {
+    ...data,
+    endlessHighScore: safeScore,
+    highScore: Math.max(data.highScore, safeScore),
   };
   persistSave(updated);
   return updated;

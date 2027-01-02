@@ -92,9 +92,13 @@ export const UNITY_ADS_CONFIG = Object.freeze({
   ),
   rewardedPreviewDurationSec: 5,
   interstitialFrequencyLevels: 2,
+  firstInterstitialGraceMs: 120_000,
+  interstitialCooldownMs: 90_000,
   rewardedCooldownMs: 1200,
 } as const);
 
+let sessionStartedAt = Date.now();
+let lastInterstitialShownAt = 0;
 let lastRewardedCompletedAt = 0;
 let rewardedRequestSeq = 0;
 const pendingRewardedCallbacks = new Map<string, (earnedReward: boolean) => void>();
@@ -167,11 +171,28 @@ export const monetizationService = Object.freeze({
   shouldShowInterstitial(
     levelsClearedSinceLast: number,
     adsRemoved: boolean,
-    currentLevelNumber?: number
+    currentLevelNumber?: number,
+    now: number = Date.now()
   ): boolean {
     if (adsRemoved) return false;
-    if (currentLevelNumber !== undefined && currentLevelNumber <= 1) return false;
+    if (currentLevelNumber !== undefined && currentLevelNumber <= 2) return false;
+    if (now - sessionStartedAt < UNITY_ADS_CONFIG.firstInterstitialGraceMs) return false;
+    if (
+      lastInterstitialShownAt > 0 &&
+      now - lastInterstitialShownAt < UNITY_ADS_CONFIG.interstitialCooldownMs
+    ) {
+      return false;
+    }
     return levelsClearedSinceLast >= UNITY_ADS_CONFIG.interstitialFrequencyLevels;
+  },
+
+  markInterstitialShown(now: number = Date.now()): void {
+    lastInterstitialShownAt = now;
+  },
+
+  resetInterstitialTimers(now: number = Date.now()): void {
+    sessionStartedAt = now;
+    lastInterstitialShownAt = 0;
   },
 
   canShowRewardedNow(now: number = Date.now()): boolean {
@@ -216,12 +237,23 @@ export const monetizationService = Object.freeze({
       };
     }
 
-    if (currentLevelNumber !== undefined && currentLevelNumber <= 1) {
+    // Spec: Interstitials ONLY between levels (never on return_to_menu or level_failed).
+    if (placement !== 'level_completed') {
       return {
         completed: false,
         isBrowserStub: !this.isNativeAndroidBridge(),
         placement: 'interstitial',
-        message: 'Early-level ad grace active.',
+        message: 'Interstitials only run between levels.',
+      };
+    }
+
+    const now = Date.now();
+    if (!this.shouldShowInterstitial(levelsClearedSinceLast, adsRemoved, currentLevelNumber, now)) {
+      return {
+        completed: false,
+        isBrowserStub: !this.isNativeAndroidBridge(),
+        placement: 'interstitial',
+        message: 'Interstitial grace/cooldown active.',
       };
     }
 
@@ -235,6 +267,7 @@ export const monetizationService = Object.freeze({
         };
       }
       const shown = await showPlaygamaInterstitial(placement);
+      if (shown) this.markInterstitialShown();
       return {
         completed: shown,
         isBrowserStub: false,
@@ -285,6 +318,7 @@ export const monetizationService = Object.freeze({
           };
         }
       }
+      this.markInterstitialShown();
       return {
         completed: true,
         isBrowserStub: false,

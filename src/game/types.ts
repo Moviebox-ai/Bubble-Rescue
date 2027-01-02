@@ -224,6 +224,8 @@ export interface SaveData {
   };
   levelsClearedSinceInterstitial: number;
   winStreak?: number;
+  tutorialDone?: boolean;
+  endlessHighScore?: number;
 }
 
 export interface FlyingProjectile {
@@ -331,4 +333,8 @@ export interface HudSnapshot {
   shotsFired?: number;
   isNewBest?: boolean;
   doubleCoinsAdUsed?: boolean;
+  tutorialActive?: boolean;
+  lastFiveWarning?: boolean;
+  endlessMode?: boolean;
+  rowsUntilDrop?: number;
 }

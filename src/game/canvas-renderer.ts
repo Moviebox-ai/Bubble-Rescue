@@ -568,6 +568,42 @@ export class CanvasRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('TAP & POP!', ht.x, labelY + 0.5);
+
+      // Animated gliding hand pointer showing drag-to-aim -> release motion
+      const slideT = (state.time * 0.72) % 1;
+      const easedT = slideT < 0.78 ? slideT / 0.78 : 1;
+      const smoothT = easedT * easedT * (3 - 2 * easedT);
+      const hx = LAUNCHER_X + (ht.x - LAUNCHER_X) * (0.2 + smoothT * 0.52);
+      const hy = (LAUNCHER_Y - 12) + (ht.y + 18 - (LAUNCHER_Y - 12)) * (0.2 + smoothT * 0.52);
+      const handAlpha = slideT > 0.85 ? (1 - slideT) / 0.15 : 0.96;
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.globalAlpha = handAlpha;
+      // Touch ripple at fingertip
+      if (slideT >= 0.72) {
+        ctx.strokeStyle = '#FEF08A';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8 + (slideT - 0.72) * 58, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Crisp cute ivory pointer hand with warm dark outline
+      ctx.fillStyle = '#FFFDF5';
+      ctx.strokeStyle = '#3A2111';
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(5, 16);
+      ctx.lineTo(12, 13);
+      ctx.lineTo(17, 22);
+      ctx.lineTo(22, 19);
+      ctx.lineTo(17, 10);
+      ctx.lineTo(24, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
       ctx.restore();
     }
 
